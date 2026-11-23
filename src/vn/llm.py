@@ -2,9 +2,10 @@
 2026-11-23 amendment) says. Pure functions; jobs/llm_label.py does the API calls and the caching.
 
 - One request per firm-week with news; custom_id f"{permno}_{week_start:%Y%m%d}_{variant}".
-- Input: the week's deduplicated headlines (masked for variant m, original for u), capped at 40
+- Input: the week's deduplicated headlines (variant m: headline_masked, firm + years/dates masked;
+  variant u: headline_u, years/dates masked, names shown), capped at 40
   (highest relevance first, then earliest), shown in time order. The prompt template adds no dates;
-  template_has_no_dates() checks it. (Headlines themselves can contain years: see predata2_summary.)
+  template_has_no_dates() checks it; years and dates inside headlines are masked in vn.docs.
 - JSON through structured outputs: output_config.format with transform_schema(WeekLabel).
 - Thinking and effort per pilot arm (config LLM['arms']): H0 sends thinking disabled; H1 and S send
   no thinking field (adaptive by default). Sonnet 5.5 rejects thinking disabled: never sent there.
@@ -115,9 +116,10 @@ def build_request(cid, headlines, arm, variant):
 
 
 def requests_for_docs(docs, arm, variant, cap):
-    """One request per firm-week in docs (long table from build_docs). Variant m uses the masked
-    headlines, u the original ones; selection and order are identical."""
-    column = 'headline_masked' if variant == 'm' else 'headline'
+    """One request per firm-week in docs (long table from build_docs). Variant m uses
+    headline_masked, u headline_u (names shown, years and dates masked); selection and order are
+    identical."""
+    column = 'headline_masked' if variant == 'm' else 'headline_u'
     return [build_request(custom_id(p, w, variant), select_headlines(doc, cap, column), arm, variant)
             for (w, p), doc in docs.groupby(['week_start', 'permno'])]
 
@@ -173,12 +175,22 @@ def arm_quality(parsed):
             'mean_input_tokens': answered['input_tokens'].mean(), 'mean_output_tokens': answered['output_tokens'].mean()}
 
 
+def micro_f1(a, b, keys):
+    """Micro-averaged F1 of the event tags of a against b over keys, pooled over the 13 events:
+    2 TP / (2 TP + FP + FN). Events both sides leave out do not count. 1.0 if nobody tagged anything."""
+    tp = sum(len(set(a[k]['events']) & set(b[k]['events'])) for k in keys)
+    fp = sum(len(set(a[k]['events']) - set(b[k]['events'])) for k in keys)
+    fn = sum(len(set(b[k]['events']) - set(a[k]['events'])) for k in keys)
+    return 1.0 if tp + fp + fn == 0 else 2 * tp / (2 * tp + fp + fn)
+
+
 def agreement(a, b):
-    """Agreement of two label sets ({firm-week key: label dict}) on their common keys: events as an
-    exact set, each event separately, uncertainty exact and within 1, tone exact."""
+    """Agreement of two label sets ({firm-week key: label dict}) on their common keys: events by
+    micro-F1 (the pilot rule's measure), as an exact set and per event (secondary), uncertainty exact
+    and within 1, tone exact."""
     keys = sorted(set(a) & set(b))
     ev = lambda lab: frozenset(lab['events'])
-    out = {'n': len(keys), 'events_exact': sum(ev(a[k]) == ev(b[k]) for k in keys) / max(len(keys), 1),
+    out = {'n': len(keys), 'events_micro_f1': micro_f1(a, b, keys), 'events_exact': sum(ev(a[k]) == ev(b[k]) for k in keys) / max(len(keys), 1),
            'uncertainty_exact': sum(a[k]['uncertainty'] == b[k]['uncertainty'] for k in keys) / max(len(keys), 1),
            'uncertainty_within1': sum(abs(a[k]['uncertainty'] - b[k]['uncertainty']) <= 1 for k in keys) / max(len(keys), 1),
            'tone_exact': sum(a[k]['tone'] == b[k]['tone'] for k in keys) / max(len(keys), 1)}
@@ -189,15 +201,41 @@ def agreement(a, b):
 
 def choose_thinking_arm(h0, h1, hand, rule):
     """The fixed rule: use H0 unless H1 beats it on agreement with the hand labels by at least
-    rule['h1_margin_pp'] points on events (exact set) or on uncertainty within 1, or H0 has more than
-    rule['h0_max_bad_share'] of responses truncated or unparseable.
+    rule['h1_margin_pp'] points on events (micro-F1) or on uncertainty within 1, or H0 has more than
+    rule['h0_max_bad_share'] of responses truncated or unparseable. A tie goes to H0.
     h0, h1: parse_record DataFrames; hand: {firm-week key: label}. Returns (arm, evidence)."""
     lab = lambda p: {k.rsplit('_', 1)[0]: v for k, v in zip(p['custom_id'], p['label']) if v is not None}
     q0, g0, g1 = arm_quality(h0), agreement(lab(h0), hand), agreement(lab(h1), hand)
     bad0 = q0['truncated'] + q0['unparseable']
-    gain = {m: 100 * (g1[m] - g0[m]) for m in ['events_exact', 'uncertainty_within1']}
-    reasons = [f'H1 +{v:.1f} pp on {m}' for m, v in gain.items() if v >= rule['h1_margin_pp']]
+    gain = {m: 100 * (g1[m] - g0[m]) for m in ['events_micro_f1', 'uncertainty_within1']}
+    margin = rule['h1_margin_pp'] - 1e-9                     # "at least 5": float noise must not decide
+    reasons = [f'H1 +{v:.1f} pp on {m}' for m, v in gain.items() if v >= margin]
     if bad0 > rule['h0_max_bad_share']:
         reasons.append(f'H0 {100 * bad0:.1f}% truncated or unparseable')
     return ('H1' if reasons else 'H0'), {'h0_bad_share': bad0, 'gain_pp': gain, 'reasons': reasons,
                                          'agree_h0': g0, 'agree_h1': g1}
+
+
+# ---- label block for the full runs (llm_prompt_v1.md amendment 2) ----------------------------------
+def label_block(parsed):
+    """One row per firm-week: week_start, permno, status, llm_missing and the R7 features. A firm-week
+    whose answer is not ok (truncated, refused, unparseable, or still errored) gets zeros for every
+    label feature and llm_missing = 1. parsed: parse_record rows (DataFrame)."""
+    zeros = {k: 0.0 for k in label_features({'events': [], 'uncertainty': 0, 'tone': 0,
+                                             'material': 0, 'pending': False})}
+    rows = []
+    for cid, status, label in parsed[['custom_id', 'status', 'label']].itertuples(index=False):
+        permno, day, _ = cid.split('_')
+        ok = status == 'ok'
+        rows.append({'week_start': pd.Timestamp(day), 'permno': int(permno), 'status': status,
+                     'llm_missing': 0.0 if ok else 1.0, **(label_features(label) if ok else zeros)})
+    return pd.DataFrame(rows).sort_values(['week_start', 'permno']).reset_index(drop=True)
+
+
+def missing_by_year(block):
+    """Firm-weeks and llm_missing count by calendar year (and by status), for the report."""
+    g = block.groupby(block['week_start'].dt.year.rename('year'))
+    out = pd.DataFrame({'firm_weeks': g.size(), 'llm_missing': g['llm_missing'].sum()})
+    by_status = block[block['llm_missing'] == 1].groupby(
+        [block['week_start'].dt.year.rename('year'), 'status']).size().unstack(fill_value=0)
+    return out.join(by_status).fillna(0).astype(int)

@@ -42,6 +42,20 @@ the rule fixed now (decided by the student):
   "The company's name and ticker are replaced with [FIRM]." becomes "The headlines show the
   company's real name; [FIRM] below refers to that company." Nothing else changes.
 
+## Amendment 2, 2026-11-23 (before any labeling, so this stays v1)
+Decided by the student:
+- Inputs: years and dates are masked in the documents before prompting ([YEAR], [DATE]; rules in
+  decisions.md "Years and dates in documents"), for R7 and R7u alike. R7u = original headlines with
+  years and dates masked; the firm's name is the only difference from R7.
+- Pilot rule: "agreement on events" is micro-averaged F1 over the 13 events (events either side
+  tagged; events both mark absent ignored). The 5-point threshold applies to micro-F1 or to
+  uncertainty within 1; a tie goes to H0. Exact-set agreement and per-event accuracy are reported
+  as secondary.
+- Final vs retried: in the pilot, truncated / refused / unparseable answers are final and counted;
+  errored / expired / canceled requests are resent. In the full runs, a firm-week whose answer is
+  truncated, refused or unparseable gets zeros for its label features plus llm_missing = 1, and the
+  count is reported by year. The same rule applies to R7 and R7u.
+
 ## Features (R7 and R7u)
 13 event dummies, uncertainty, tone, abs(tone), material, pending. Weeks without news: zeros plus
 no_news.

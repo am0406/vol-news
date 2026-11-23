@@ -4,13 +4,17 @@ The document for week W (a Monday) holds the firm's headlines with timestamps in
 New York time, i.e. everything published before Monday 00:00. A headline at exactly Monday 00:00:00
 belongs to the NEXT week's document.
 Steps: Section B filters -> week assignment -> exact duplicate headlines dropped within a firm-week
-(earliest kept) -> masking with the static alias table data['aliases'].
+(earliest kept) -> masking: the focal firm's names and tickers (static alias table data['aliases'])
+and years and dates (decisions.md "Years and dates in documents").
+Columns: headline (original), headline_masked (firm + years/dates masked: what every text block and
+R7 sees), headline_u (years/dates masked, names shown: R7u), n_year and n_date (replacements made).
 build_docs returns one row per headline (long format), so later steps can select by relevance and
 time (the LLM's 40-headline cap) or average per firm-week (embeddings, counts).
 """
 import zlib
 import numpy as np, pandas as pd
-from vn.masking import mask_headlines
+from collections import Counter
+from vn.masking import mask_headlines, mask_dates
 
 NY = 'America/New_York'
 
@@ -43,12 +47,35 @@ def build_docs(data, spec):
     kept = kept[weeks].sort_values(['permno', 'week_start', 'ts'], kind='stable')
     deduped = kept.drop_duplicates(['permno', 'week_start', 'headline'], keep='first')
     masked, counts = mask_headlines(deduped, data['aliases'])
-    docs = deduped.assign(headline_masked=masked)[
-        ['week_start', 'permno', 'ts', 'relevance', 'headline', 'headline_masked']]
+    u, n_year, n_date = date_mask_columns(deduped['headline'])
+    docs = deduped.assign(headline_masked=[mask_dates(h) for h in masked], headline_u=u,
+                          n_year=n_year, n_date=n_date)[
+        ['week_start', 'permno', 'ts', 'relevance', 'headline', 'headline_masked', 'headline_u',
+         'n_year', 'n_date']]
+    counts.update(year=sum(n_year), date=sum(n_date))
     print(f'news rows {len(news):,}; after filters (sample weeks) {len(kept):,}; after dropping exact '
           f'duplicates {len(deduped):,}; {docs.groupby(["week_start", "permno"]).ngroups:,} firm-weeks')
-    print('alias rule firings: ' + ', '.join(f'{k} {v:,}' for k, v in sorted(counts.items())))
+    print('masking rule firings: ' + ', '.join(f'{k} {v:,}' for k, v in sorted(counts.items())))
     return docs.reset_index(drop=True), dict(counts)
+
+
+def date_mask_columns(headlines):
+    """mask_dates over each headline: masked texts and the number of years and dates replaced."""
+    out, n_year, n_date = [], [], []
+    for h in headlines:
+        c = Counter()
+        out.append(mask_dates(h, c))
+        n_year.append(c['year'])
+        n_date.append(c['date'])
+    return out, n_year, n_date
+
+
+def date_mask_report(docs):
+    """By calendar year of week_start: headlines, and the share with a year or a date masked."""
+    g = docs.assign(with_year=docs['n_year'] > 0, with_date=docs['n_date'] > 0).groupby(
+        docs['week_start'].dt.year.rename('year'))
+    return pd.DataFrame({'headlines': g.size(), 'share_with_year': g['with_year'].mean(),
+                         'share_with_date': g['with_date'].mean()})
 
 
 def news_counts(docs):
@@ -56,12 +83,13 @@ def news_counts(docs):
     return docs.groupby(['week_start', 'permno']).size().rename('n_news')
 
 
-def doc_features(docs):
+def doc_features(docs, column='headline_masked'):
     """Numeric summaries of each firm-week document, for the look-ahead canary: headline count,
-    mean relevance, mean masked length, and a CRC32 hash of the masked text (any change shows)."""
-    d = docs.assign(length=docs['headline_masked'].str.len())
+    mean relevance, mean text length, and a CRC32 hash of the text (any change shows). column:
+    headline_masked (every text block, R7) or headline_u (R7u)."""
+    d = docs.assign(length=docs[column].str.len())
     g = d.groupby(['week_start', 'permno'])
-    out = g.agg(n_headlines=('headline_masked', 'size'), mean_relevance=('relevance', 'mean'),
+    out = g.agg(n_headlines=(column, 'size'), mean_relevance=('relevance', 'mean'),
                 mean_length=('length', 'mean'))
-    out['text_hash'] = g['headline_masked'].agg(lambda s: zlib.crc32('\n'.join(s).encode())).astype(float)
+    out['text_hash'] = g[column].agg(lambda s: zlib.crc32('\n'.join(s).encode())).astype(float)
     return out.astype(np.float64)

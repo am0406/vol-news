@@ -2,53 +2,62 @@
 platform darwin -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- /Users/aabir/vol-news/.venv/bin/python
 rootdir: /Users/aabir/vol-news
 plugins: platformdirs-4.14.8, anyio-4.16.0
-collected 39 items
+collected 71 items
 
 tests/test_phase1b.py::test_canary_passes_on_panel_features firm subsample: 60 of 80 permnos (seed 35137)
 news rows 111,131; after filters (sample weeks) 92,584; after dropping exact duplicates 82,283; 35,873 firm-weeks
-alias rule firings: name 11,583, name_capital 801, name_stripped 52,539, ticker 22,570, ticker_dollar 463
+masking rule firings: date 0, name 11,583, name_capital 801, name_stripped 52,539, ticker 22,570, ticker_dollar 463, year 5,898
 panel: 37,166 firm-weeks x 25 columns; 58 permnos; 730 weeks
 news rows 111,131; after filters (sample weeks) 68,912; after dropping exact duplicates 61,234; 26,678 firm-weeks
-alias rule firings: name 8,596, name_capital 587, name_stripped 39,080, ticker 16,858, ticker_dollar 356
+masking rule firings: date 0, name 8,596, name_capital 587, name_stripped 39,080, ticker 16,858, ticker_dollar 356, year 4,344
 panel: 37,166 firm-weeks x 25 columns; 58 permnos; 730 weeks
 cutoff 2020-06-01: 27,866 rows dated <= cutoff, max change = 0  PASS
 news rows 111,131; after filters (sample weeks) 80,636; after dropping exact duplicates 71,641; 31,241 firm-weeks
-alias rule firings: name 10,103, name_capital 694, name_stripped 45,703, ticker 19,678, ticker_dollar 411
+masking rule firings: date 0, name 10,103, name_capital 694, name_stripped 45,703, ticker 19,678, ticker_dollar 411, year 5,146
 panel: 37,166 firm-weeks x 25 columns; 58 permnos; 730 weeks
 cutoff 2022-03-07: 32,466 rows dated <= cutoff, max change = 0  PASS
 PASSED
 tests/test_phase1b.py::test_canary_passes_on_document_features news rows 111,131; after filters (sample weeks) 92,584; after dropping exact duplicates 82,283; 35,873 firm-weeks
-alias rule firings: name 11,583, name_capital 801, name_stripped 52,539, ticker 22,570, ticker_dollar 463
+masking rule firings: date 0, name 11,583, name_capital 801, name_stripped 52,539, ticker 22,570, ticker_dollar 463, year 5,898
 news rows 111,131; after filters (sample weeks) 68,912; after dropping exact duplicates 61,234; 26,678 firm-weeks
-alias rule firings: name 8,596, name_capital 587, name_stripped 39,080, ticker 16,858, ticker_dollar 356
+masking rule firings: date 0, name 8,596, name_capital 587, name_stripped 39,080, ticker 16,858, ticker_dollar 356, year 4,344
 cutoff 2020-06-01: 26,678 rows dated <= cutoff, max change = 0  PASS
 news rows 111,131; after filters (sample weeks) 80,636; after dropping exact duplicates 71,641; 31,241 firm-weeks
-alias rule firings: name 10,103, name_capital 694, name_stripped 45,703, ticker 19,678, ticker_dollar 411
+masking rule firings: date 0, name 10,103, name_capital 694, name_stripped 45,703, ticker 19,678, ticker_dollar 411, year 5,146
+cutoff 2022-03-07: 31,241 rows dated <= cutoff, max change = 0  PASS
+PASSED
+tests/test_phase1b.py::test_canary_passes_on_r7u_document_features news rows 111,131; after filters (sample weeks) 92,584; after dropping exact duplicates 82,283; 35,873 firm-weeks
+masking rule firings: date 0, name 11,583, name_capital 801, name_stripped 52,539, ticker 22,570, ticker_dollar 463, year 5,898
+news rows 111,131; after filters (sample weeks) 68,912; after dropping exact duplicates 61,234; 26,678 firm-weeks
+masking rule firings: date 0, name 8,596, name_capital 587, name_stripped 39,080, ticker 16,858, ticker_dollar 356, year 4,344
+cutoff 2020-06-01: 26,678 rows dated <= cutoff, max change = 0  PASS
+news rows 111,131; after filters (sample weeks) 80,636; after dropping exact duplicates 71,641; 31,241 firm-weeks
+masking rule firings: date 0, name 10,103, name_capital 694, name_stripped 45,703, ticker 19,678, ticker_dollar 411, year 5,146
 cutoff 2022-03-07: 31,241 rows dated <= cutoff, max change = 0  PASS
 PASSED
 tests/test_phase1b.py::test_canary_fails_when_price_window_includes_target_week news rows 111,131; after filters (sample weeks) 92,584; after dropping exact duplicates 82,283; 35,873 firm-weeks
-alias rule firings: name 11,583, name_capital 801, name_stripped 52,539, ticker 22,570, ticker_dollar 463
+masking rule firings: date 0, name 11,583, name_capital 801, name_stripped 52,539, ticker 22,570, ticker_dollar 463, year 5,898
 panel: 37,166 firm-weeks x 25 columns; 58 permnos; 730 weeks
 news rows 111,131; after filters (sample weeks) 68,912; after dropping exact duplicates 61,234; 26,678 firm-weeks
-alias rule firings: name 8,596, name_capital 587, name_stripped 39,080, ticker 16,858, ticker_dollar 356
+masking rule firings: date 0, name 8,596, name_capital 587, name_stripped 39,080, ticker 16,858, ticker_dollar 356, year 4,344
 panel: 37,166 firm-weeks x 25 columns; 58 permnos; 730 weeks
 cutoff 2020-06-01: 27,866 rows dated <= cutoff, max change = 1.47  FAIL  <-- look-ahead
 news rows 111,131; after filters (sample weeks) 80,636; after dropping exact duplicates 71,641; 31,241 firm-weeks
-alias rule firings: name 10,103, name_capital 694, name_stripped 45,703, ticker 19,678, ticker_dollar 411
+masking rule firings: date 0, name 10,103, name_capital 694, name_stripped 45,703, ticker 19,678, ticker_dollar 411, year 5,146
 panel: 37,166 firm-weeks x 25 columns; 58 permnos; 730 weeks
 cutoff 2022-03-07: 32,466 rows dated <= cutoff, max change = 1.49  FAIL  <-- look-ahead
 PASSED
 tests/test_phase1b.py::test_canary_fails_when_monday_headlines_enter_that_mondays_document news rows 111,131; after filters (sample weeks) 92,578; after dropping exact duplicates 82,317; 35,894 firm-weeks
-alias rule firings: name 11,594, name_capital 801, name_stripped 52,555, ticker 22,574, ticker_dollar 460
+masking rule firings: date 0, name 11,594, name_capital 801, name_stripped 52,555, ticker 22,574, ticker_dollar 460, year 5,915
 news rows 111,131; after filters (sample weeks) 68,906; after dropping exact duplicates 61,261; 26,692 firm-weeks
-alias rule firings: name 8,603, name_capital 585, name_stripped 39,096, ticker 16,860, ticker_dollar 354
-cutoff 2020-06-01: 26,693 rows dated <= cutoff, max change = 2.39e+09, missing-value pattern changed  FAIL  <-- look-ahead
+masking rule firings: date 0, name 8,603, name_capital 585, name_stripped 39,096, ticker 16,860, ticker_dollar 354, year 4,355
+cutoff 2020-06-01: 26,693 rows dated <= cutoff, max change = 2.29e+09, missing-value pattern changed  FAIL  <-- look-ahead
 news rows 111,131; after filters (sample weeks) 80,630; after dropping exact duplicates 71,664; 31,247 firm-weeks
-alias rule firings: name 10,112, name_capital 694, name_stripped 45,713, ticker 19,678, ticker_dollar 408
+masking rule firings: date 0, name 10,112, name_capital 694, name_stripped 45,713, ticker 19,678, ticker_dollar 408, year 5,152
 cutoff 2022-03-07: 31,248 rows dated <= cutoff, max change = 3.03e+09, missing-value pattern changed  FAIL  <-- look-ahead
 PASSED
 tests/test_phase1b.py::test_y_matches_direct_computation_on_week_days news rows 148,256; after filters (sample weeks) 123,412; after dropping exact duplicates 109,616; 47,757 firm-weeks
-alias rule firings: name 15,429, name_capital 801, name_stripped 70,178, ticker 30,086, ticker_dollar 669
+masking rule firings: date 0, name 15,429, name_capital 801, name_stripped 70,178, ticker 30,086, ticker_dollar 669, year 7,834
 panel: 50,341 firm-weeks x 25 columns; 78 permnos; 730 weeks
 PASSED
 tests/test_phase1b.py::test_y_ignores_returns_outside_week PASSED
@@ -57,7 +66,7 @@ tests/test_phase1b.py::test_universe_is_point_in_time_with_one_permno_per_permco
 tests/test_phase1b.py::test_share_class_with_larger_market_cap_is_chosen PASSED
 tests/test_phase1b.py::test_document_week_boundaries PASSED
 tests/test_phase1b.py::test_filters_and_exact_duplicates news rows 148,256; after filters (sample weeks) 123,412; after dropping exact duplicates 109,616; 47,757 firm-weeks
-alias rule firings: name 15,429, name_capital 801, name_stripped 70,178, ticker 30,086, ticker_dollar 669
+masking rule firings: date 0, name 15,429, name_capital 801, name_stripped 70,178, ticker 30,086, ticker_dollar 669, year 7,834
 PASSED
 tests/test_phase1b.py::test_masking_cases[10001-Alphabeta's CEO to step down-[FIRM]'s CEO to step down] PASSED
 tests/test_phase1b.py::test_masking_cases[10001-ALPHABETA INC SHARES RISE-[FIRM] SHARES RISE] PASSED
@@ -72,13 +81,49 @@ tests/test_phase1b.py::test_masking_cases[10009-A look at Agilux Technologies ah
 tests/test_phase1b.py::test_masking_cases[10009-$A rallies after NYSE: A listing news-[FIRM] rallies after [FIRM] listing news] PASSED
 tests/test_phase1b.py::test_masking_cases[10004-Prism Platforms (PRSM) and Facet Networks-[FIRM] ([FIRM]) and [FIRM]] PASSED
 tests/test_phase1b.py::test_every_alias_rule_fires_and_is_counted news rows 148,256; after filters (sample weeks) 123,412; after dropping exact duplicates 109,616; 47,757 firm-weeks
-alias rule firings: name 15,429, name_capital 801, name_stripped 70,178, ticker 30,086, ticker_dollar 669
-{'name_stripped': 70178, 'ticker': 30086, 'name': 15429, 'name_capital': 801, 'ticker_dollar': 669}
+masking rule firings: date 0, name 15,429, name_capital 801, name_stripped 70,178, ticker 30,086, ticker_dollar 669, year 7,834
+{'name_stripped': 70178, 'ticker': 30086, 'name': 15429, 'name_capital': 801, 'ticker_dollar': 669, 'year': 7834, 'date': 0}
 PASSED
 tests/test_phase1b.py::test_future_names_and_tickers_are_not_masked_early PASSED
+tests/test_phase1b.py::test_year_and_date_masking[Results for Q3 2019 beat-Results for Q3 [YEAR] beat] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[In 2020, revenue fell-In [YEAR], revenue fell] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[Q4 2029 target; 1990 low-Q4 [YEAR] target; [YEAR] low] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[Meeting on Nov. 23-Meeting on [DATE]] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[Since March 2020, sales fell-Since [DATE], sales fell] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[Nov. 23, 2020 filing-[DATE] filing] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[NOV 23 RALLY-[DATE] RALLY] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[December 1st meeting; Sept 2021 quarter-[DATE] meeting; [DATE] quarter] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[$2019 million deal-$2019 million deal] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[2,019 jobs cut-2,019 jobs cut] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[Sales up 2019%-Sales up 2019%] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[Up 2019.5 points; order 20195-Up 2019.5 points; order 20195] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[1990s low; 1989 crash; 2030 plan-1990s low; 1989 crash; 2030 plan] PASSED
+tests/test_phase1b.py::test_year_and_date_masking['20s boom; 1/2 stake; 24/7 service; Q3 19 percent; Q1 sales-'20s boom; 1/2 stake; 24/7 service; Q3 19 percent; Q1 sales] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[FY2019 guidance; 1Q2020 results; H1-2021 outlook-FY[YEAR] guidance; 1Q[YEAR] results; H1-[YEAR] outlook] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[FY19 outlook; Q3'19 sales; 2Q20 beat; Class of '19-FY[YEAR] outlook; Q3'[YEAR] sales; 2Q[YEAR] beat; Class of [YEAR]] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[Filed 11/23/20; 11/23/2020; 2020-11-23 report-Filed [DATE]; [DATE]; [DATE] report] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[1H2020 sales; 2H19 outlook; 2019Q3 revenue; 2020E EPS-1H[YEAR] sales; 2H[YEAR] outlook; [YEAR]Q3 revenue; [YEAR]E EPS] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[2019-20 season; 2019/20 budget; 2019-2020 plan-[YEAR]-[YEAR] season; [YEAR]/[YEAR] budget; [YEAR]-[YEAR] plan] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[2019-200 units; 2019Q3x; 2020s-[YEAR]-200 units; [YEAR]Q3x; 2020s] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[Q3\u201919 sales; FY\u201920 plan; Class of \u201919-Q3\u2019[YEAR] sales; FY\u2019[YEAR] plan; Class of [YEAR]] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[Q3FY20 results; 1QFY2020 beat; fy2020 guidance; q3 fy20-Q3FY[YEAR] results; 1QFY[YEAR] beat; fy[YEAR] guidance; q3 fy[YEAR]] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[A320 jets; Win10; H1 profit-A320 jets; Win10; H1 profit] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[Outlook for next year-Outlook for next year] PASSED
+tests/test_phase1b.py::test_year_and_date_masking[Sales may 5x; Mar 3 percent-Sales may 5x; Mar 3 percent] PASSED
+tests/test_phase1b.py::test_documents_mask_years_and_dates_for_every_variant news rows 148,256; after filters (sample weeks) 123,412; after dropping exact duplicates 109,616; 47,757 firm-weeks
+masking rule firings: date 0, name 15,429, name_capital 801, name_stripped 70,178, ticker 30,086, ticker_dollar 669, year 7,834
+      headlines  share_with_year  share_with_date
+year                                             
+2010       7703         0.077372              0.0
+2011       7829         0.069230              0.0
+2012       8041         0.071384              0.0
+2013       7814         0.072690              0.0
+2014       7755         0.072598              0.0
+PASSED
+tests/test_phase1b.py::test_extra_aliases_need_their_own_valid_from PASSED
 tests/test_phase2b.py::test_system_prompt_and_schema_match_the_spec PASSED
 tests/test_phase2b.py::test_requests_follow_each_arm news rows 148,256; after filters (sample weeks) 123,412; after dropping exact duplicates 109,616; 47,757 firm-weeks
-alias rule firings: name 15,429, name_capital 801, name_stripped 70,178, ticker 30,086, ticker_dollar 669
+masking rule firings: date 0, name 15,429, name_capital 801, name_stripped 70,178, ticker 30,086, ticker_dollar 669, year 7,834
 PASSED
 tests/test_phase2b.py::test_prompt_content_masked_unmasked_and_dateless PASSED
 tests/test_phase2b.py::test_headline_cap_takes_highest_relevance_then_earliest_in_time_order PASSED
@@ -89,21 +134,25 @@ tests/test_phase2b.py::test_cost_at_batch_prices PASSED
 tests/test_phase2b.py::test_submit_caches_and_resumes PASSED
 tests/test_phase2b.py::test_queue_limit_stops_submission PASSED
 tests/test_phase2b.py::test_embedding_cache_encodes_each_headline_once PASSED
-tests/test_phase2b.py::test_embed_job_with_the_real_model Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]Loading weights: 100%|██████████| 103/103 [00:00<00:00, 7341.80it/s]
+tests/test_phase2b.py::test_embed_job_with_the_real_model Loading weights:   0%|          | 0/103 [00:00<?, ?it/s]Loading weights: 100%|██████████| 103/103 [00:00<00:00, 5287.28it/s]
 Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
 PASSED
 tests/test_phase2b.py::test_live_smoke_h0_h1 SKIPPED (no ANTHROPIC_A...)
 tests/test_phase2b.py::test_canary_passes_on_the_embedding_block firm subsample: 60 of 80 permnos (seed 35137)
 news rows 111,131; after filters (sample weeks) 92,584; after dropping exact duplicates 82,283; 35,873 firm-weeks
-alias rule firings: name 11,583, name_capital 801, name_stripped 52,539, ticker 22,570, ticker_dollar 463
+masking rule firings: date 0, name 11,583, name_capital 801, name_stripped 52,539, ticker 22,570, ticker_dollar 463, year 5,898
 news rows 111,131; after filters (sample weeks) 68,912; after dropping exact duplicates 61,234; 26,678 firm-weeks
-alias rule firings: name 8,596, name_capital 587, name_stripped 39,080, ticker 16,858, ticker_dollar 356
+masking rule firings: date 0, name 8,596, name_capital 587, name_stripped 39,080, ticker 16,858, ticker_dollar 356, year 4,344
 cutoff 2020-06-01: 26,678 rows dated <= cutoff, max change = 0  PASS
 news rows 111,131; after filters (sample weeks) 80,636; after dropping exact duplicates 71,641; 31,241 firm-weeks
-alias rule firings: name 10,103, name_capital 694, name_stripped 45,703, ticker 19,678, ticker_dollar 411
+masking rule firings: date 0, name 10,103, name_capital 694, name_stripped 45,703, ticker 19,678, ticker_dollar 411, year 5,146
 cutoff 2022-03-07: 31,241 rows dated <= cutoff, max change = 0  PASS
 PASSED
+tests/test_phase2b.py::test_micro_f1_counts_only_tagged_events PASSED
+tests/test_phase2b.py::test_pilot_rule_uses_micro_f1_and_ties_go_to_h0 PASSED
+tests/test_phase2b.py::test_label_block_zeros_and_flags_missing_answers PASSED
+tests/test_phase2b.py::test_best_record_prefers_a_final_result_over_file_order PASSED
 
 =========================== short test summary info ============================
-SKIPPED [1] tests/test_phase2b.py:224: no ANTHROPIC_API_KEY in .env: live smoke test skipped
-======================== 38 passed, 1 skipped in 31.37s ========================
+SKIPPED [1] tests/test_phase2b.py:226: no ANTHROPIC_API_KEY in .env: live smoke test skipped
+=================== 70 passed, 1 skipped in 72.72s (0:01:12) ===================

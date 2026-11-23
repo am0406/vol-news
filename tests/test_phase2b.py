@@ -63,6 +63,8 @@ def test_prompt_content_masked_unmasked_and_dateless(docs):
     assert mt.startswith('Headlines:\n1. ') and '[FIRM]' in mt
     assert len(mt.splitlines()) - 1 == len(ut.splitlines()) - 1 == min(len(doc), 40)
     assert u['params']['system'] == llm.SYSTEM['u']
+    assert ut.splitlines()[1:] == [f'{i}. {h}' for i, h in enumerate(
+        llm.select_headlines(doc, 40, 'headline_u'), 1)]                 # R7u: names shown, years masked
     assert llm.template_has_no_dates('m') and llm.template_has_no_dates('u')
 
 
@@ -245,3 +247,57 @@ def test_canary_passes_on_the_embedding_block():
         vecs, _ = embed_with_cache(list(docs['headline_masked']), encode, {})
         return weekly_means(docs, vecs).set_index(['week_start', 'permno'])
     assert canary_test(build, sub, SPEC['canary_cutoffs'], static=('info', 'members', 'aliases'), seed=SPEC['seed'])
+
+
+def test_micro_f1_counts_only_tagged_events():
+    lab = lambda ev: {'events': ev, 'uncertainty': 0, 'tone': 0, 'material': 0, 'pending': False}
+    a = {'w1': lab(['labor', 'mna_deal']), 'w2': lab([]), 'w3': lab(['product_news'])}
+    b = {'w1': lab(['labor']), 'w2': lab([]), 'w3': lab(['analyst_action'])}
+    # TP 1 (labor), FP 2 (mna_deal, product_news), FN 1 (analyst_action): 2 / (2 + 2 + 1)
+    assert llm.micro_f1(a, b, ['w1', 'w2', 'w3']) == pytest.approx(0.4)
+    assert llm.micro_f1(a, a, ['w1', 'w2', 'w3']) == 1.0
+    assert llm.micro_f1(b, b, ['w2']) == 1.0                          # nothing tagged: agreement
+    g = llm.agreement(a, b)
+    assert g['events_micro_f1'] == pytest.approx(0.4) and g['events_exact'] == pytest.approx(1 / 3)
+
+
+def test_pilot_rule_uses_micro_f1_and_ties_go_to_h0():
+    rule = SPEC['llm']['pilot']
+    lab = lambda ev: {'events': ev, 'uncertainty': 1, 'tone': 0, 'material': 1, 'pending': False}
+    hand = {f'{i}_20150302': lab(['labor', 'mna_deal']) for i in range(100)}
+    exact = {k: lab(['labor', 'mna_deal']) for k in hand}
+    # H0 misses mna_deal in 11 of 100 weeks: TP 189, FN 11 -> F1 378/389 = 97.2%: H1 gains 2.8 pp
+    h0 = {k: (lab(['labor']) if i < 11 else lab(['labor', 'mna_deal'])) for i, k in enumerate(hand)}
+    assert llm.choose_thinking_arm(parsed_frame(h0), parsed_frame(exact), hand, rule)[0] == 'H0'
+    assert llm.choose_thinking_arm(parsed_frame(exact), parsed_frame(exact), hand, rule)[0] == 'H0'  # tie
+    # H0 tags nothing in 10 weeks: TP 180, FN 20 -> F1 360/380 = 94.7%: +5.3 pp -> H1
+    h0b = {k: (lab([]) if i < 10 else lab(['labor', 'mna_deal'])) for i, k in enumerate(hand)}
+    arm, ev = llm.choose_thinking_arm(parsed_frame(h0b), parsed_frame(exact), hand, rule)
+    assert arm == 'H1' and ev['gain_pp']['events_micro_f1'] == pytest.approx(100 * (1 - 360 / 380))
+
+
+def test_label_block_zeros_and_flags_missing_answers():
+    rows = [llm.parse_record(result('10001_20150302_m', GOOD)),
+            llm.parse_record(result('10002_20150302_m', GOOD, stop='max_tokens')),
+            llm.parse_record(result('10003_20160307_m', 'not json')),
+            llm.parse_record(result('10004_20160307_m', GOOD, stop='refusal'))]
+    block = llm.label_block(pd.DataFrame(rows))
+    assert list(block['llm_missing']) == [0.0, 1.0, 1.0, 1.0]
+    feats = [c for c in block.columns if c not in ('week_start', 'permno', 'status', 'llm_missing')]
+    assert (block.loc[block['llm_missing'] == 1, feats] == 0).all().all()
+    assert block.loc[0, 'ev_earnings_results'] == 1.0 and block.loc[0, 'tone'] == -1.0
+    rep = llm.missing_by_year(block)
+    assert rep.loc[2015, 'llm_missing'] == 1 and rep.loc[2016, 'llm_missing'] == 2
+    assert rep.loc[2016, 'unparseable'] == 1 and rep.loc[2016, 'refusal'] == 1
+
+
+def test_best_record_prefers_a_final_result_over_file_order(tmp_path):
+    """Batch ids do not sort by time: an errored record in a later-sorting file must not hide the
+    successful resend in an earlier-sorting one."""
+    ok = result('10001_20150302_m', GOOD)
+    err = result('10001_20150302_m', kind='errored')
+    (tmp_path / 'batch_msgbatch_a.jsonl').write_text(json.dumps(ok) + '\n')
+    (tmp_path / 'batch_msgbatch_z.jsonl').write_text(json.dumps(err) + '\n')
+    assert llm_label.best_records(str(tmp_path))['10001_20150302_m']['result']['type'] == 'succeeded'
+    s = llm_label.summary(str(tmp_path), 'claude-haiku-5-5', SPEC['llm']['batch_price'])
+    assert s['n'] == 1 and s.get('ok') == 1 and 'errored' not in s

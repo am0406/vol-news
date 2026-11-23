@@ -16,7 +16,7 @@ Rules (the rule name is logged each time it fires):
   name_capital    stripped name that is a common word: first letter must be a capital ("Target")
   ticker          ticker of 3+ letters, not a common word: case-sensitive, whole word, optional $
   ticker_dollar   short or common-word ticker: only as $T, (T), or NYSE: T / NASDAQ: T
-  extra           manual alias from aliases.csv, case-insensitive
+  extra           manual alias from aliases.csv (with its own valid_from), case-insensitive
 Only the focal firm's aliases are applied to its documents, so other firms' names stay.
 """
 import re
@@ -71,8 +71,11 @@ def make_aliases(info, news, spec, extra=None):
         tic = str(tic).upper()
         rule = 'ticker_dollar' if len(tic) <= short or tic in common else 'ticker'
         rows.append((permno, tic, rule, since))
-    if extra is not None:
-        rows += [(p, a, 'extra', pd.Timestamp.min) for p, a in extra[['permno', 'alias']].itertuples(index=False)]
+    if extra is not None:                    # manual extras must say from when they are valid
+        if 'valid_from' not in extra.columns or extra['valid_from'].isna().any():
+            raise ValueError('extra aliases need a valid_from date (the first day the name was used)')
+        rows += [tuple(r) for r in extra[['permno', 'alias']].assign(rule='extra', valid_from=extra['valid_from'])
+                 .itertuples(index=False)]
     out = pd.DataFrame(rows, columns=['permno', 'alias', 'rule', 'valid_from'])
     out = out.assign(u=out['alias'].str.upper()).sort_values('valid_from', kind='stable')
     out = out.drop_duplicates(['permno', 'u', 'rule']).drop(columns='u')
@@ -131,3 +134,48 @@ def mask_headlines(news, aliases):
             compiled = compile_firm(firm.iloc[:n_valid])
             out.loc[part.index] = [mask(h, compiled, counts) for h in part['headline']]
     return out, counts
+
+
+# ---- years and dates (decisions.md "Years and dates in documents") ---------------------------------
+# -> [DATE]: numeric dates (11/23/20, 11/23/2020, 2020-11-23), then month-day and month-year dates
+#    (Nov. 23, March 2020, Nov. 23, 2020).
+# -> [YEAR]: (1) any four-digit year 1990-2029, whatever letters it touches (2019, FY2019, 1Q2020,
+#    2019Q3, 2020E, fy2020), unless it is part of a dollar amount ($2019 million), a percentage
+#    (2019%), a longer number (2,019 / 20195 / 2019.5) or a decade (1990s);
+#    (2) a two-digit year after a period prefix, any case, optional ' / ’ / - in between (FY19,
+#    Q3'19, Q3’19, 2Q20, 2H19, H1-20, Q3FY20, 1QFY20, fy’20); (3) an apostrophe year ('19, ’19;
+#    not '20s); (4) the two-digit tail of a span (2019-20, 2019/20 -> [YEAR]-[YEAR]).
+# Stays: relative words ("next year"), decades, numbers that are not years.
+YEAR = '[YEAR]'
+DATE = '[DATE]'
+MONTHS = ['Jan(?:uary)?', 'Feb(?:ruary)?', 'Mar(?:ch)?', 'Apr(?:il)?', 'May', 'June?', 'July?',
+          'Aug(?:ust)?', 'Sep(?:t(?:ember)?)?', 'Oct(?:ober)?', 'Nov(?:ember)?', 'Dec(?:ember)?']
+_MONTH = '(?:' + '|'.join(f'{m[0]}(?i:{m[1:]})' for m in MONTHS) + ')'     # capital first letter
+_YEAR_NUM = r'(?:199\d|20[0-2]\d)'
+_YY = r'(?:9\d|[0-2]\d)'                                                   # two-digit 1990-2029
+_UNIT = r'(?!\s*(?:%|percent|pct|points?|pts|million|mln|billion|bln|bn)\b)'   # "Mar 3 percent" stays
+_PERIOD = r'(?:Q[1-4]|[1-4]Q|H[12]|[12]H)'
+_PREFIX = rf'(?i:{_PERIOD}?\s?(?:FY|CY)|{_PERIOD})'                        # FY, Q3FY, 1Q FY, Q3, 2H ...
+NUMERIC_DATE_RE = re.compile(rf'(?<![\d/.$])\d{{1,2}}/\d{{1,2}}/(?:{_YEAR_NUM}|{_YY})(?![\d/])'
+                             rf'|(?<!\d){_YEAR_NUM}-[01]\d-[0-3]\d(?!\d)')
+DATE_RE = re.compile(rf'(?<!\w){_MONTH}\.?\s+(?:\d{{1,2}}(?:st|nd|rd|th)?(?!\d)(?:,?\s+{_YEAR_NUM}(?![\d%]))?{_UNIT}'
+                     rf'|{_YEAR_NUM}(?![\d%]))(?![\w%])')
+YEAR_RE = re.compile(rf'(?<![\d$.,]){_YEAR_NUM}(?![\d%]|[.,]\d|s\b)')
+PREFIX_YY_RE = re.compile(rf"(?<![\w$])(?P<p>{_PREFIX}['’-]?){_YY}(?![\w%]|[.,]\d)")
+APOSTROPHE_YEAR_RE = re.compile(rf"(?<![\w'’])['’]{_YY}(?!\w)")
+SPAN_TAIL_RE = re.compile(rf'(?<=\[YEAR\])(?P<sep>[-/]){_YY}(?![\w%]|[.,]\d)')
+
+
+def mask_dates(text, counts=None):
+    """Replace dates with [DATE] and years with [YEAR] (rules above); add the number of replacements
+    to counts['date'] and counts['year']."""
+    text, n1 = NUMERIC_DATE_RE.subn(DATE, text)
+    text, n2 = DATE_RE.subn(DATE, text)
+    text, n3 = YEAR_RE.subn(YEAR, text)
+    text, n4 = PREFIX_YY_RE.subn(lambda m: m.group('p') + YEAR, text)
+    text, n5 = APOSTROPHE_YEAR_RE.subn(YEAR, text)
+    text, n6 = SPAN_TAIL_RE.subn(lambda m: m.group('sep') + YEAR, text)
+    if counts is not None:
+        counts['date'] += n1 + n2
+        counts['year'] += n3 + n4 + n5 + n6
+    return text

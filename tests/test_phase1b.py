@@ -46,6 +46,12 @@ def test_canary_passes_on_document_features(sub):
     assert canary_test(build, sub, SPEC['canary_cutoffs'], static=STATIC, seed=SPEC['seed'])
 
 
+def test_canary_passes_on_r7u_document_features(sub):
+    """The R7u text (names shown, years and dates masked) gets the same coverage as headline_masked."""
+    build = lambda d: doc_features(build_docs(d, SPEC)[0], column='headline_u')
+    assert canary_test(build, sub, SPEC['canary_cutoffs'], static=STATIC, seed=SPEC['seed'])
+
+
 def test_canary_fails_when_price_window_includes_target_week(sub):
     """Planted leak: price features computed for W + 7 days and relabeled W (windows include W)."""
     cols = list(SPEC['rv_windows']) + ['ret_w', 'ret_w_neg']
@@ -186,3 +192,68 @@ def test_future_names_and_tickers_are_not_masked_early(raw):
     masked, _ = mask_headlines(news, raw['aliases'])
     assert masked.iloc[0] == '[FIRM] to trade as PRSM under the Prism Platforms name'
     assert masked.iloc[1] == '[FIRM] to trade as [FIRM] under the [FIRM] name'
+
+
+# ---- years and dates (decisions.md "Years and dates in documents") --------------------------------
+@pytest.mark.parametrize('text, want', [
+    ('Results for Q3 2019 beat', 'Results for Q3 [YEAR] beat'),
+    ('In 2020, revenue fell', 'In [YEAR], revenue fell'),
+    ('Q4 2029 target; 1990 low', 'Q4 [YEAR] target; [YEAR] low'),
+    ('Meeting on Nov. 23', 'Meeting on [DATE]'),
+    ('Since March 2020, sales fell', 'Since [DATE], sales fell'),
+    ('Nov. 23, 2020 filing', '[DATE] filing'),
+    ('NOV 23 RALLY', '[DATE] RALLY'),
+    ('December 1st meeting; Sept 2021 quarter', '[DATE] meeting; [DATE] quarter'),
+    # not standalone years / not dates: unchanged
+    ('$2019 million deal', '$2019 million deal'),
+    ('2,019 jobs cut', '2,019 jobs cut'),
+    ('Sales up 2019%', 'Sales up 2019%'),
+    ('Up 2019.5 points; order 20195', 'Up 2019.5 points; order 20195'),
+    ('1990s low; 1989 crash; 2030 plan', '1990s low; 1989 crash; 2030 plan'),
+    ("'20s boom; 1/2 stake; 24/7 service; Q3 19 percent; Q1 sales", "'20s boom; 1/2 stake; 24/7 service; Q3 19 percent; Q1 sales"),
+    # prefixed, two-digit and apostrophe years; numeric dates (added after the leakage audit)
+    ('FY2019 guidance; 1Q2020 results; H1-2021 outlook', 'FY[YEAR] guidance; 1Q[YEAR] results; H1-[YEAR] outlook'),
+    ("FY19 outlook; Q3'19 sales; 2Q20 beat; Class of '19", "FY[YEAR] outlook; Q3'[YEAR] sales; 2Q[YEAR] beat; Class of [YEAR]"),
+    ('Filed 11/23/20; 11/23/2020; 2020-11-23 report', 'Filed [DATE]; [DATE]; [DATE] report'),
+    ('1H2020 sales; 2H19 outlook; 2019Q3 revenue; 2020E EPS', '1H[YEAR] sales; 2H[YEAR] outlook; [YEAR]Q3 revenue; [YEAR]E EPS'),
+    ('2019-20 season; 2019/20 budget; 2019-2020 plan', '[YEAR]-[YEAR] season; [YEAR]/[YEAR] budget; [YEAR]-[YEAR] plan'),
+    ('2019-200 units; 2019Q3x; 2020s', '[YEAR]-200 units; [YEAR]Q3x; 2020s'),
+    ("Q3’19 sales; FY’20 plan; Class of ’19", "Q3’[YEAR] sales; FY’[YEAR] plan; Class of [YEAR]"),
+    ('Q3FY20 results; 1QFY2020 beat; fy2020 guidance; q3 fy20', 'Q3FY[YEAR] results; 1QFY[YEAR] beat; fy[YEAR] guidance; q3 fy[YEAR]'),
+    ('A320 jets; Win10; H1 profit', 'A320 jets; Win10; H1 profit'),
+    ('Outlook for next year', 'Outlook for next year'),
+    ('Sales may 5x; Mar 3 percent', 'Sales may 5x; Mar 3 percent'),
+])
+def test_year_and_date_masking(text, want):
+    from vn.masking import mask_dates
+    assert mask_dates(text) == want
+
+
+def test_documents_mask_years_and_dates_for_every_variant(raw):
+    from vn.masking import YEAR_RE
+    from vn.docs import date_mask_report
+    docs, counts = build_docs(raw, SPEC)
+    assert counts['year'] > 0 and not docs['headline_masked'].str.contains(YEAR_RE).any()
+    assert not docs['headline_u'].str.contains(YEAR_RE).any()
+    hit = docs[docs['headline'].str.contains('sets 2021 targets')].iloc[0]
+    assert hit['headline_u'] == hit['headline'].replace('2021', '[YEAR]') and hit['n_year'] == 1
+    assert '[FIRM] sets [YEAR] targets' == hit['headline_masked']
+    report = date_mask_report(docs)
+    print(report.head())
+    assert report['headlines'].sum() == len(docs) and (report['share_with_year'] > 0).all()
+
+
+
+def test_extra_aliases_need_their_own_valid_from(raw):
+    """Manual aliases are point in time too: without valid_from they are refused; with it, they are
+    not applied to earlier documents."""
+    from vn.masking import make_aliases, mask_headlines
+    extra = pd.DataFrame({'permno': [10002], 'alias': ['Alphabet Next']})
+    with pytest.raises(ValueError):
+        make_aliases(raw['info'], raw['news'], SPEC, extra=extra)
+    since = pd.Timestamp(SPEC['canary_cutoffs'][0])
+    al = make_aliases(raw['info'], raw['news'], SPEC, extra=extra.assign(valid_from=since))
+    news = pd.DataFrame({'permno': [10002, 10002], 'headline': ['Alphabet Next unveiled'] * 2,
+                         'week_start': [since - pd.Timedelta(weeks=1), since + pd.Timedelta(weeks=1)]})
+    masked, _ = mask_headlines(news, al)
+    assert list(masked) == ['Alphabet Next unveiled', '[FIRM] unveiled']

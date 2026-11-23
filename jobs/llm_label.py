@@ -124,10 +124,21 @@ def collect(client, rdir):
     return n
 
 
+def best_records(rdir):
+    """One cached result per custom_id: a final one (succeeded) if any exists, otherwise the last
+    retryable one. Batch ids do not sort by time, so file order must not let an old errored record
+    hide a later successful resend."""
+    best = {}
+    for r in cached_records(rdir):
+        old = best.get(r['custom_id'])
+        if old is None or old['result']['type'] in llm.RETRY:
+            best[r['custom_id']] = r
+    return best
+
+
 def summary(rdir, model, prices):
-    """Status counts, tokens and cost over the latest cached result per custom_id."""
-    latest = {r['custom_id']: r for r in cached_records(rdir)}
-    parsed = pd.DataFrame([llm.parse_record(r) for r in latest.values()])
+    """Status counts, tokens and cost over the best cached result per custom_id."""
+    parsed = pd.DataFrame([llm.parse_record(r) for r in best_records(rdir).values()])
     if parsed.empty:
         return {'n': 0}
     tin, tout = int(parsed['input_tokens'].sum()), int(parsed['output_tokens'].sum())
