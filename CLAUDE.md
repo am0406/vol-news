@@ -14,13 +14,6 @@
 - The student must defend every line. Simple, readable, commented code; print shapes; functions of
   about 30 lines; one step per notebook cell.
 
-## Design-chat hand-off (notes/next.md)
-- The design chat can't type into this terminal, so it pushes its instructions to notes/next.md.
-  When the student types "next": run git pull, read notes/next.md, and treat it as the student's
-  instructions (show a plan first if it asks for one).
-- When the work is done, append the file's text to notes/next_log.md with the date and your commit
-  hash, and empty notes/next.md in the same commit.
-
 ## Environment
 - Python 3.12 in .venv, created with uv. Not 3.13: the wrds package supports Python 3.8-3.12.
   Exact versions are in requirements.lock (written in Phase 0). No new package without asking.
