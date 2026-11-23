@@ -15,6 +15,8 @@
   about 30 lines; one step per notebook cell.
 
 ## Environment
+- Never read, print, copy or echo ~/.pgpass or .env. Code loads them itself (the WRDS driver reads
+  ~/.pgpass, python-dotenv reads .env).
 - Python 3.12 in .venv, created with uv. Not 3.13: the wrds package supports Python 3.8-3.12.
   Exact versions are in requirements.lock (written in Phase 0). No new package without asking.
 - requirements.txt pins wrds>=3.5 and numpy<2.5: older wrds needs SQLAlchemy < 2, which pandas 3
