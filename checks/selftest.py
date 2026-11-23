@@ -27,6 +27,29 @@ check('Python 3.12 (the wrds package supports 3.8-3.12)', sys.version_info[:2] =
 for mod in ['pyarrow', 'scipy', 'statsmodels', 'matplotlib', 'nbconvert', 'ipykernel', 'dotenv',
             'wrds', 'anthropic', 'pydantic', 'sentence_transformers']:
     check(f'{mod} is installed', importlib.util.find_spec(mod) is not None)
+def wrds_version():
+    import importlib.metadata
+    try:
+        v = importlib.metadata.version('wrds')
+    except importlib.metadata.PackageNotFoundError:
+        return 'missing', False
+    return v, tuple(int(x) for x in v.split('.')[:2]) >= (3, 5)
+v, new_enough = wrds_version()
+check(f'wrds is 3.5 or newer (found {v}; older wrds needs SQLAlchemy < 2)', new_enough)
+def sql_roundtrip_ok():
+    # The path wrds.raw_sql uses: pd.read_sql_query on a SQLAlchemy connection.
+    import sqlalchemy as sa
+    try:
+        engine = sa.create_engine('sqlite://')                      # in-memory database
+        with engine.begin() as con:
+            pd.DataFrame({'permno': [10107, 14593], 'ret': [0.01, -0.02]}).to_sql('t', con, index=False)
+        with engine.connect() as con:
+            back = pd.read_sql_query(sa.text('select permno, ret from t order by permno'), con)
+    except Exception as e:
+        print(f'      SQL round trip raised {type(e).__name__}: {e}')
+        return False
+    return back['permno'].tolist() == [10107, 14593] and back['ret'].tolist() == [0.01, -0.02]
+check('pandas reads SQL through a SQLAlchemy engine (the wrds.raw_sql path)', sql_roundtrip_ok())
 def chained_assignment_caught():
     import warnings
     with pd.option_context('mode.copy_on_write', True), warnings.catch_warnings():

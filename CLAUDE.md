@@ -17,6 +17,8 @@
 ## Environment
 - Python 3.12 in .venv, created with uv. Not 3.13: the wrds package supports Python 3.8-3.12.
   Exact versions are in requirements.lock (written in Phase 0). No new package without asking.
+- requirements.txt pins wrds>=3.5 and numpy<2.5: older wrds needs SQLAlchemy < 2, which pandas 3
+  rejects, and numpy 2.5 floods pandas 2.2 with deprecation warnings.
 - Seed 35137 everywhere (numpy, scikit-learn, samples, placebo draws).
 - pandas 3 traps: no df.append (pd.concat), no fillna(method=) (.ffill()), no iteritems (.items()),
   no normalize= in linear models (StandardScaler in a Pipeline), never inplace=True.

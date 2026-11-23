@@ -1,5 +1,5 @@
 pandas
-numpy
+numpy<2.5  # numpy 2.5 floods pandas 2.2 with generic-timedelta DeprecationWarnings
 scipy
 scikit-learn
 statsmodels
