@@ -144,15 +144,26 @@ def main():
                + ('' if hits else ' none'))
     rep += hits
 
-    # 7. Tuning log (item 7): validation strictly before the test year, training before validation
+    # 7. Tuning log (item 7): validation strictly before the test year, training before validation.
+    #    Window fields are ISO dates (YYYY-MM-DD), so string order is date order. One row per rung and
+    #    test year; columns c, alpha, at_grid_edge, max_shrinkage (CLAUDE.md). at_grid_edge
+    #    (src/vn/walk.py choose_c): no | n/a (OLS) | top (widened up once) | bottom (widened down once)
+    #    | bottom_still. max_shrinkage=True (still at the top after widening = no text signal) is
+    #    reported separately from the edge rows, which need a look.
     if os.path.exists(TUNING_LOG):
         rows = list(csv.DictReader(open(TUNING_LOG)))
-        bad = [r for r in rows if not (int(r['train_last']) < int(r['val_first'])
-                                       and int(r['val_last']) < int(r['test_year']))]
-        edge = [r for r in rows if r.get('at_grid_edge', '').lower() in ('true', '1')]
-        rep.append(f'TUNING LOG: {len(rows)} rows; ordering violations: {len(bad)}; at grid edge: {len(edge)}')
-        rep += [f'  ORDER {r}' for r in bad] + [f'  EDGE {r["rung"]} {r["test_year"]} '
-                                                f'{r["param"]}={r["value"]}' for r in edge]
+        iso = re.compile(r'\d{4}-\d{2}-\d{2}$')
+        bad = [r for r in rows if not (all(iso.match(r[k]) for k in ('train_last', 'val_first', 'val_last'))
+                                       and r['train_last'] < r['val_first']
+                                       and r['val_last'] < f"{r['test_year']}-01-01")]
+        maxs = [r for r in rows if r.get('max_shrinkage', '').lower() == 'true']
+        edge = [r for r in rows if r not in maxs and r.get('at_grid_edge', '').lower() not in ('no', 'n/a', '')]
+        rep.append(f'TUNING LOG: {len(rows)} rows; ordering violations: {len(bad)}; '
+                   f'grid-edge rows: {len(edge)}; max_shrinkage rows: {len(maxs)}')
+        rep += [f'  ORDER {r}' for r in bad]
+        rep += [f'  EDGE {r["rung"]} {r["test_year"]} c={r["c"]} alpha={r["alpha"]} ({r["at_grid_edge"]})'
+                for r in edge]
+        rep += [f'  MAX_SHRINKAGE {r["rung"]} {r["test_year"]} c={r["c"]} alpha={r["alpha"]}' for r in maxs]
     else:
         rep.append(f'TUNING LOG: {TUNING_LOG} not found (expected once walk_forward exists)')
 

@@ -17,3 +17,4 @@ audit/
 results/logs/
 # local Claude Code settings (per-user permissions): never commit
 .claude/settings.local.json
+.pytest_cache/

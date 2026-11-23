@@ -1,0 +1,58 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.12.10, pytest-9.2.0, pluggy-1.7.0 -- /Users/aabir/vol-news/.venv/bin/python
+rootdir: /Users/aabir/vol-news
+plugins: platformdirs-4.14.8, anyio-4.16.0
+collecting ... collected 14 items
+
+tests/test_harness.py::test_planted_block_found_noise_blocks_not[tfidf] evaluation sample: 23,903 test firm-weeks over 260 weeks; rungs ['R1', 'R2', 'R4', 'R6', 'R7']
+planted=tfidf  R4 (tfidf ): gain vs R2 +0.0966, CW t  40.86
+planted=tfidf  R6 (emb   ): gain vs R2 -0.0001, CW t  -1.26
+planted=tfidf  R7 (llm_m ): gain vs R2 -0.0001, CW t  -1.08
+PASSED
+tests/test_harness.py::test_planted_block_found_noise_blocks_not[emb] evaluation sample: 23,903 test firm-weeks over 260 weeks; rungs ['R1', 'R2', 'R4', 'R6', 'R7']
+planted=emb    R4 (tfidf ): gain vs R2 +0.0000, CW t   0.76
+planted=emb    R6 (emb   ): gain vs R2 +0.0553, CW t  31.41
+planted=emb    R7 (llm_m ): gain vs R2 -0.0001, CW t  -1.08
+PASSED
+tests/test_harness.py::test_planted_block_found_noise_blocks_not[llm_m] evaluation sample: 23,903 test firm-weeks over 260 weeks; rungs ['R1', 'R2', 'R4', 'R6', 'R7']
+planted=llm_m  R4 (tfidf ): gain vs R2 +0.0000, CW t   0.76
+planted=llm_m  R6 (emb   ): gain vs R2 -0.0001, CW t  -1.26
+planted=llm_m  R7 (llm_m ): gain vs R2 +0.0469, CW t  33.00
+PASSED
+tests/test_harness.py::test_benchmark_never_penalized PASSED
+tests/test_harness.py::test_text_rung_equals_r2_in_no_news_weeks R4: 3,855 no-news test rows
+R6: 3,855 no-news test rows
+R7: 3,855 no-news test rows
+PASSED
+tests/test_harness.py::test_tuning_log_never_uses_test_year PASSED
+tests/test_harness.py::test_grid_edges_flagged R7 2019: train 28,429 / val 10,386 / test 5,086 rows; c=1e+00 alpha=2.362e+04 edge=top max_shrinkage=True
+R7 2020: train 33,568 / val 10,333 / test 4,909 rows; c=1e+00 alpha=2.789e+04 edge=top max_shrinkage=True
+R7 2021: train 38,815 / val 9,995 / test 4,747 rows; c=1e+00 alpha=3.227e+04 edge=top max_shrinkage=True
+R7 2022: train 43,901 / val 9,656 / test 4,679 rows; c=1e+00 alpha=3.62e+04 edge=top max_shrinkage=True
+R7 2023: train 48,810 / val 9,426 / test 4,482 rows; c=1e+00 alpha=4.006e+04 edge=top max_shrinkage=True
+R6 2019: train 28,429 / val 10,386 / test 5,086 rows; c=1e+01 alpha=2.362e+05 edge=bottom_still max_shrinkage=False
+R6 2020: train 33,568 / val 10,333 / test 4,909 rows; c=1e+01 alpha=2.789e+05 edge=bottom_still max_shrinkage=False
+R6 2021: train 38,815 / val 9,995 / test 4,747 rows; c=1e+01 alpha=3.226e+05 edge=bottom_still max_shrinkage=False
+R6 2022: train 43,901 / val 9,656 / test 4,679 rows; c=1e+01 alpha=3.62e+05 edge=bottom_still max_shrinkage=False
+R6 2023: train 48,810 / val 9,426 / test 4,482 rows; c=1e+01 alpha=4.006e+05 edge=bottom_still max_shrinkage=False
+PASSED
+tests/test_harness.py::test_canary_passes_on_synthetic_forecasts firm subsample: 60 of 100 permnos (seed 35137)
+cutoff 2020-06-01: 29,501 rows dated <= cutoff, max change = 0  PASS
+cutoff 2022-03-07: 34,657 rows dated <= cutoff, max change = 0  PASS
+PASSED
+tests/test_harness.py::test_canary_catches_a_planted_leak firm subsample: 60 of 100 permnos (seed 35137)
+cutoff 2020-06-01: 29,501 rows dated <= cutoff, max change = 30.5  FAIL  <-- look-ahead
+cutoff 2022-03-07: 34,657 rows dated <= cutoff, max change = 26.9  FAIL  <-- look-ahead
+PASSED
+tests/test_harness.py::test_placebo_destroys_planted_gain evaluation sample: 23,903 test firm-weeks over 260 weeks; rungs ['R2', 'R6:perm1', 'R6:perm2', 'R6:perm3']
+placebo 1: gain -0.0000 (real +0.0553), CW t -1.65
+placebo 2: gain -0.0000 (real +0.0553), CW t 0.49
+placebo 3: gain -0.0001 (real +0.0553), CW t -0.88
+PASSED
+tests/test_harness.py::test_r0_matches_hand_computation PASSED
+tests/test_harness.py::test_newey_west_matches_statsmodels PASSED
+tests/test_harness.py::test_dm_from_weekly_aggregates_matches_firm_level PASSED
+tests/test_harness.py::test_sanity_checks_on_synthetic R1 R2_OOS 0.560; corr(y, rv_w) 0.674; mean y earnings weeks -3.631 vs others -3.927
+PASSED
+
+============================= 14 passed in 18.19s ==============================
