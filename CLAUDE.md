@@ -14,6 +14,13 @@
 - The student must defend every line. Simple, readable, commented code; print shapes; functions of
   about 30 lines; one step per notebook cell.
 
+## Design-chat hand-off (notes/next.md)
+- The design chat can't type into this terminal, so it pushes its instructions to notes/next.md.
+  When the student types "next": run git pull, read notes/next.md, and treat it as the student's
+  instructions (show a plan first if it asks for one).
+- When the work is done, append the file's text to notes/next_log.md with the date and your commit
+  hash, and empty notes/next.md in the same commit.
+
 ## Environment
 - Python 3.12 in .venv, created with uv. Not 3.13: the wrds package supports Python 3.8-3.12.
   Exact versions are in requirements.lock (written in Phase 0). No new package without asking.
@@ -61,7 +68,8 @@ evaluate(forecasts, panel) -> metrics.
   Y-2..Y-1, forecast Y with the training fit (no refit; Gu-Kelly-Xiu convention). Never KFold,
   train_test_split, shuffled CV, RidgeCV/LassoCV built-in CV, or selection on test results.
   walk_forward writes results/tuning_log.csv: rung, test_year, train_first, train_last, val_first,
-  val_last, param, value, at_grid_edge. Widen any grid whose choice sits at an edge, and log it.
+  val_last (ISO dates of the rows actually used), c, alpha, at_grid_edge, max_shrinkage. The grid
+  and the edge rule are in decisions.md Section B.
 - Residual approach: OLS on the R2 features first; the penalized text model fits its residuals; the
   benchmark is never penalized. Forecast = R2 forecast + text forecast.
 - Universe: point-in-time S&P 500 membership at W; one permno per permco (largest market cap on the
