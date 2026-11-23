@@ -1,0 +1,19 @@
+# licensed data and course materials: never push
+data/
+reference/
+results/private/
+*.zip
+# secrets
+.env
+# environment and caches
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+*.pyc
+.DS_Store
+# local tool outputs
+audit/
+.fresh/
+results/logs/
+# local Claude Code settings (per-user permissions): never commit
+.claude/settings.local.json

@@ -1,0 +1,17 @@
+pandas
+numpy
+scipy
+scikit-learn
+statsmodels
+matplotlib
+pyarrow
+jupyter
+nbconvert
+ipykernel
+threadpoolctl
+python-dotenv
+tqdm
+wrds>=3.5  # older wrds lacks the pandas pin; pandas 3 + SQLAlchemy 1.4 breaks raw_sql
+anthropic
+pydantic
+sentence-transformers
