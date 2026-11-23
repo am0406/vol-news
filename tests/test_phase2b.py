@@ -1,0 +1,247 @@
+"""Phase 2b pieces (LLM requests/caching/parsing, embeddings) on SYNTHETIC documents. The Batches API
+is replaced by a fake client: nothing is sent. The live smoke test runs only if .env holds
+ANTHROPIC_API_KEY. Run: .venv/bin/python -m pytest tests/test_phase2b.py -v -s
+"""
+import json, os, re
+from types import SimpleNamespace
+import numpy as np, pandas as pd, pytest
+from anthropic import transform_schema
+
+from vn.config import SPEC
+from vn import llm
+from vn.synth import make_synthetic_raw
+from vn.docs import build_docs
+from vn.embed import embed_with_cache, weekly_means
+import llm_label, embed as embed_job
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ARMS = SPEC['llm']['arms']
+LIMITS = {k: SPEC['llm'][k] for k in ['max_batch_requests', 'max_batch_bytes', 'max_queued']}
+
+
+@pytest.fixture(scope='session')
+def docs():
+    return build_docs(make_synthetic_raw(SPEC['seed'], SPEC), SPEC)[0]
+
+
+# ---- prompts and requests ----------------------------------------------------------------------------
+def test_system_prompt_and_schema_match_the_spec():
+    spec = open(os.path.join(ROOT, 'notes', 'llm_prompt_v1.md')).read()
+    block = spec.split('## System prompt\n```\n', 1)[1].split('\n```', 1)[0]
+    assert llm.SYSTEM_M == block
+    assert llm.SYSTEM_M.count(llm.MASK_SENTENCE) == 1
+    assert llm.SYSTEM['u'] != llm.SYSTEM_M and llm.SYSTEM['u'].replace(llm.UNMASK_SENTENCE, llm.MASK_SENTENCE) == llm.SYSTEM_M
+    events = re.search(r'Event = Literal\[(.*?)\]', spec, re.S).group(1)
+    assert llm.EVENTS == re.findall(r'"(\w+)"', events)
+    schema = transform_schema(llm.WeekLabel)
+    assert schema['additionalProperties'] is False and set(schema['required']) == set(llm.WeekLabel.model_fields)
+
+
+def test_requests_follow_each_arm(docs):
+    some = docs[docs['week_start'] < docs['week_start'].min() + pd.Timedelta(weeks=2)]
+    for arm in ['H0', 'H1', 'S']:
+        reqs = llm.requests_for_docs(some, ARMS[arm], 'm', SPEC['llm']['max_headlines'])
+        p = reqs[0]['params']
+        assert p['model'] == ARMS[arm]['model'] and p['max_tokens'] == ARMS[arm]['max_tokens']
+        assert p['output_config']['format'] == {'type': 'json_schema', 'schema': transform_schema(llm.WeekLabel)}
+        assert ('thinking' in p) == (arm == 'H0')                    # H1 and S: no thinking field sent
+        assert p.get('thinking') in (None, {'type': 'disabled'})
+        assert p['output_config'].get('effort') == ARMS[arm]['effort']
+        assert all(llm.CUSTOM_ID.match(r['custom_id']) for r in reqs)
+        assert len({r['custom_id'] for r in reqs}) == len(reqs)
+    with pytest.raises(ValueError):
+        llm.build_request('1_20200101_m', ['x'], {**ARMS['S'], 'thinking': {'type': 'disabled'}}, 'm')
+
+
+def test_prompt_content_masked_unmasked_and_dateless(docs):
+    key = docs.groupby(['week_start', 'permno']).size().idxmax()           # the busiest firm-week
+    doc = docs.set_index(['week_start', 'permno']).loc[[key]].reset_index()
+    m = llm.requests_for_docs(doc, ARMS['H0'], 'm', 40)[0]
+    u = llm.requests_for_docs(doc, ARMS['H0'], 'u', 40)[0]
+    assert m['custom_id'] == f'{key[1]}_{key[0]:%Y%m%d}_m' and u['custom_id'].endswith('_u')
+    mt, ut = m['params']['messages'][0]['content'], u['params']['messages'][0]['content']
+    assert mt.startswith('Headlines:\n1. ') and '[FIRM]' in mt
+    assert len(mt.splitlines()) - 1 == len(ut.splitlines()) - 1 == min(len(doc), 40)
+    assert u['params']['system'] == llm.SYSTEM['u']
+    assert llm.template_has_no_dates('m') and llm.template_has_no_dates('u')
+
+
+def test_headline_cap_takes_highest_relevance_then_earliest_in_time_order():
+    ts = pd.date_range('2015-03-02', periods=50, freq='h', tz='America/New_York')
+    rel = np.r_[np.full(30, 100.0), np.full(20, 95.0)]
+    doc = pd.DataFrame({'ts': ts[::-1], 'relevance': rel, 'headline_masked': [f'h{i}' for i in range(50)]})
+    got = llm.select_headlines(doc, 40, 'headline_masked')
+    # timestamps run backwards, so the 10 earliest of the relevance-95 rows are rows 40-49
+    want = doc.iloc[list(range(30)) + list(range(40, 50))].sort_values('ts')['headline_masked'].tolist()
+    assert len(got) == 40 and got == want
+
+
+# ---- parsing, features, pilot rule ------------------------------------------------------------------
+def result(cid, text='{}', stop='end_turn', kind='succeeded', tin=500, tout=40):
+    msg = {'content': [{'type': 'text', 'text': text}], 'stop_reason': stop,
+           'usage': {'input_tokens': tin, 'output_tokens': tout}}
+    return {'custom_id': cid, 'result': {'type': kind, **({'message': msg} if kind == 'succeeded' else {})}}
+
+
+GOOD = json.dumps({'events': ['Earnings_Results', 'LABOR'], 'uncertainty': 2, 'tone': -1,
+                   'material': 2, 'pending': True})
+
+
+def test_parse_record_statuses():
+    ok = llm.parse_record(result('a', GOOD))
+    assert ok['status'] == 'ok' and ok['label']['events'] == ['earnings_results', 'labor']
+    assert llm.parse_record(result('b', GOOD, stop='max_tokens'))['status'] == 'truncated'
+    assert llm.parse_record(result('c', GOOD, stop='refusal'))['status'] == 'refusal'
+    assert llm.parse_record(result('d', 'not json'))['status'] == 'unparseable'
+    assert llm.parse_record(result('e', GOOD.replace('"uncertainty": 2', '"uncertainty": 7')))['status'] == 'unparseable'
+    assert llm.parse_record(result('f', kind='errored'))['status'] in llm.RETRY
+
+
+def test_label_features():
+    f = llm.label_features(llm.parse_record(result('a', GOOD))['label'])
+    assert f['ev_earnings_results'] == f['ev_labor'] == 1.0 and f['ev_mna_deal'] == 0.0
+    assert (f['tone'], f['abs_tone'], f['pending'], f['uncertainty']) == (-1.0, 1.0, 1.0, 2.0)
+    assert len([k for k in f if k.startswith('ev_')]) == 13
+
+
+def parsed_frame(labels, statuses=None):
+    rows = [{'custom_id': f'{k}_m', 'status': 'ok', 'label': v, 'input_tokens': 500, 'output_tokens': 40}
+            for k, v in labels.items()]
+    for r, s in zip(rows, statuses or []):
+        r['status'], r['label'] = s, (None if s != 'ok' else r['label'])
+    return pd.DataFrame(rows)
+
+
+def test_choose_thinking_arm_rule():
+    rule = SPEC['llm']['pilot']
+    lab = lambda ev, u: {'events': ev, 'uncertainty': u, 'tone': 0, 'material': 1, 'pending': False}
+    hand = {f'{i}_20150302': lab(['labor'], 1) for i in range(100)}
+    same = {k: lab(['labor'], 1) for k in hand}
+    worse = {k: (lab(['mna_deal'], 1) if i < 10 else lab(['labor'], 1)) for i, k in enumerate(hand)}
+    assert llm.choose_thinking_arm(parsed_frame(same), parsed_frame(same), hand, rule)[0] == 'H0'
+    assert llm.choose_thinking_arm(parsed_frame(worse), parsed_frame(same), hand, rule)[0] == 'H1'   # +10 pp
+    nearly = {k: (lab(['mna_deal'], 1) if i < 4 else lab(['labor'], 1)) for i, k in enumerate(hand)}
+    assert llm.choose_thinking_arm(parsed_frame(nearly), parsed_frame(same), hand, rule)[0] == 'H0'  # +4 pp
+    trunc = parsed_frame(same, ['truncated'] * 2 + ['ok'] * 98)                       # 2% cut off
+    arm, ev = llm.choose_thinking_arm(trunc, parsed_frame(same), hand, rule)
+    assert arm == 'H1' and ev['h0_bad_share'] == pytest.approx(0.02)
+
+
+def test_cost_at_batch_prices():
+    assert llm.cost(1_000_000, 1_000_000, 'claude-haiku-5-5', SPEC['llm']['batch_price']) == pytest.approx(0.30)
+
+
+# ---- the job: submit / poll / collect / resume (fake client) --------------------------------------
+class FakeBatches:
+    def __init__(self, answer):
+        self.answer, self.created, self.status = answer, [], {}
+    def create(self, requests):
+        bid = f'msgbatch_{len(self.created)}'
+        self.created.append((bid, requests))
+        self.status[bid] = 'in_progress'
+        return SimpleNamespace(id=bid, processing_status='in_progress')
+    def retrieve(self, bid):
+        return SimpleNamespace(id=bid, processing_status=self.status[bid])
+    def results(self, bid):
+        reqs = dict(self.created)[bid]
+        return [SimpleNamespace(to_dict=lambda r=r: self.answer(r)) for r in reversed(reqs)]
+
+
+def fake_client(answer):
+    return SimpleNamespace(messages=SimpleNamespace(batches=FakeBatches(answer)))
+
+
+def sent_ids(client):
+    return [r['custom_id'] for _, reqs in client.messages.batches.created for r in reqs]
+
+
+def test_submit_caches_and_resumes(docs, tmp_path):
+    keys = docs[['week_start', 'permno']].drop_duplicates().head(30)
+    reqs = llm.requests_for_docs(docs.merge(keys), ARMS['H0'], 'm', 40)
+    bad = {reqs[3]['custom_id'], reqs[17]['custom_id']}
+    client = fake_client(lambda r: result(r['custom_id'], GOOD, kind='errored' if r['custom_id'] in bad else 'succeeded'))
+    limits = {**LIMITS, 'max_batch_requests': 12}
+    assert llm_label.submit(client, reqs, str(tmp_path), limits) == 30                # batches of 12, 12, 6
+    assert len(client.messages.batches.created) == 3
+    assert llm_label.submit(client, reqs, str(tmp_path), limits) == 0                 # all in flight
+    assert llm_label.collect(client, str(tmp_path)) == 0                              # nothing ended yet
+    client.messages.batches.status = {b: 'ended' for b in client.messages.batches.status}
+    assert llm_label.collect(client, str(tmp_path)) == 30
+    assert llm_label.done_ids(str(tmp_path)) == {r['custom_id'] for r in reqs} - bad
+    client.messages.batches.answer = lambda r: result(r['custom_id'], GOOD)           # errors fixed
+    assert llm_label.submit(client, reqs, str(tmp_path), limits) == 2                 # only the errored
+    assert set(sent_ids(client)[-2:]) == bad
+    s = llm_label.summary(str(tmp_path), 'claude-haiku-5-5', SPEC['llm']['batch_price'])
+    assert s['n'] == 30 and s.get('errored', 0) == 2                                  # latest not yet collected
+    assert len(set(sent_ids(client))) == 30                                            # nothing else resent
+
+
+def test_queue_limit_stops_submission(docs, tmp_path):
+    keys = docs[['week_start', 'permno']].drop_duplicates().head(30)
+    reqs = llm.requests_for_docs(docs.merge(keys), ARMS['H0'], 'm', 40)
+    client = fake_client(lambda r: result(r['custom_id'], GOOD))
+    assert llm_label.submit(client, reqs, str(tmp_path), {**LIMITS, 'max_batch_requests': 12, 'max_queued': 20}) == 12
+
+
+# ---- embeddings --------------------------------------------------------------------------------------
+def test_embedding_cache_encodes_each_headline_once(docs, tmp_path):
+    calls = []
+    def encode(texts):
+        calls.append(len(texts))
+        return np.array([[len(t), t.count(' '), 1.0] for t in texts], dtype=np.float32)
+    d = docs.head(500)
+    v1, new = embed_with_cache(list(d['headline_masked']), encode, {})
+    assert calls == [d['headline_masked'].nunique()] and len(new) == calls[0]
+    v2, new2 = embed_with_cache(list(d['headline_masked']), encode, new)
+    assert calls == [calls[0]] and new2 == {} and np.array_equal(v1, v2)              # all from the cache
+    block = weekly_means(d, v1)
+    k = block.iloc[0]
+    rows = d[(d['week_start'] == k['week_start']) & (d['permno'] == k['permno'])]
+    assert np.isclose(k['emb_0'], rows['headline_masked'].str.len().mean())
+    assert list(block.columns[:2]) == ['week_start', 'permno']
+
+
+def test_embed_job_with_the_real_model(docs, tmp_path):
+    """The pinned all-MiniLM-L6-v2 (downloaded 2026-11-23): 384 dimensions, unit norm, resumable."""
+    model = embed_job.load_model(SPEC['embed'])
+    encode = lambda t: model.encode(t, batch_size=64, normalize_embeddings=True)
+    d = docs.head(60)
+    block = embed_job.run(d, encode, str(tmp_path / 'cache.parquet'), str(tmp_path / 'emb.parquet'))
+    assert block.shape[1] == 2 + 384
+    cache = embed_job.load_cache(str(tmp_path / 'cache.parquet'))
+    assert len(cache) == d['headline_masked'].nunique()
+    assert np.allclose(np.linalg.norm(np.vstack(list(cache.values())), axis=1), 1.0, atol=1e-5)
+    _, new = embed_with_cache(list(d['headline_masked']), encode, cache)
+    assert new == {}
+
+
+# ---- live smoke test (only with a key) ----------------------------------------------------------------
+def has_key():
+    p = os.path.join(ROOT, '.env')
+    return os.path.exists(p) and re.search(r'^ANTHROPIC_API_KEY=\S+', open(p).read(), re.M) is not None
+
+
+@pytest.mark.skipif(not has_key(), reason='no ANTHROPIC_API_KEY in .env: live smoke test skipped')
+def test_live_smoke_h0_h1(tmp_path):
+    from dotenv import load_dotenv
+    import anthropic
+    load_dotenv(os.path.join(ROOT, '.env'))
+    out = llm_label.smoke(anthropic.Anthropic(), SPEC, str(tmp_path))
+    for arm, s in out.items():
+        print(arm, s)
+        assert s['n'] == 5 and s.get('ok', 0) == 5
+
+
+def test_canary_passes_on_the_embedding_block():
+    """The weekly embedding block (mean over the week's masked headlines) at both cutoffs, with a
+    deterministic stand-in encoder so the test needs no model."""
+    import zlib
+    from canary import canary_test
+    from vn.subsample import firm_subsample
+    sub = firm_subsample(make_synthetic_raw(SPEC['seed'], SPEC), SPEC['canary_n_firms'], SPEC['seed'])
+    encode = lambda texts: np.array([[len(t), zlib.crc32(t.encode()) % 997, t.count('[FIRM]')] for t in texts], float)
+    def build(d):
+        docs = build_docs(d, SPEC)[0]
+        vecs, _ = embed_with_cache(list(docs['headline_masked']), encode, {})
+        return weekly_means(docs, vecs).set_index(['week_start', 'permno'])
+    assert canary_test(build, sub, SPEC['canary_cutoffs'], static=('info', 'members', 'aliases'), seed=SPEC['seed'])

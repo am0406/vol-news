@@ -17,6 +17,7 @@ noise. Timing mirrors the real design: the row dated W holds features known befo
 return, news count and text) and y realized during W.
 """
 import numpy as np, pandas as pd
+from vn.masking import make_aliases
 
 BLOCK_WIDTH = {'tfidf': 150, 'emb': 32, 'llm_m': 8}
 VIX_MEAN = np.log(18.0)                  # long-run log VIX level
@@ -150,3 +151,224 @@ def synth_panel(data):
 def synth_blocks(data, names=tuple(BLOCK_WIDTH)):
     """Stand-in for build_block: each text block indexed (week_start, permno), sorted like the panel."""
     return {n: data[n].set_index(['week_start', 'permno']).sort_index() for n in names}
+
+
+# =====================================================================================================
+# Raw clean frames (Phase 1b inputs): make_synthetic_raw(seed, spec) -> prices, vix, earn, news,
+# members, info, aliases. Same columns as data/clean/*.parquet will have. Built-in edge cases:
+#   firms 0 and 1  two share classes of one permco; their market caps cross mid-sample
+#   firm 2         share code 12 (not common stock): never in the universe
+#   firm 3         name and ticker change mid-sample (two name records)
+#   firm 4         leaves the S&P 500 and rejoins;  firms 70-79: join late; 60-69: leave early
+#   firm 5         missing returns on four days of one week (that week drops for firm 5)
+#   firm 6         'Target Corp' (stripped name is a common word: capitalized-only masking)
+#   firms 7, 8     tickers 'IT' and 'A' (masked only as $IT, (IT), NYSE: IT)
+#   firm 9         never an S&P 500 member
+#   calendar       holidays, plus a market closure leaving a 2-trading-day week (dropped for all)
+#   news           tz-aware New York timestamps over all 7 days, headlines at exactly Monday 00:00,
+#                  Sunday 23:59:59 and Monday 08:30, relevance below 90, exact duplicates, other
+#                  firms' names, a year inside a headline, a few non-company entities
+# =====================================================================================================
+NY = 'America/New_York'
+SPECIAL_NAMES = {0: ('Alphabeta Inc', 'ABTA'), 1: ('Alphabeta Inc', 'ABTC'), 6: ('Target Corp', 'TGT'),
+                 7: ('Gartnerly Inc', 'IT'), 8: ('Agilux Technologies Inc', 'A')}
+NAME_CHANGE = (('Facet Networks Inc', 'FCTN'), ('Prism Platforms Inc', 'PRSM'))   # firm 3
+SYLLABLES = ['bor', 'cal', 'den', 'fio', 'gar', 'hel', 'jun', 'kor', 'lum', 'mer', 'nov', 'pax',
+             'quin', 'ros', 'sol', 'tav', 'ul', 'ven', 'wex', 'zan']
+KINDS = ['Industries', 'Systems', 'Foods', 'Energy', 'Financial', 'Health', 'Retail', 'Motors']
+CLOSURE_WEEK = 150                    # index of the week whose Mon-Wed are closed (2 trading days left)
+HEADLINES = ['{full} reports quarterly results', '{upper} SHARES RISE AFTER UPGRADE',
+             "{short}'s chief executive to step down", '${tic} jumps in premarket trading',
+             '{tic} downgraded at broker', '{short} and {other} in merger talks',
+             'Analysts raise price target on {short}', 'A look at {short} ahead of earnings',
+             'IT spending slows, {short} says', 'Stocks to watch: {short}, {other}',
+             'Is it time to buy {short}? ({tic})', 'NYSE: {tic} hits a new high',
+             '{short} faces probe over accounting', '{short} sets 2021 targets']
+
+
+def _calendar(spec, n_weeks_after=1):
+    """Weekday trading days with fixed holidays, Thanksgiving, and one 3-day market closure."""
+    last = pd.Timestamp(spec['sample_last']) + pd.Timedelta(days=7 * n_weeks_after)
+    days = pd.bdate_range(spec['prices_first'], last)
+    md = days.month * 100 + days.day
+    thanksgiving = (days.month == 11) & (days.weekday == 3) & (days.day >= 22) & (days.day <= 28)
+    keep = ~(np.isin(md, [101, 704, 1225]) | thanksgiving)
+    closed = pd.Timestamp(spec['sample_first']) + pd.Timedelta(weeks=CLOSURE_WEEK)
+    keep &= ~days.isin(pd.date_range(closed, periods=3))
+    return days[keep]
+
+
+def _firm_names(rng, n_firms):
+    """(name, ticker) for every firm: the special ones, then made-up names with unique tickers."""
+    out, used = {}, {t for _, t in SPECIAL_NAMES.values()} | {t for _, t in NAME_CHANGE}
+    for i in range(n_firms):
+        if i in SPECIAL_NAMES:
+            out[i] = SPECIAL_NAMES[i]
+            continue
+        while True:
+            stem = ''.join(rng.choice(SYLLABLES, 2)).capitalize()
+            tic = stem[:4].upper()
+            if tic not in used:
+                break
+        used.add(tic)
+        out[i] = (f'{stem} {rng.choice(KINDS)} Inc', tic)
+    out[3] = NAME_CHANGE[0]
+    return out
+
+
+def _info(rng, names, calendar):
+    """CRSP-style names history: one record per firm, two for firm 3 (name change mid-sample)."""
+    first, last, mid = calendar[0] - pd.Timedelta(days=3650), calendar[-1] + pd.Timedelta(days=365), \
+        calendar[len(calendar) // 2]
+    sic = rng.choice([2000, 2510, 3560, 1311, 2810, 3570, 4813, 4911, 5311, 2834, 6020, 7011], len(names))
+    rows = []
+    for i, (name, tic) in names.items():
+        permco = 20001 if i in (0, 1) else 20000 + i + 2
+        base = {'permno': 10001 + i, 'permco': permco, 'shrcd': 12 if i == 2 else 11, 'siccd': int(sic[i]),
+                'exchcd': 1, 'ncusip': f'{10001 + i:05d}{i:03d}'}
+        start = first
+        if i == 3:
+            rows.append({**base, 'namedt': start, 'nameendt': mid - pd.Timedelta(days=1),
+                         'comnam': name.upper(), 'ticker': tic})
+            (name, tic), start = NAME_CHANGE[1], mid
+        rows.append({**base, 'namedt': start, 'nameendt': last, 'comnam': name.upper(), 'ticker': tic})
+    return pd.DataFrame(rows)
+
+
+def _members(rng, n_firms, calendar):
+    """S&P 500 membership spells (permno, start, end): late joiners, early leavers, a rejoiner."""
+    a, z, rows = calendar[0], calendar[-1], []
+    n = len(calendar)
+    for i in range(n_firms):
+        p = 10001 + i
+        if i == 9:
+            continue                                                   # never a member
+        if i == 4:                                                     # leaves and rejoins
+            rows += [(p, a, calendar[n // 3]), (p, calendar[n // 2], z)]
+        elif 60 <= i < 70:
+            rows.append((p, a, calendar[rng.integers(n // 4, 3 * n // 4)]))
+        elif 70 <= i < 80:
+            rows.append((p, calendar[rng.integers(n // 4, 3 * n // 4)], z))
+        else:
+            rows.append((p, a, z))
+    return pd.DataFrame(rows, columns=['permno', 'start', 'end'])
+
+
+def _earn(rng, n_firms, calendar):
+    """Quarterly announcement dates on trading days (permno, date)."""
+    rows = []
+    for i in range(n_firms):
+        k = int(rng.integers(0, 63))
+        while k < len(calendar):
+            rows.append((10001 + i, calendar[k]))
+            k += int(rng.integers(58, 68))                               # about every 13 weeks
+    return pd.DataFrame(rows, columns=['permno', 'date'])
+
+
+def _returns(rng, n_firms, calendar, earn):
+    """(days x firms) daily returns: AR(1) log volatility, bigger moves on announcement days; firm 1
+    tracks firm 0 (share classes); firm 5 misses four days of one week."""
+    T = len(calendar)
+    mu = rng.normal(np.log(0.017), 0.25, n_firms)
+    h, r = mu.copy(), np.empty((T, n_firms))
+    jump = np.zeros((T, n_firms))
+    jump[calendar.get_indexer(earn['date']), earn['permno'].to_numpy() - 10001] = 1.0
+    for t in range(T):
+        h = mu + 0.97 * (h - mu) + 0.12 * rng.standard_normal(n_firms)
+        r[t] = np.exp(h) * (1 + 2.0 * jump[t]) * rng.standard_normal(n_firms)
+    r[:, 1] = r[:, 0] + 0.002 * rng.standard_normal(T)
+    week = (calendar - pd.to_timedelta(calendar.weekday, unit='D'))
+    target_week = week.unique()[300]
+    r[np.flatnonzero(week == target_week)[:4], 5] = np.nan
+    return np.clip(r, -0.5, 0.5)
+
+
+def _prices(rng, r, calendar):
+    """Long prices frame (permno, date, ret, prc, shrout); firm 1's share count jumps mid-sample so
+    the two share classes swap which one is larger."""
+    T, n = r.shape
+    prc = 40.0 * np.exp(np.nancumsum(np.log1p(np.nan_to_num(r)), axis=0)) * rng.uniform(0.5, 2, n)
+    shrout = np.tile(rng.uniform(1e5, 2e6, n), (T, 1))
+    shrout[:, 0], shrout[:, 1] = 9e5, 5e5
+    shrout[T // 2:, 1] = 2e6
+    idx = pd.MultiIndex.from_product([calendar, 10001 + np.arange(n)], names=['date', 'permno'])
+    df = pd.DataFrame({'ret': r.reshape(-1), 'prc': prc.reshape(-1), 'shrout': shrout.reshape(-1)},
+                      index=idx).reset_index()
+    return df[['permno', 'date', 'ret', 'prc', 'shrout']]
+
+
+def _vix(rng, calendar):
+    """FRED-like VIXCLS: AR(1) around 18, about 2% of days missing."""
+    v = np.empty(len(calendar))
+    v[0] = 18.0
+    for t in range(1, len(calendar)):
+        v[t] = 18.0 + 0.97 * (v[t - 1] - 18.0) + 1.2 * rng.standard_normal()
+    v = np.clip(v, 9.0, 80.0)
+    v[rng.random(len(calendar)) < 0.02] = np.nan
+    return pd.DataFrame({'date': calendar, 'vix': v})
+
+
+def _headline(rng, full, short, tic, other):
+    t = HEADLINES[rng.integers(len(HEADLINES))]
+    return t.format(full=full, upper=full.upper(), short=short, tic=tic, other=other)
+
+
+def _news_times(rng, spec, counts):
+    """UTC-uniform timestamps over the 7 days before each Monday, converted to New York time."""
+    weeks = pd.date_range(pd.Timestamp(spec['sample_first']) - pd.Timedelta(days=7),
+                          spec['sample_last'], freq='W-MON')
+    starts = (weeks - pd.Timedelta(days=7)).tz_localize(NY).tz_convert('UTC')   # midnights: unambiguous
+    wk = np.repeat(np.arange(len(weeks)), counts.reshape(len(weeks), -1).sum(axis=1))  # week-major
+    secs = rng.integers(0, 7 * 86400, wk.size)
+    return (starts[wk] + pd.to_timedelta(secs, unit='s')).tz_convert(NY), weeks, wk
+
+
+def _news(rng, spec, names, info):
+    """Clean news frame: permno, ts (New York), headline, relevance, entity_name, entity_type."""
+    n_firms = len(names)
+    rate = rng.uniform(0.8, 4.0, n_firms)
+    n_weeks = len(pd.date_range(pd.Timestamp(spec['sample_first']) - pd.Timedelta(days=7),
+                                spec['sample_last'], freq='W-MON'))
+    counts = rng.poisson(np.tile(rate, n_weeks))                        # (week, firm) flattened
+    ts, weeks, wk = _news_times(rng, spec, counts)
+    firm = np.tile(np.arange(n_firms), n_weeks).repeat(counts)
+    change = info.loc[info['permno'] == 10004, 'namedt'].max()          # firm 3's new name from here
+    rows = []
+    for t, f in zip(ts, firm):
+        full, tic = NAME_CHANGE[1] if (f == 3 and t.tz_localize(None) >= change) else names[f]
+        short = full.rsplit(' ', 1)[0]
+        other = names[(f + 1 + rng.integers(n_firms - 1)) % n_firms][0].rsplit(' ', 1)[0]
+        rows.append((10001 + f, t, _headline(rng, full, short, tic, other), full + '.'))
+    news = pd.DataFrame(rows, columns=['permno', 'ts', 'headline', 'entity_name'])
+    news['relevance'] = np.where(rng.random(len(news)) < 0.15, rng.uniform(20, 89, len(news)),
+                                 rng.uniform(90, 100, len(news))).round()
+    news['entity_type'] = np.where(rng.random(len(news)) < 0.02, 'PROD', 'COMP')
+    return news
+
+
+def _news_edges(news, spec):
+    """Headlines at the week boundaries: Monday 00:00:00 exactly (next week's document), Sunday
+    23:59:59 and Monday 08:30 (a Monday-morning headline), plus exact duplicates within a week."""
+    base = news.iloc[:3].copy()
+    monday = pd.Timestamp(spec['canary_cutoffs'][0])
+    stamps = [monday, monday - pd.Timedelta(seconds=1), monday + pd.Timedelta(hours=8, minutes=30)]
+    edges = base.assign(ts=pd.DatetimeIndex(stamps).tz_localize(NY), relevance=100.0, entity_type='COMP',
+                        headline=['Edge midnight story', 'Edge sunday story', 'Edge monday story'])
+    dups = news.sample(frac=0.05, random_state=0)
+    dups = dups.assign(ts=dups['ts'] - pd.Timedelta(seconds=30))       # same headline, same week
+    return pd.concat([news, edges, dups], ignore_index=True)
+
+
+def make_synthetic_raw(seed, spec, n_firms=80):
+    """Clean daily frames for testing build_panel / build_docs (see the block comment above)."""
+    rng = np.random.default_rng(seed)
+    calendar = _calendar(spec)
+    names = _firm_names(rng, n_firms)
+    info = _info(rng, names, calendar)
+    earn = _earn(rng, n_firms, calendar)
+    prices = _prices(rng, _returns(rng, n_firms, calendar, earn), calendar)
+    news = _news_edges(_news(rng, spec, names, info), spec)
+    data = {'prices': prices, 'vix': _vix(rng, calendar), 'earn': earn, 'news': news,
+            'members': _members(rng, n_firms, calendar), 'info': info}
+    data['aliases'] = make_aliases(info, news, spec)
+    return data

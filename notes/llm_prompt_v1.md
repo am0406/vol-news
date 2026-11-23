@@ -23,6 +23,25 @@ Any change to this file after the design freeze makes v2: new pilot, logged in d
   on uncertainty; per event), Haiku-human agreement, mean tokens per request, projected full-run cost.
   The student signs off before any full run.
 
+## Amendment, 2026-11-23 (before any labeling, so this stays v1)
+Claude Haiku 5.5 thinks by default and thinking tokens count toward max_tokens, so "max_tokens 200"
+alone could cut responses off before the JSON. The thinking setting is decided by the pilot, with
+the rule fixed now (decided by the student):
+- Pilot arms, on the same 1,000 firm-weeks:
+  - H0: claude-haiku-5-5, thinking {"type": "disabled"}, output_config.effort "low", max_tokens 200.
+  - H1: claude-haiku-5-5, adaptive thinking (the default; no thinking field sent), effort "low",
+    max_tokens 1024.
+  - S: claude-sonnet-5-5 on the first 300, default adaptive thinking (no thinking field sent),
+    max_tokens 4096. Sonnet 5.5 rejects thinking "disabled" with a 400: never send it there.
+- Rule: the full runs use H0 unless H1 beats H0 on agreement with the 100 hand labels by at least
+  5 percentage points (on events, or on uncertainty within 1), or H0 has more than 1% of responses
+  cut off (stop_reason max_tokens) or unparseable. Report agreement, truncation rate, tokens and
+  projected full-run cost for every arm.
+- Smoke test (only if ANTHROPIC_API_KEY is in .env): 5 synthetic firm-weeks through H0 and H1.
+- R7u (decisions.md, "R7u (unmasked) inputs"): original headlines; the system prompt sentence
+  "The company's name and ticker are replaced with [FIRM]." becomes "The headlines show the
+  company's real name; [FIRM] below refers to that company." Nothing else changes.
+
 ## Features (R7 and R7u)
 13 event dummies, uncertainty, tone, abs(tone), material, pending. Weeks without news: zeros plus
 no_news.

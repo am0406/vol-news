@@ -49,6 +49,47 @@ N_PLACEBO = 20
 CANARY_CUTOFFS = ['2020-06-01', '2022-03-07']
 CANARY_N_FIRMS = 60
 
+# ---- Phase 1b: panel and documents (decisions.md Section B; PROPOSED) ----
+PRICES_FIRST = '2009-01-02'          # first CRSP daily date (rv_y needs 252 trading days before W)
+COMMON_SHRCD = (10, 11)              # common stock
+TARGET = {'min_days': 3, 'floor': 1e-8}               # y: at least 3 returns in W; mean 0 -> 1e-8
+RV_WINDOWS = {'rv_w': (5, 3), 'rv_m': (21, 15), 'rv_y': (252, 200)}   # (trading days, min returns)
+EARN_LEAD_DAYS = 4                   # earn_next: announcement in [W, W + 4 days]
+NEWS_FILTERS = {'min_relevance': 90, 'entity_type': 'COMP',
+                'novelty': None}     # novelty rule: proposed in Phase 1b from the RavenPack docs
+# Masking (decisions.md "Masking: short tickers and common-word names"): tickers this short or on
+# this list are masked only as $TICK, (TICK) or NYSE:/NASDAQ: TICK; suffix-stripped names on the list
+# only with a capitalized first letter. The list is short on purpose; extend it after the spot check.
+MASK = {'short_ticker_len': 2,
+        'common_words': ['A', 'ALL', 'ARE', 'BALL', 'BIG', 'CAN', 'CAT', 'COST', 'DAY', 'DISH', 'FAST',
+                         'FOR', 'GAP', 'GOOD', 'HAS', 'HOT', 'IT', 'KEY', 'LIFE', 'LOW', 'MAIN', 'MAN',
+                         'NEW', 'NOW', 'ON', 'ONE', 'OUT', 'PLAY', 'REAL', 'RUN', 'SEE', 'SO', 'TAP',
+                         'TARGET', 'TEAM', 'TWO', 'UP', 'VISA', 'WELL', 'WIN', 'APPLE', 'ORACLE',
+                         'SOUTHERN', 'PROGRESSIVE', 'DISCOVERY', 'CITIZENS']}
+
+# ---- Phase 2b: LLM labels (notes/llm_prompt_v1.md, including the 2026-11-23 amendment) ----
+LLM = {
+    'version': 'v1', 'max_headlines': 40,
+    'arms': {   # thinking None = send no thinking field (the model's default, adaptive)
+        'H0': {'model': 'claude-haiku-5-5', 'max_tokens': 200, 'thinking': {'type': 'disabled'},
+               'effort': 'low'},
+        'H1': {'model': 'claude-haiku-5-5', 'max_tokens': 1024, 'thinking': None, 'effort': 'low'},
+        'S':  {'model': 'claude-sonnet-5-5', 'max_tokens': 4096, 'thinking': None, 'effort': None},
+    },
+    # Batch prices, $ per million tokens (input, output): 50% of the standard rate; Haiku 5.5's rate
+    # is for prompts up to 100K tokens. Thinking tokens are billed as output.
+    'batch_price': {'claude-haiku-5-5': (0.05, 0.25), 'claude-sonnet-5-5': (1.00, 5.00)},
+    'max_batch_requests': 100_000, 'max_batch_bytes': 200_000_000,   # API limit 256 MB; margin
+    'max_queued': 200_000,
+    'pilot': {'n': 1000, 'n_sonnet': 300, 'n_hand': 100, 'years': (2010, 2018),
+              'h1_margin_pp': 5.0, 'h0_max_bad_share': 0.01},
+}
+
+# ---- Phase 2b: embeddings ----
+EMBED = {'model': 'sentence-transformers/all-MiniLM-L6-v2',
+         'revision': '1110a243fdf4706b3f48f1d95db1a4f5529b4d41',   # downloaded 2026-11-23
+         'batch_size': 256}
+
 SPEC = {
     'seed': SEED, 'sample_first': SAMPLE_FIRST, 'sample_last': SAMPLE_LAST,
     'test_years': TEST_YEARS, 'val_years': VAL_YEARS, 'text_fit_years': TEXT_FIT_YEARS,
@@ -56,4 +97,7 @@ SPEC = {
     'r0_min_weeks': R0_MIN_WEEKS, 'dm_pairs': DM_PAIRS,
     'placebo_periods': PLACEBO_PERIODS, 'n_placebo': N_PLACEBO,
     'canary_cutoffs': CANARY_CUTOFFS, 'canary_n_firms': CANARY_N_FIRMS,
+    'prices_first': PRICES_FIRST, 'common_shrcd': COMMON_SHRCD, 'target': TARGET,
+    'rv_windows': RV_WINDOWS, 'earn_lead_days': EARN_LEAD_DAYS, 'news_filters': NEWS_FILTERS,
+    'mask': MASK, 'llm': LLM, 'embed': EMBED,
 }

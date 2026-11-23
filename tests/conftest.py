@@ -3,6 +3,6 @@ import os, sys, warnings
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [os.path.join(ROOT, 'src'), os.path.join(ROOT, 'checks')]
+sys.path[:0] = [os.path.join(ROOT, 'src'), os.path.join(ROOT, 'checks'), os.path.join(ROOT, 'jobs')]
 pd.options.mode.copy_on_write = True
 warnings.filterwarnings('error', category=pd.errors.ChainedAssignmentError)

@@ -1,0 +1,133 @@
+"""Masking of the focal firm's names and tickers (decisions.md: "Masking" and "Masking: short tickers
+and common-word names").
+
+make_aliases builds one alias table (permno, alias, rule, valid_from) from CRSP comnam and RavenPack
+entity_name (with and without legal suffixes) and CRSP tickers, plus optional manual extras. In the
+real pipeline it is built once by jobs/build_data.py and saved as data/interim/aliases.csv (a static
+frame for the canary).
+Point in time: an alias is used for a week-W document only if valid_from < W (CRSP: the name record's
+namedt; RavenPack: the first headline carrying that entity_name; extras: always). A name or ticker
+the firm takes on LATER must not be masked earlier: masking "(DD)" in a 2015 Dow headline would tell
+the model that Dow later became DuPont de Nemours. Past names stay valid (they were known).
+
+Rules (the rule name is logged each time it fires):
+  name            full name, case-insensitive, whole word ("Acme Widgets Inc." / "ACME WIDGETS INC")
+  name_stripped   name without legal suffixes, case-insensitive ("Acme Widgets")
+  name_capital    stripped name that is a common word: first letter must be a capital ("Target")
+  ticker          ticker of 3+ letters, not a common word: case-sensitive, whole word, optional $
+  ticker_dollar   short or common-word ticker: only as $T, (T), or NYSE: T / NASDAQ: T
+  extra           manual alias from aliases.csv, case-insensitive
+Only the focal firm's aliases are applied to its documents, so other firms' names stay.
+"""
+import re
+from collections import Counter
+import pandas as pd
+
+FIRM = '[FIRM]'
+LEGAL_SUFFIXES = {'INC', 'INCORPORATED', 'CORP', 'CORPORATION', 'CO', 'COMPANY', 'LTD', 'LIMITED',
+                  'PLC', 'HOLDINGS', 'HOLDING', 'GROUP', 'LP', 'LLC', 'NV', 'SA', 'AG', 'THE', 'CL',
+                  'NEW', 'DEL'}   # CL (share class), NEW, DEL (Delaware) appear in CRSP comnam
+EXCHANGES = r'(?:NYSE|NASDAQ|Nasdaq|AMEX|NYSE American)'
+
+
+def strip_suffixes(name):
+    """Name without leading 'The' and trailing legal suffixes, '&' or punctuation."""
+    words = re.sub(r'[.,]', ' ', name).split()
+    while words and words[0].upper() == 'THE':
+        words = words[1:]
+    while words and (words[-1].upper() in LEGAL_SUFFIXES or words[-1] == '&'):
+        words = words[:-1]
+    return ' '.join(words)
+
+
+def name_rows(permno, name, common):
+    """Alias rows for one firm name: the full name and its stripped form (rule by common-word list)."""
+    rows = [(permno, name.strip(), 'name')]
+    stripped = strip_suffixes(name)
+    if len(stripped) >= 2 and stripped.upper() != name.strip().upper().rstrip('.'):
+        single_common = ' ' not in stripped and stripped.upper() in common
+        rows.append((permno, stripped, 'name_capital' if single_common else 'name_stripped'))
+    return rows
+
+
+def first_seen(info, news):
+    """(permno, name, valid_from): CRSP comnam from its namedt; RavenPack entity_name from its first
+    headline (New York wall-clock time, tz removed so it compares with Monday week starts)."""
+    crsp = info[['permno', 'comnam', 'namedt']].set_axis(['permno', 'name', 'valid_from'], axis=1)
+    local = news['ts'].dt.tz_convert('America/New_York').dt.tz_localize(None)
+    rp = news[['permno', 'entity_name']].assign(valid_from=local).set_axis(['permno', 'name', 'valid_from'], axis=1)
+    rp = rp.dropna().groupby(['permno', 'name'], as_index=False)['valid_from'].min()
+    return pd.concat([crsp, rp], ignore_index=True).dropna(subset=['name'])
+
+
+def make_aliases(info, news, spec, extra=None):
+    """Alias table (permno, alias, rule, valid_from) from CRSP names history, RavenPack entity names
+    and tickers. Duplicates (same firm, alias ignoring case, rule) keep the earliest valid_from."""
+    common, short = set(spec['mask']['common_words']), spec['mask']['short_ticker_len']
+    rows = []
+    for permno, name, since in first_seen(info, news).itertuples(index=False):
+        rows += [r + (since,) for r in name_rows(permno, name, common)]
+    for permno, tic, since in info[['permno', 'ticker', 'namedt']].dropna().itertuples(index=False):
+        tic = str(tic).upper()
+        rule = 'ticker_dollar' if len(tic) <= short or tic in common else 'ticker'
+        rows.append((permno, tic, rule, since))
+    if extra is not None:
+        rows += [(p, a, 'extra', pd.Timestamp.min) for p, a in extra[['permno', 'alias']].itertuples(index=False)]
+    out = pd.DataFrame(rows, columns=['permno', 'alias', 'rule', 'valid_from'])
+    out = out.assign(u=out['alias'].str.upper()).sort_values('valid_from', kind='stable')
+    out = out.drop_duplicates(['permno', 'u', 'rule']).drop(columns='u')
+    return out.sort_values(['permno', 'valid_from', 'rule', 'alias'], kind='stable').reset_index(drop=True)
+
+
+def alias_regex(alias, rule):
+    """Regex source for one alias under its rule (whole word; possessive 's left in place)."""
+    a = r'\s+'.join(re.escape(w) for w in alias.split())
+    if rule in ('name', 'name_stripped', 'extra'):
+        return rf'(?i:(?<!\w){a}(?!\w))'
+    if rule == 'name_capital':
+        return rf'(?<!\w){re.escape(alias[0].upper())}(?i:{a[1:] if len(a) > 1 else ""})(?!\w)'
+    if rule == 'ticker':
+        return rf'(?<![\w$]){re.escape("$")}?{a}(?!\w)'
+    if rule == 'ticker_dollar':
+        return rf'(?:\${a}(?!\w)|(?<=\(){a}(?=\))|{EXCHANGES}\s*:\s*{a}(?!\w))'   # "(IT)" keeps ()
+    raise ValueError(f'unknown alias rule {rule!r}')
+
+
+def compile_firm(aliases):
+    """One compiled pattern for a firm's aliases (longest first) and the rule of each named group."""
+    a = aliases.assign(n=aliases['alias'].str.len()).sort_values('n', ascending=False)
+    rules = list(a['rule'])
+    parts = [f'(?P<g{i}>{alias_regex(al, r)})' for i, (al, r) in enumerate(zip(a['alias'], rules))]
+    return re.compile('|'.join(parts)), rules
+
+
+def mask(text, compiled, counts=None):
+    """Replace every alias match with [FIRM]; add one to counts[rule] for each match."""
+    pattern, rules = compiled
+    out, last = [], 0
+    for m in pattern.finditer(text):
+        out += [text[last:m.start()], FIRM]
+        last = m.end()
+        if counts is not None:
+            counts[rules[int(m.lastgroup[1:])]] += 1          # group g<i> -> rule of alias i
+    return ''.join(out) + text[last:]
+
+
+def mask_headlines(news, aliases):
+    """Masked copy of news['headline'] (aligned to news.index) and the firing count of each rule.
+    news needs permno, week_start, headline. A week-W headline uses only aliases with valid_from < W:
+    with a firm's aliases sorted by valid_from, that is the first k of them (k found by searchsorted),
+    so one pattern is compiled per firm and k."""
+    counts, out = Counter(), pd.Series(news['headline'].to_numpy(), index=news.index, dtype=object)
+    by_firm = {p: a.sort_values('valid_from', kind='stable') for p, a in aliases.groupby('permno')}
+    for permno, rows in news.groupby('permno'):
+        if permno not in by_firm:
+            continue
+        firm = by_firm[permno]
+        k = firm['valid_from'].searchsorted(rows['week_start'], side='left')   # aliases dated < W
+        for n_valid, part in rows.groupby(k):
+            if n_valid == 0:
+                continue
+            compiled = compile_firm(firm.iloc[:n_valid])
+            out.loc[part.index] = [mask(h, compiled, counts) for h in part['headline']]
+    return out, counts
