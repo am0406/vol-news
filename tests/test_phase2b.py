@@ -12,11 +12,11 @@ from vn import llm
 from vn.synth import make_synthetic_raw
 from vn.docs import build_docs
 from vn.embed import embed_with_cache, weekly_means
+import anthropic
 import llm_label, embed as embed_job
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ARMS = SPEC['llm']['arms']
-LIMITS = {k: SPEC['llm'][k] for k in ['max_batch_requests', 'max_batch_bytes', 'max_queued']}
 
 
 @pytest.fixture(scope='session')
@@ -157,32 +157,114 @@ def sent_ids(client):
     return [r['custom_id'] for _, reqs in client.messages.batches.created for r in reqs]
 
 
-def test_submit_caches_and_resumes(docs, tmp_path):
-    keys = docs[['week_start', 'permno']].drop_duplicates().head(30)
+def job_setup(docs, tmp_path, answer, n=30, **cfg_over):
+    """30 firm-week requests, a fake client, a run folder under tmp_path/v1 and a private ledger."""
+    keys = docs[['week_start', 'permno']].drop_duplicates().head(n)
     reqs = llm.requests_for_docs(docs.merge(keys), ARMS['H0'], 'm', 40)
+    cfg = {**SPEC['llm'], 'max_batch_requests': 12, **cfg_over}
+    rdir = llm_label.run_dir(str(tmp_path), 'v1', 'run_h0')
+    return reqs, fake_client(answer), cfg, rdir, str(tmp_path / 'llm_cost.csv')
+
+
+def test_submit_caches_and_resumes(docs, tmp_path):
+    reqs, client, cfg, rdir, ledger = job_setup(docs, tmp_path, lambda r: result(r['custom_id'], GOOD))
     bad = {reqs[3]['custom_id'], reqs[17]['custom_id']}
-    client = fake_client(lambda r: result(r['custom_id'], GOOD, kind='errored' if r['custom_id'] in bad else 'succeeded'))
-    limits = {**LIMITS, 'max_batch_requests': 12}
-    assert llm_label.submit(client, reqs, str(tmp_path), limits) == 30                # batches of 12, 12, 6
+    client.messages.batches.answer = lambda r: result(r['custom_id'], GOOD, kind='errored' if r['custom_id'] in bad else 'succeeded')
+    assert llm_label.submit(client, reqs, rdir, cfg, 'H0', 'm', ledger) == 30          # batches of 12, 12, 6
     assert len(client.messages.batches.created) == 3
-    assert llm_label.submit(client, reqs, str(tmp_path), limits) == 0                 # all in flight
-    assert llm_label.collect(client, str(tmp_path)) == 0                              # nothing ended yet
+    assert llm_label.submit(client, reqs, rdir, cfg, 'H0', 'm', ledger) == 0           # all in flight
+    assert llm_label.collect(client, rdir, cfg, ledger) == 0                           # nothing ended yet
     client.messages.batches.status = {b: 'ended' for b in client.messages.batches.status}
-    assert llm_label.collect(client, str(tmp_path)) == 30
-    assert llm_label.done_ids(str(tmp_path)) == {r['custom_id'] for r in reqs} - bad
-    client.messages.batches.answer = lambda r: result(r['custom_id'], GOOD)           # errors fixed
-    assert llm_label.submit(client, reqs, str(tmp_path), limits) == 2                 # only the errored
+    assert llm_label.collect(client, rdir, cfg, ledger) == 30
+    assert llm_label.done_ids(rdir) == {r['custom_id'] for r in reqs} - bad
+    client.messages.batches.answer = lambda r: result(r['custom_id'], GOOD)            # errors fixed
+    assert llm_label.submit(client, reqs, rdir, cfg, 'H0', 'm', ledger) == 2           # only the errored
     assert set(sent_ids(client)[-2:]) == bad
-    s = llm_label.summary(str(tmp_path), 'claude-haiku-5-5', SPEC['llm']['batch_price'])
-    assert s['n'] == 30 and s.get('errored', 0) == 2                                  # latest not yet collected
-    assert len(set(sent_ids(client))) == 30                                            # nothing else resent
+    s = llm_label.summary(rdir, 'claude-haiku-5-5', SPEC['llm']['batch_price'])
+    assert s['n'] == 30 and s.get('errored', 0) == 2                                   # resend not collected yet
+    assert len(set(sent_ids(client))) == 30                                             # nothing else resent
 
 
 def test_queue_limit_stops_submission(docs, tmp_path):
-    keys = docs[['week_start', 'permno']].drop_duplicates().head(30)
-    reqs = llm.requests_for_docs(docs.merge(keys), ARMS['H0'], 'm', 40)
-    client = fake_client(lambda r: result(r['custom_id'], GOOD))
-    assert llm_label.submit(client, reqs, str(tmp_path), {**LIMITS, 'max_batch_requests': 12, 'max_queued': 20}) == 12
+    reqs, client, cfg, rdir, ledger = job_setup(docs, tmp_path, lambda r: result(r['custom_id'], GOOD), max_queued=20)
+    assert llm_label.submit(client, reqs, rdir, cfg, 'H0', 'm', ledger) == 12
+
+
+# ---- cost cap (decisions.md "LLM design": $100) ----------------------------------------------------
+def test_cost_ledger_adds_up(docs, tmp_path):
+    reqs, client, cfg, rdir, ledger = job_setup(docs, tmp_path, lambda r: result(r['custom_id'], GOOD, tin=500, tout=40))
+    llm_label.submit(client, reqs, rdir, cfg, 'H0', 'm', ledger)
+    client.messages.batches.status = {b: 'ended' for b in client.messages.batches.status}
+    llm_label.collect(client, rdir, cfg, ledger)
+    led = llm_label.read_ledger(ledger)
+    assert len(led) == 3 and list(led['requests']) == [12, 12, 6]
+    assert led['input_tokens'].sum() == 30 * 500 and led['output_tokens'].sum() == 30 * 40
+    want = llm.cost(30 * 500, 30 * 40, 'claude-haiku-5-5', SPEC['llm']['batch_price'])
+    assert led['cost_usd'].sum() == pytest.approx(want)
+    assert llm_label.summary(rdir, 'claude-haiku-5-5', SPEC['llm']['batch_price'])['cost_usd'] == pytest.approx(want)
+    assert set(led['arm']) == {'H0'} and set(led['variant']) == {'m'} and set(led['run']) == {'run_h0'}
+    # the next projection uses the ledger's mean tokens per request, not the prior
+    proj = llm_label.projected_cost(10, 'H0', ARMS['H0'], cfg, led)
+    assert proj == pytest.approx(llm.cost(10 * 500, 10 * 40, 'claude-haiku-5-5', SPEC['llm']['batch_price']))
+
+
+def test_over_cap_batch_is_refused(docs, tmp_path):
+    reqs, client, cfg, rdir, ledger = job_setup(docs, tmp_path, lambda r: result(r['custom_id'], GOOD), cost_cap_usd=1e-9)
+    with pytest.raises(llm_label.CostCapExceeded):
+        llm_label.submit(client, reqs, rdir, cfg, 'H0', 'm', ledger)
+    assert client.messages.batches.created == [] and llm_label.load_state(rdir)['batches'] == []
+    # batches in flight count against the cap: room for exactly one batch of 12 at the prior
+    one = llm_label.projected_cost(12, 'H0', ARMS['H0'], cfg, llm_label.read_ledger(ledger))
+    reqs, client, cfg, rdir, ledger = job_setup(docs, tmp_path / 'b', lambda r: result(r['custom_id'], GOOD),
+                                                cost_cap_usd=one * 1.5)
+    with pytest.raises(llm_label.CostCapExceeded):
+        llm_label.submit(client, reqs, rdir, cfg, 'H0', 'm', ledger)
+    assert len(client.messages.batches.created) == 1                                   # the 2nd was refused
+    assert len(llm_label.load_state(rdir)['batches']) == 1                              # and the 1st is saved
+
+
+def usage_limit_error():
+    import httpx2
+    req = httpx2.Request('POST', 'https://api.anthropic.com/v1/messages/batches')
+    body = {'type': 'error', 'error': {'type': 'invalid_request_error',
+            'message': 'You have reached your specified API usage limits. You will regain access on 2026-12-01.'}}
+    return anthropic.BadRequestError(body['error']['message'], response=httpx2.Response(400, request=req), body=body)
+
+
+def test_usage_limit_error_stops_without_retry(docs, tmp_path):
+    reqs, client, cfg, rdir, ledger = job_setup(docs, tmp_path, lambda r: result(r['custom_id'], GOOD))
+    batches, calls, real_create = client.messages.batches, [], client.messages.batches.create
+    def create(requests):
+        calls.append(len(requests))
+        if len(calls) == 2:
+            raise usage_limit_error()
+        return real_create(requests)
+    batches.create = create
+    with pytest.raises(llm_label.UsageLimitStop):
+        llm_label.submit(client, reqs, rdir, cfg, 'H0', 'm', ledger)
+    assert calls == [12, 12]                                                            # stopped, not retried
+    assert len(llm_label.load_state(rdir)['batches']) == 1                              # the first batch is saved
+
+
+def test_main_exits_on_usage_limit_with_no_client_retries(docs, tmp_path, monkeypatch):
+    """main builds the client with max_retries=0 and exits (code 2) on the usage-limit error."""
+    kwargs, calls = {}, []
+    def factory(**kw):
+        kwargs.update(kw)
+        c = fake_client(lambda r: result(r['custom_id'], GOOD))
+        def create(requests):
+            calls.append(1)
+            raise usage_limit_error()
+        c.messages.batches.create = create
+        return c
+    monkeypatch.setattr(llm_label.anthropic, 'Anthropic', factory)
+    monkeypatch.setattr(llm_label, 'LEDGER', str(tmp_path / 'llm_cost.csv'))
+    keys = docs[['week_start', 'permno']].drop_duplicates().head(5)
+    path = tmp_path / 'docs.parquet'
+    docs.merge(keys).to_parquet(path)
+    with pytest.raises(SystemExit) as stop:
+        llm_label.main(['submit', '--run', 'x', '--docs', str(path), '--base', str(tmp_path / 'llm')])
+    assert stop.value.code == 2 and kwargs.get('max_retries') == 0 and calls == [1]
 
 
 # ---- embeddings --------------------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-"""Resumable LLM labeling through the Message Batches API (notes/llm_prompt_v1.md).
+"""Resumable LLM labeling through the Message Batches API (notes/llm_prompt_v1.md), under a cost cap.
 
   python jobs/llm_label.py submit  --run m --arm H0 --variant m --docs data/interim/docs.parquet [--limit N]
   python jobs/llm_label.py poll    --run m
@@ -7,11 +7,22 @@
   python jobs/llm_label.py smoke   # 5 synthetic firm-weeks through H0 and H1 (needs ANTHROPIC_API_KEY)
 
 Cache: data/llm/v1/<run>/batch_<id>.jsonl (one JSON result per line, keyed by custom_id) and
-data/llm/v1/<run>/state.json (every submitted batch, its custom_ids, whether it was collected).
-A request is never resent if a final result is cached (ok, truncated, refusal, unparseable) or its
-batch is still in flight; errored / expired / canceled results are resent on the next submit.
-The state file is written after every batch is created, so a crash cannot lose a submitted batch.
+data/llm/v1/<run>/state.json (every submitted batch: custom_ids, arm, variant, projected cost,
+whether it was collected). A request is never resent if a final result is cached (ok, truncated,
+refusal, unparseable) or its batch is still in flight; errored / expired / canceled results are resent
+on the next submit. The state file is written after every batch is created.
 At most 100,000 requests and 200 MB per batch, and at most 200,000 requests queued.
+
+Cost cap (decisions.md "LLM design": $100 over the pilot and every full run):
+- Ledger results/logs/llm_cost.csv: one row per collected batch (batch id, run, arm, variant, model,
+  requests, input tokens, output tokens including thinking, cost at config batch prices).
+- Before each batch is created, its cost is projected (requests x the arm's mean tokens per request
+  in the ledger, i.e. the pilot's; before any data, the config prior with output at max_tokens).
+  If ledger spend + projections of batches still in flight + this projection > the cap, nothing is
+  sent: CostCapExceeded, state saved, spend reported.
+- The API error "You have reached your specified API usage limits" is a hard stop: state saved,
+  spend reported, exit. It is never retried (the client is built with max_retries=0, and nothing in
+  this job retries).
 Logs go to results/logs/llm_label.log. The API key comes from .env (ANTHROPIC_API_KEY).
 """
 import argparse, json, logging, os, sys, time, warnings
@@ -28,6 +39,18 @@ from vn.docs import build_docs
 from vn.synth import make_synthetic_raw
 
 LOG = logging.getLogger('llm_label')
+LEDGER = os.path.join(ROOT, 'results', 'logs', 'llm_cost.csv')
+LEDGER_COLS = ['batch_id', 'run', 'arm', 'variant', 'model', 'requests', 'input_tokens',
+               'output_tokens', 'cost_usd']
+USAGE_LIMIT = 'reached your specified API usage limits'
+
+
+class CostCapExceeded(Exception):
+    """A batch would take spend over the cap: nothing was sent."""
+
+
+class UsageLimitStop(Exception):
+    """The API reported that the account's usage limit is reached: stop, never retry."""
 
 
 def run_dir(base, version, run):
@@ -77,23 +100,83 @@ def chunks(requests, max_n, max_bytes):
     return out + ([cur] if cur else [])
 
 
-def submit(client, requests, rdir, limits):
-    """Create batches for every request not cached and not in flight; returns the number sent."""
-    state = load_state(rdir)
+# ---- cost ledger and projection ------------------------------------------------------------------
+def read_ledger(path):
+    return pd.read_csv(path) if os.path.exists(path) else pd.DataFrame(columns=LEDGER_COLS)
+
+
+def append_ledger(path, row):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    new = not os.path.exists(path)
+    pd.DataFrame([row], columns=LEDGER_COLS).to_csv(path, mode='a', header=new, index=False)
+
+
+def mean_tokens(ledger, arm_name, arm, cfg):
+    """Mean (input, output) tokens per request of this arm in the ledger (the pilot's); before any
+    data, the config prior with output at max_tokens (an upper bound)."""
+    rows = ledger[ledger['arm'] == arm_name]
+    if len(rows) and rows['requests'].sum() > 0:
+        n = rows['requests'].sum()
+        return rows['input_tokens'].sum() / n, rows['output_tokens'].sum() / n
+    return cfg['prior_input_tokens'], arm['max_tokens']
+
+
+def projected_cost(n_requests, arm_name, arm, cfg, ledger):
+    tin, tout = mean_tokens(ledger, arm_name, arm, cfg)
+    return llm.cost(n_requests * tin, n_requests * tout, arm['model'], cfg['batch_price'])
+
+
+def check_cap(n_requests, arm_name, arm, cfg, ledger_path, base):
+    """Raise CostCapExceeded if spend + in-flight projections + this batch's projection > cap."""
+    ledger = read_ledger(ledger_path)
+    spent = float(ledger['cost_usd'].sum())
+    pending = sum(b.get('projected_usd', 0.0) for st in all_states(base) for b in in_flight(st))
+    proj = projected_cost(n_requests, arm_name, arm, cfg, ledger)
+    if spent + pending + proj > cfg['cost_cap_usd']:
+        raise CostCapExceeded(f'batch of {n_requests:,} {arm_name} requests projected at ${proj:.2f}; '
+                              f'spent ${spent:.2f} + in flight ${pending:.2f} would exceed the '
+                              f'${cfg["cost_cap_usd"]:.2f} cap. Nothing was sent.')
+    return proj
+
+
+def all_states(base):
+    """state.json of every run under base (in-flight batches of all runs count against the cap)."""
+    for dirpath, _, files in os.walk(base):
+        if 'state.json' in files:
+            yield load_state(dirpath)
+
+
+def api(fn, *args, **kwargs):
+    """One API call; the usage-limit error becomes UsageLimitStop (never retried)."""
+    try:
+        return fn(*args, **kwargs)
+    except anthropic.APIStatusError as e:
+        if USAGE_LIMIT in str(e) or USAGE_LIMIT in str(getattr(e, 'api_message', '')):
+            raise UsageLimitStop(str(e)) from e
+        raise
+
+
+# ---- submit / poll / collect -----------------------------------------------------------------------
+def submit(client, requests, rdir, cfg, arm_name, variant, ledger_path=LEDGER):
+    """Create batches for every request not cached and not in flight, each checked against the cap
+    first; returns the number of requests sent. base for the in-flight check: the parent of rdir."""
+    arm, base, state = cfg['arms'][arm_name], os.path.dirname(rdir), load_state(rdir)
     skip = done_ids(rdir) | {c for b in in_flight(state) for c in b['custom_ids']}
     todo = [r for r in requests if r['custom_id'] not in skip]
     queued, sent = sum(len(b['custom_ids']) for b in in_flight(state)), 0
     LOG.info(f'{len(requests):,} requests: {len(requests) - len(todo):,} cached or in flight, {len(todo):,} to send')
-    for part in chunks(todo, limits['max_batch_requests'], limits['max_batch_bytes']):
-        if queued + len(part) > limits['max_queued']:
-            LOG.info(f'queue limit {limits["max_queued"]:,} reached: collect, then submit again')
+    for part in chunks(todo, cfg['max_batch_requests'], cfg['max_batch_bytes']):
+        if queued + len(part) > cfg['max_queued']:
+            LOG.info(f'queue limit {cfg["max_queued"]:,} reached: collect, then submit again')
             break
-        batch = client.messages.batches.create(requests=part)
+        proj = check_cap(len(part), arm_name, arm, cfg, ledger_path, base)
+        batch = api(client.messages.batches.create, requests=part)
         state['batches'].append({'id': batch.id, 'custom_ids': [r['custom_id'] for r in part],
-                                 'status': batch.processing_status, 'collected': False})
+                                 'arm': arm_name, 'variant': variant, 'model': arm['model'],
+                                 'projected_usd': proj, 'status': batch.processing_status, 'collected': False})
         save_state(rdir, state)
         queued, sent = queued + len(part), sent + len(part)
-        LOG.info(f'batch {batch.id}: {len(part):,} requests submitted')
+        LOG.info(f'batch {batch.id}: {len(part):,} requests submitted (projected ${proj:.2f})')
     return sent
 
 
@@ -101,26 +184,41 @@ def poll(client, rdir):
     """Refresh the processing status of every batch not yet collected."""
     state = load_state(rdir)
     for b in in_flight(state):
-        b['status'] = client.messages.batches.retrieve(b['id']).processing_status
+        b['status'] = api(client.messages.batches.retrieve, b['id']).processing_status
     save_state(rdir, state)
     return {b['id']: b['status'] for b in in_flight(state)}
 
 
-def collect(client, rdir):
-    """Write the results of every ended batch to batch_<id>.jsonl; returns the number of results."""
+def batch_usage(results):
+    """Input and output tokens (thinking included in output) summed over succeeded results."""
+    tin = tout = 0
+    for r in results:
+        if r['result']['type'] == 'succeeded':
+            tin += r['result']['message']['usage']['input_tokens']
+            tout += r['result']['message']['usage']['output_tokens']
+    return tin, tout
+
+
+def collect(client, rdir, cfg, ledger_path=LEDGER):
+    """Write every ended batch to batch_<id>.jsonl and its ledger row; returns the number of results."""
     state, n = load_state(rdir), 0
     for b in in_flight(state):
-        if client.messages.batches.retrieve(b['id']).processing_status != 'ended':
+        if api(client.messages.batches.retrieve, b['id']).processing_status != 'ended':
             continue
+        results = [res.to_dict() for res in api(client.messages.batches.results, b['id'])]  # any order
         tmp = os.path.join(rdir, f'batch_{b["id"]}.jsonl.tmp')
         with open(tmp, 'w') as f:
-            for res in client.messages.batches.results(b['id']):    # any order: keyed by custom_id
-                f.write(json.dumps(res.to_dict()) + '\n')
-                n += 1
+            f.writelines(json.dumps(r) + '\n' for r in results)
         os.replace(tmp, os.path.join(rdir, f'batch_{b["id"]}.jsonl'))
+        tin, tout = batch_usage(results)
+        append_ledger(ledger_path, {'batch_id': b['id'], 'run': os.path.basename(rdir), 'arm': b['arm'],
+                                    'variant': b['variant'], 'model': b['model'], 'requests': len(results),
+                                    'input_tokens': tin, 'output_tokens': tout,
+                                    'cost_usd': llm.cost(tin, tout, b['model'], cfg['batch_price'])})
         b['collected'], b['status'] = True, 'ended'
         save_state(rdir, state)
-    LOG.info(f'collected {n:,} results')
+        n += len(results)
+    LOG.info(f'collected {n:,} results; ledger spend ${read_ledger(ledger_path)["cost_usd"].sum():.2f}')
     return n
 
 
@@ -158,7 +256,7 @@ def wait_until_ended(client, rdir, every=20, timeout=3600):
     return False
 
 
-def smoke(client, spec, base):
+def smoke(client, spec, base, ledger_path=LEDGER):
     """Send 5 synthetic firm-weeks through arms H0 and H1; print status counts, tokens and cost."""
     docs, _ = build_docs(make_synthetic_raw(spec['seed'], spec), spec)
     keys = docs[['week_start', 'permno']].drop_duplicates().head(5)
@@ -167,9 +265,9 @@ def smoke(client, spec, base):
     for arm in ['H0', 'H1']:
         rdir = run_dir(base, cfg['version'], f'smoke_{arm}')
         reqs = llm.requests_for_docs(five, cfg['arms'][arm], 'm', cfg['max_headlines'])
-        submit(client, reqs, rdir, cfg)
+        submit(client, reqs, rdir, cfg, arm, 'm', ledger_path)
         wait_until_ended(client, rdir)
-        collect(client, rdir)
+        collect(client, rdir, cfg, ledger_path)
         out[arm] = summary(rdir, cfg['arms'][arm]['model'], cfg['batch_price'])
         LOG.info(f'smoke {arm}: {out[arm]}')
     return out
@@ -186,18 +284,27 @@ def main(argv=None):
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(message)s', handlers=[
         logging.FileHandler(os.path.join(ROOT, 'results', 'logs', 'llm_label.log')), logging.StreamHandler()])
     load_dotenv(os.path.join(ROOT, '.env'))
-    client, cfg = anthropic.Anthropic(), SPEC['llm']
+    client, cfg = anthropic.Anthropic(max_retries=0), SPEC['llm']     # no automatic retries
+    try:
+        return run_command(a, client, cfg)
+    except (CostCapExceeded, UsageLimitStop) as e:
+        LOG.error(f'STOPPED: {type(e).__name__}: {e}')
+        LOG.error(f'spend so far (ledger): ${read_ledger(LEDGER)["cost_usd"].sum():.2f}; state is saved')
+        sys.exit(2)
+
+
+def run_command(a, client, cfg):
     if a.cmd == 'smoke':
-        return smoke(client, SPEC, a.base)
+        return smoke(client, SPEC, a.base, LEDGER)
     rdir = run_dir(a.base, cfg['version'], a.run)
     if a.cmd == 'submit':
         docs = pd.read_parquet(a.docs)
         reqs = llm.requests_for_docs(docs, cfg['arms'][a.arm], a.variant, cfg['max_headlines'])
-        return submit(client, reqs[:a.limit] if a.limit else reqs, rdir, cfg)
+        return submit(client, reqs[:a.limit] if a.limit else reqs, rdir, cfg, a.arm, a.variant, LEDGER)
     if a.cmd == 'poll':
         return poll(client, rdir)
     if a.cmd == 'collect':
-        return collect(client, rdir)
+        return collect(client, rdir, cfg, LEDGER)
     print(summary(rdir, cfg['arms'][a.arm]['model'], cfg['batch_price']))
 
 

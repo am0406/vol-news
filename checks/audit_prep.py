@@ -41,6 +41,8 @@ def globals_read(fn, known):
             local.add(n.id)
         elif isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n is not fn:
             local.add(n.name)
+        elif isinstance(n, ast.ExceptHandler) and n.name:       # `except X as e` binds a local
+            local.add(n.name)
     loads = {n.id for n in ast.walk(fn) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load)}
     return sorted(loads - local - known - set(dir(builtins)))
 

@@ -85,6 +85,10 @@ LLM = {
     'batch_price': {'claude-haiku-5-5': (0.05, 0.25), 'claude-sonnet-5-5': (1.00, 5.00)},
     'max_batch_requests': 100_000, 'max_batch_bytes': 200_000_000,   # API limit 256 MB; margin
     'max_queued': 200_000,
+    # Cost cap (decisions.md "LLM design"): $100 over the pilot and every full run. Each batch is
+    # projected before it is sent: requests x mean tokens per request of that arm in the ledger
+    # (the pilot's), or before any pilot data, the prior below (output at max_tokens: an upper bound).
+    'cost_cap_usd': 100.0, 'prior_input_tokens': 2_500,
     'pilot': {'n': 1000, 'n_sonnet': 300, 'n_hand': 100, 'years': (2010, 2018),
               'h1_margin_pp': 5.0, 'h0_max_bad_share': 0.01},
 }
