@@ -49,6 +49,10 @@ N_PLACEBO = 20
 CANARY_CUTOFFS = ['2020-06-01', '2022-03-07']
 CANARY_N_FIRMS = 60
 
+# ---- Phase 1a: link (S&P 500 members with any membership day in this window; news starts 7 days
+# before the first week_start)
+LINK_WINDOW = ('2009-12-28', '2023-12-31')
+
 # ---- Phase 1b: panel and documents (decisions.md Section B; PROPOSED) ----
 PRICES_FIRST = '2009-01-02'          # first CRSP daily date (rv_y needs 252 trading days before W)
 COMMON_SHRCD = (10, 11)              # common stock
@@ -99,5 +103,5 @@ SPEC = {
     'canary_cutoffs': CANARY_CUTOFFS, 'canary_n_firms': CANARY_N_FIRMS,
     'prices_first': PRICES_FIRST, 'common_shrcd': COMMON_SHRCD, 'target': TARGET,
     'rv_windows': RV_WINDOWS, 'earn_lead_days': EARN_LEAD_DAYS, 'news_filters': NEWS_FILTERS,
-    'mask': MASK, 'llm': LLM, 'embed': EMBED,
+    'mask': MASK, 'llm': LLM, 'embed': EMBED, 'link_window': LINK_WINDOW,
 }
