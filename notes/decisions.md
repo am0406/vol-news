@@ -16,7 +16,7 @@ the evidence that the out-of-sample design was fixed in advance. No Section B ch
 | 3 | Walk-forward harness, R0-R2, evaluation, Clark-West, forecast canary, auditor | Wed Nov 25 | done (Nov 24; plus the power check, Section C) | max |
 | 4 | R3 dictionary, R4 tf-idf (+ elastic net), placebo distribution: Tier 1 complete | Fri-Sun Nov 27-29 | done (Nov 24; plus R10 / R10b) | xhigh |
 | 5 | R6 embeddings, R7 LLM labels, R7u diagnostic, R8 all blocks | Sun Nov 29 | partly done (Nov 24: R6, R8 (no LLM), MiniLM check; R7 / R7u wait for the API) | xhigh |
-| 6 | Subsamples, interpretation, Tier 3 only if time; results freeze | Mon Nov 30 | todo | xhigh |
+| 6 | Subsamples, interpretation, Tier 3 only if time; results freeze | Mon Nov 30 | partly done (Nov 24: subsamples, interpretation without the LLM; results freeze waits for the LLM decision) | xhigh |
 | 7 | Write-up support (every number traced) and slides | Tue Dec 1 - Wed Dec 2 | todo | high |
 
 ## B. Design (CONFIRMED by the student at the design freeze, 2026-11-23: every row below)
