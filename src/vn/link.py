@@ -11,11 +11,14 @@ with overlapping dates is the fallback (tickers are reused, hence the overlap), 
 the names agree: name_key (parenthetical notes and legal suffixes removed, letters only, first 6)
 of the CRSP record's comnam equals that of some RavenPack NAME or ENTITY_NAME of the entity
 ("B B & T CORP" and "BB&T Corp." -> BBT; "ONEOK Inc. (Old)" -> ONEOK). Without it,
-ticker reuse across exchanges links e.g. Progress Energy to a pharmacy chain. Every match is kept
+ticker reuse across exchanges links e.g. Progress Energy to a pharmacy chain. The name row must be
+valid during the link (its range overlaps; the link is cut to the overlap), so a later name cannot
+validate an earlier week. Every match is kept
 as a link row holding the overlap [link_start, link_end], clipped to the window, so one CUSIP can
 map to different entities over time (e.g. a firm re-registered by RavenPack after a merger).
-Where several links cover the same day, the one used is chosen at that time: CUSIP before ticker,
-then the longer link (priority, days). weekly_coverage applies that rule.
+Where several links cover the same week, the one used is chosen with information known at W only:
+CUSIP before ticker, then the link that started first (longest tenure up to W), then the entity id.
+(Not the longer link: its length depends on link_end, which usually lies after W.)
 """
 import re
 import numpy as np, pandas as pd
@@ -63,13 +66,20 @@ def name_key(name):
     return ''.join(ch for ch in core.upper() if ch.isalpha())[:6]
 
 
-def names_agree(cands, rp):
-    """Boolean mask: the candidate's CRSP comnam key equals the key of some RavenPack name of
-    its entity (NAME or ENTITY_NAME rows, any date: a renamed firm keeps its entity)."""
+def name_validated(cands, rp):
+    """Ticker candidates kept only where the CRSP comnam key equals the key of a RavenPack NAME or
+    ENTITY_NAME row of the entity whose own date range overlaps the link; the link is cut to that
+    overlap, so a name the entity takes only later can never validate an earlier week (point in time).
+    Returns (kept links, number of candidates rejected)."""
     n = rp[rp['data_type'].isin(['NAME', 'ENTITY_NAME'])]
-    keys = set(zip(n['rp_entity_id'], n['data_value'].map(name_key)))
-    return pd.Series([(e, name_key(c)) in keys for e, c in zip(cands['rp_entity_id'], cands['comnam'])],
-                     index=cands.index)
+    n = pd.DataFrame({'rp_entity_id': n['rp_entity_id'], 'key': n['data_value'].map(name_key),
+                      'name_start': pd.to_datetime(n['range_start']),
+                      'name_end': pd.to_datetime(n['range_end']).fillna(OPEN_END)}).drop_duplicates()
+    c = cands.assign(key=cands['comnam'].map(name_key), cand=np.arange(len(cands)))
+    j = c.merge(n, on=['rp_entity_id', 'key'])
+    j = j.assign(link_start=np.maximum(j['link_start'], j['name_start']), link_end=np.minimum(j['link_end'], j['name_end']))
+    j = j[j['link_start'] <= j['link_end']]
+    return j.drop(columns=['key', 'name_start', 'name_end']), len(cands) - j['cand'].nunique()
 
 
 def overlapping_pairs(link, same):
@@ -89,8 +99,7 @@ def build_link(members, names, rp, window):
     recs = recs.assign(ticker=recs['ticker'].str.upper().str.strip())
     by_cusip = overlap_join(recs, identifiers(rp, 'CUSIP', 'cusip8'), 'ncusip', 'cusip8', window, 'cusip')
     by_ticker = overlap_join(recs, identifiers(rp, 'TICKER', 'tic'), 'ticker', 'tic', window, 'ticker')
-    agree = names_agree(by_ticker, rp)
-    rejected, by_ticker = int((~agree).sum()), by_ticker[agree]
+    by_ticker, rejected = name_validated(by_ticker, rp)
     link = pd.concat([by_cusip, by_ticker], ignore_index=True)[
         ['permno', 'rp_entity_id', 'link_start', 'link_end', 'method']].drop_duplicates()
     link = link.assign(priority=(link['method'] == 'ticker').astype(int)).sort_values(
@@ -108,23 +117,29 @@ def build_link(members, names, rp, window):
 
 
 def weekly_coverage(members, link, weeks):
-    """For each Monday W and S&P 500 member on W: the one entity used that week (CUSIP link before
-    ticker link, then the longer link) and its method; NaN when no link covers W. This weekly map,
-    not the raw link rows, is what assigns news to permnos."""
+    """For each Monday W and each permno that is an S&P 500 member on ANY day in [W - 7, W] (a superset:
+    the panel's universe, membership on the last trading day before W, filters later): the one entity
+    used that week and its method; NaN when no link covers W. member_on_w flags members on W itself
+    (the definition of the reported match rates). Choice among covering links, known at W only: CUSIP
+    before ticker, then the earliest link_start, then rp_entity_id. This weekly map, not the raw link
+    rows, assigns news to permnos."""
     m = pd.DataFrame({'week_start': weeks}).merge(members, how='cross')
-    m = m[(m['start'] <= m['week_start']) & (m['week_start'] <= m['ending'])][['week_start', 'permno']]
+    m = m[(m['start'] <= m['week_start']) & (m['week_start'] - pd.Timedelta(days=7) <= m['ending'])]
+    m = m.assign(on_w=(m['week_start'] <= m['ending'])).groupby(['week_start', 'permno'], as_index=False)['on_w'].max()
     j = m.merge(link, on='permno', how='left')
     covered = (j['link_start'] <= j['week_start']) & (j['week_start'] <= j['link_end'])
     j = j.assign(method=j['method'].where(covered), rp_entity_id=j['rp_entity_id'].where(covered),
                  priority=j['priority'].where(covered),               # only covering links compete
-                 days=(j['link_end'] - j['link_start']).dt.days.where(covered))
-    j = j.sort_values(['priority', 'days'], ascending=[True, False], na_position='last')
-    j = j.drop_duplicates(['week_start', 'permno'])           # CUSIP first, then the longer link
-    return j[['week_start', 'permno', 'rp_entity_id', 'method']].sort_values(['week_start', 'permno'])
+                 start=j['link_start'].where(covered))
+    j = j.sort_values(['priority', 'start', 'rp_entity_id'], na_position='last', kind='stable')
+    j = j.drop_duplicates(['week_start', 'permno']).rename(columns={'on_w': 'member_on_w'})
+    return j[['week_start', 'permno', 'rp_entity_id', 'method', 'member_on_w']].sort_values(['week_start', 'permno'])
 
 
 def match_rates(cov):
-    """By calendar year: member firm-weeks, linked share, and shares by method (aggregates only)."""
+    """By calendar year: member firm-weeks (members on W), linked share, shares by method (aggregates)."""
+    if 'member_on_w' in cov.columns:
+        cov = cov[cov['member_on_w']]
     g = cov.assign(year=cov['week_start'].dt.year).groupby('year')
     out = pd.DataFrame({'member_firm_weeks': g.size(), 'linked_share': g['method'].apply(lambda s: s.notna().mean()),
                         'cusip_share': g['method'].apply(lambda s: (s == 'cusip').mean()),
@@ -138,7 +153,7 @@ def spot_check(link, names, members, cov, tickers):
     rows = []
     for tic in tickers:
         for p in sorted(names.loc[names['ticker'] == tic, 'permno'].unique()):
-            c = cov[cov['permno'] == p]
+            c = cov[(cov['permno'] == p) & cov['member_on_w']] if 'member_on_w' in cov else cov[cov['permno'] == p]
             if c.empty:
                 continue
             l = link[link['permno'] == p]

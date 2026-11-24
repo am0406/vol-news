@@ -228,10 +228,10 @@ def _info(rng, names, calendar):
                 'exchcd': 1, 'ncusip': f'{10001 + i:05d}{i:03d}'}
         start = first
         if i == 3:
-            rows.append({**base, 'namedt': start, 'nameendt': mid - pd.Timedelta(days=1),
+            rows.append({**base, 'namedt': start, 'nameenddt': mid - pd.Timedelta(days=1),
                          'comnam': name.upper(), 'ticker': tic})
             (name, tic), start = NAME_CHANGE[1], mid
-        rows.append({**base, 'namedt': start, 'nameendt': last, 'comnam': name.upper(), 'ticker': tic})
+        rows.append({**base, 'namedt': start, 'nameenddt': last, 'comnam': name.upper(), 'ticker': tic})
     return pd.DataFrame(rows)
 
 
@@ -251,7 +251,7 @@ def _members(rng, n_firms, calendar):
             rows.append((p, calendar[rng.integers(n // 4, 3 * n // 4)], z))
         else:
             rows.append((p, a, z))
-    return pd.DataFrame(rows, columns=['permno', 'start', 'end'])
+    return pd.DataFrame(rows, columns=['permno', 'start', 'ending'])
 
 
 def _earn(rng, n_firms, calendar):

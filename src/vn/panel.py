@@ -6,8 +6,8 @@ realized over the trading days of W. Inputs are the clean frames of the data dic
   prices  permno, date, ret, prc, shrout (CRSP daily; |prc| because CRSP marks bid/ask midpoints
           with a negative sign)          vix   date, vix (FRED VIXCLS)
   earn    permno, date (announcement, treated as scheduled)
-  members permno, start, end (S&P 500 membership spells)            [static]
-  info    CRSP names history: permno, permco, namedt, nameendt, ticker, comnam, shrcd, siccd [static]
+  members permno, start, ending (S&P 500 membership spells)            [static]
+  info    CRSP names history: permno, permco, namedt, nameenddt, ticker, comnam, shrcd, siccd [static]
   news / aliases: see vn.docs
 Universe at W: S&P 500 member on the last trading day before W, common stock (share code 10/11 in the
 name record valid that day), one permno per permco (largest market cap that day).
@@ -61,9 +61,9 @@ def universe(data, weeks, calendar, spec):
     """(week_start, permno) rows of the point-in-time universe, with permco, siccd and market cap."""
     asof = pd.DataFrame({'week_start': weeks, 'asof': last_day_before(calendar, weeks)})
     m = asof.merge(data['members'], how='cross')
-    m = m[(m['start'] <= m['asof']) & (m['asof'] <= m['end'])][['week_start', 'asof', 'permno']]
+    m = m[(m['start'] <= m['asof']) & (m['asof'] <= m['ending'])][['week_start', 'asof', 'permno']]
     m = m.merge(data['info'], on='permno')
-    m = m[(m['namedt'] <= m['asof']) & (m['asof'] <= m['nameendt'])]      # name record valid that day
+    m = m[(m['namedt'] <= m['asof']) & (m['asof'] <= m['nameenddt'])]      # name record valid that day
     m = m[m['shrcd'].isin(spec['common_shrcd'])]
     px = data['prices'][['permno', 'date', 'prc', 'shrout']].rename(columns={'date': 'asof'})
     m = m.merge(px, on=['permno', 'asof'])
@@ -127,8 +127,9 @@ def earn_features(earn, lead_days):
     return flag(nxt, 'earn_next'), flag(last, 'earn_last')
 
 
-def build_panel(data, spec):
-    """Panel indexed (week_start, permno): y, y_floored, n_days and the R2 feature columns."""
+def build_panel(data, spec, docs=None):
+    """Panel indexed (week_start, permno): y, y_floored, n_days and the R2 feature columns.
+    docs: build_docs output for the same data, if already built (saves masking the news twice)."""
     weeks, prices = week_list(spec), data['prices']
     calendar = pd.DatetimeIndex(np.sort(prices['date'].unique()))
     ret = prices.pivot(index='date', columns='permno', values='ret').sort_index()
@@ -141,7 +142,8 @@ def build_panel(data, spec):
     p['log_vix'] = vix_feature(data['vix'], weeks).reindex(p.index.get_level_values('week_start')).to_numpy()
     for flag in earn_features(data['earn'], spec['earn_lead_days']):
         p[flag.name] = flag.reindex(p.index, fill_value=0.0).to_numpy()
-    docs, _ = build_docs(data, spec)
+    if docs is None:
+        docs, _ = build_docs(data, spec)
     n = news_counts(docs).reindex(p.index, fill_value=0).to_numpy()     # no headline -> 0 headlines
     p['log1p_n_news'], p['no_news'] = np.log1p(n), (n == 0).astype(float)
     p = p[['y', 'y_floored', 'n_days', *spec['r2_cols']]].sort_index()

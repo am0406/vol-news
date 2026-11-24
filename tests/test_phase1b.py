@@ -109,13 +109,13 @@ def test_universe_is_point_in_time_with_one_permno_per_permco(raw, panel):
     idx = panel.index.to_frame(index=False)
     idx['asof'] = last_day_before(cal, pd.DatetimeIndex(idx['week_start']))
     m = idx.merge(raw['members'], on='permno')
-    member = m[(m['start'] <= m['asof']) & (m['asof'] <= m['end'])].drop_duplicates(['week_start', 'permno'])
+    member = m[(m['start'] <= m['asof']) & (m['asof'] <= m['ending'])].drop_duplicates(['week_start', 'permno'])
     assert len(member) == len(idx)                                   # every row is a member at W
     assert not set(idx['permno']) & {10003, 10010}                   # share code 12; never a member
     permco = raw['info'].drop_duplicates('permno').set_index('permno')['permco']
     assert idx.assign(pc=idx['permno'].map(permco)).groupby(['week_start', 'pc']).size().max() == 1
     rejoin = raw['members'][raw['members']['permno'] == 10005]
-    gap = idx[(idx['permno'] == 10005) & (idx['asof'] > rejoin['end'].min()) & (idx['asof'] < rejoin['start'].max())]
+    gap = idx[(idx['permno'] == 10005) & (idx['asof'] > rejoin['ending'].min()) & (idx['asof'] < rejoin['start'].max())]
     assert gap.empty
 
 

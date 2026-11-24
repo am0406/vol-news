@@ -120,11 +120,14 @@ evaluate(forecasts, panel) -> metrics.
 - End of every phase, in this order: run full lint; run the canary (once a pipeline exists); execute
   vol.ipynb top to bottom (.venv/bin/jupyter nbconvert --to notebook --execute --inplace vol.ipynb) so
   outputs are saved; write aggregate tables to results/*.csv; write notes/phaseN_summary.md (one page:
-  what was done, key numbers, open questions, what the student should check); run the fresh-folder
-  test when code changed; git commit with a descriptive message; git push. Then STOP. Do not start
-  the next phase.
+  what was done, key numbers, open questions, what the student should check); git commit with a
+  descriptive message; git push. Then STOP. Do not start the next phase.
+- Fresh-folder test only at milestones: the end of Phase 1b, the results freeze, and the final paper.
+  It takes as long as a full notebook run, so start it in the background when the student is away and
+  record its result in the phase summary (a follow-up commit is fine).
 - Fresh-folder test: execute vol.ipynb in a new folder holding only vol.ipynb, src/, checks/ and a
-  symlink to data/, and require zero errors. No cell may read a results/ file the same run has not
+  symlink to data/ (which must already hold the files the jobs build, e.g. data/clean/panel.parquet),
+  and require zero errors. No cell may read a results/ file the same run has not
   written earlier.
   `D=.fresh/$(date +%Y%m%d-%H%M%S) && mkdir -p $D && cp -R vol.ipynb src checks $D/ && ln -s "$PWD/data" $D/data && .venv/bin/jupyter nbconvert --to notebook --execute --inplace $D/vol.ipynb`
 - data/, reference/ and results/private/ are never committed or pushed.
@@ -133,3 +136,6 @@ evaluate(forecasts, panel) -> metrics.
 Sections: 0 Setup (imports, guard, seed, DATA_DIR, sys.path to src/) | 1 Data dict | 2 Panel and data
 diagnosis | 3 Look-ahead test | 4 Walk-forward rungs | 5 Evaluation and significance | 6 Placebos and
 robustness | 7 Interpretation. The notebook only calls src/vn functions and shows their output.
+Heavy steps run once in jobs/ and the notebook loads their parquet files: jobs/build_features.py
+builds the weekly documents (masking) and the full panel into data/clean/. The canary in section 3
+still rebuilds everything from scratch, on the 60-firm subsample only.

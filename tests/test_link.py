@@ -70,3 +70,38 @@ def test_match_rates():
     r = match_rates(cov.reset_index()).set_index('year')
     assert abs(r.loc[2012, 'linked_share'] - 2 / 3) < 1e-12 and r.loc[2012, 'ticker_share'] > 0
     assert abs(r.loc[2020, 'cusip_share'] - 2 / 3) < 1e-12 and r.loc[2020, 'ticker_share'] == 0
+
+
+def test_tie_break_uses_only_information_known_at_w():
+    """Two CUSIP links cover W: A started first but ends sooner, B started later but lasts longer.
+    The week uses A (earliest start), never the longer link (its length depends on dates after W)."""
+    members = pd.DataFrame({'permno': [1], 'start': [T('2005-01-03')], 'ending': [T('2024-12-31')]})
+    link = pd.DataFrame({'permno': [1, 1], 'rp_entity_id': ['A', 'B'], 'method': ['cusip', 'cusip'], 'priority': [0, 0],
+                         'link_start': [T('2010-01-01'), T('2015-01-01')], 'link_end': [T('2016-01-01'), T('2023-12-31')]})
+    cov = weekly_coverage(members, link, pd.DatetimeIndex([T('2015-06-01')])).set_index('permno')
+    assert cov.loc[1, 'rp_entity_id'] == 'A'
+
+
+def test_firm_leaving_on_the_friday_before_w_keeps_its_entity_that_week():
+    """Panel membership is tested on the last trading day before W; the link map must cover that firm."""
+    members = pd.DataFrame({'permno': [1], 'start': [T('2005-01-03')], 'ending': [T('2015-05-29')]})   # a Friday
+    link = pd.DataFrame({'permno': [1], 'rp_entity_id': ['A'], 'method': ['cusip'], 'priority': [0],
+                         'link_start': [T('2010-01-01')], 'link_end': [T('2023-12-31')]})
+    cov = weekly_coverage(members, link, pd.DatetimeIndex([T('2015-06-01'), T('2015-06-08')])).set_index('week_start')
+    assert cov.loc[T('2015-06-01'), 'rp_entity_id'] == 'A' and not cov.loc[T('2015-06-01'), 'member_on_w']
+    assert T('2015-06-08') not in cov.index                                  # out of the [W-7, W] window
+    assert match_rates(cov.reset_index()).empty                              # rates count members on W only
+
+
+def test_a_later_name_cannot_validate_an_earlier_week():
+    """Ticker TKR belongs to an entity whose matching name only starts in 2016 (a rename): weeks before
+    2016 get no link through it; weeks from 2016 do."""
+    members = pd.DataFrame({'permno': [7], 'start': [T('2005-01-03')], 'ending': [T('2024-12-31')]})
+    names = pd.DataFrame({'permno': [7], 'namedt': [T('2001-01-02')], 'nameenddt': [T('2024-12-31')], 'ncusip': ['77777710'],
+                          'ticker': ['TKR'], 'comnam': ['NEWCO HOLDINGS INC']})
+    rp = pd.DataFrame([('ENT', 'TICKER', 'TKR', '2000-01-01', None), ('ENT', 'NAME', 'Oldco Inc.', '2000-01-01', '2016-01-01'),
+                       ('ENT', 'NAME', 'Newco Holdings Inc.', '2016-01-01', None)],
+                      columns=['rp_entity_id', 'data_type', 'data_value', 'range_start', 'range_end'])
+    link, _ = build_link(members, names, rp, WINDOW)
+    cov = weekly_coverage(members, link, pd.DatetimeIndex([T('2014-06-02'), T('2018-06-04')])).set_index('week_start')
+    assert pd.isna(cov.loc[T('2014-06-02'), 'rp_entity_id']) and cov.loc[T('2018-06-04'), 'rp_entity_id'] == 'ENT'
