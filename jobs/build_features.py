@@ -5,6 +5,9 @@ the full panel, saved to data/clean/ so vol.ipynb only loads them.
 
 Calls exactly the pipeline functions the notebook and the canary use (vn.docs.build_docs and
 vn.panel.build_panel on the full data dict), so the saved files equal what the notebook would build.
+  data/interim/aliases_derived.csv   fused and short name forms (vn.masking.derived_aliases), chosen
+                                  on the 2010-2018 documents masked with the base aliases.csv only
+  data/interim/aliases_short_candidates.csv   every single-word candidate with its counts (firm-level)
   data/clean/docs.parquet         one row per headline: week_start, permno, ts, relevance, headline,
                                   headline_masked, headline_u, n_year, n_date (firm-level text)
   data/clean/docs_counts.json     masking rule firings over the full sample
@@ -22,6 +25,7 @@ warnings.filterwarnings('error', category=pd.errors.ChainedAssignmentError)
 from vn.config import SPEC
 from vn.docs import build_docs
 from vn.load import load_data
+from vn.masking import DERIVED_RULES, derived_aliases
 from vn.panel import build_panel
 
 LOG = logging.getLogger('build_features')
@@ -29,11 +33,25 @@ DATA = os.path.join(ROOT, 'data')
 CLEAN = os.path.join(DATA, 'clean')
 
 
+def add_derived(data, spec):
+    """Base aliases plus the derived fused and short forms. The derived forms are chosen on the
+    text-fit-year documents built with the base aliases only (so a rerun gives the same table)."""
+    base = data['aliases'][~data['aliases']['rule'].isin(DERIVED_RULES)]
+    end = pd.Timestamp(f'{spec["text_fit_years"][1] + 1}-01-01', tz='America/New_York')
+    fit_docs, _ = build_docs({**data, 'news': data['news'][data['news']['ts'] < end], 'aliases': base}, spec)
+    derived, cand = derived_aliases(base, fit_docs, set(data['lm_dict']['Word'].str.upper()), spec)
+    derived.to_csv(os.path.join(DATA, 'interim', 'aliases_derived.csv'), index=False)
+    cand.to_csv(os.path.join(DATA, 'interim', 'aliases_short_candidates.csv'), index=False)
+    LOG.info(f'aliases_derived.csv: {derived.shape}; rules {derived["rule"].value_counts().to_dict()}')
+    return pd.concat([base, derived], ignore_index=True)
+
+
 def main():
     os.makedirs(os.path.join(ROOT, 'results', 'logs'), exist_ok=True)
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(message)s', handlers=[
         logging.FileHandler(os.path.join(ROOT, 'results', 'logs', 'build_features.log')), logging.StreamHandler()])
-    data = load_data(DATA)
+    data = load_data(DATA, lm_file=SPEC['lm_file'])
+    data['aliases'] = add_derived(data, SPEC)
     docs, counts = build_docs(data, SPEC)
     docs.to_parquet(os.path.join(CLEAN, 'docs.parquet'), index=False)
     json.dump(counts, open(os.path.join(CLEAN, 'docs_counts.json'), 'w'), indent=1)

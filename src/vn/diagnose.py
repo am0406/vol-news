@@ -5,7 +5,7 @@ import os, re
 from collections import Counter
 import numpy as np, pandas as pd
 from vn.docs import doc_week, filter_news
-from vn.masking import compile_firm, mask
+from vn.masking import compile_firm, leftover_counts, mask
 from vn.panel import effective_dates
 
 YEAR = lambda s: s.dt.year.rename('year')
@@ -224,11 +224,16 @@ def rule_hits(rows, aliases, rule, limit, rng):
 
 
 def masking_sample(docs, aliases, n, seed):
-    """Markdown with n headlines (original / masked / R7u text): about 30% where the capitalized-only
-    name rule fired, 30% where the $TICK-only rule fired, the rest random. Firm-level: results/private."""
+    """Markdown with n headlines (original / masked / R7u text): about 15% each where the
+    capitalized-only name rule, the $TICK-only rule, the derived short-name rule and the derived
+    fused-name rule fired (decisions.md Section C, 2026-11-24), the rest random. Firm-level:
+    results/private."""
     rng = np.random.default_rng(seed)
-    k = max(1, int(0.3 * n))
-    picks = rule_hits(docs, aliases, 'name_capital', k, rng) + rule_hits(docs, aliases, 'ticker_dollar', k, rng)
+    rules = ['name_capital', 'ticker_dollar', 'name_short', 'name_fused']
+    k = max(1, int(0.15 * n))
+    picks = []
+    for rule in rules:
+        picks += rule_hits(docs, aliases, rule, k, rng)
     rest = docs.drop(index=[i for i, _ in picks]).sample(n - len(picks), random_state=seed)
     picks += [(i, {}) for i in rest.index]
     lines = ['# Masking spot check (50 headlines; firm-level, never committed)', '']
@@ -238,3 +243,31 @@ def masking_sample(docs, aliases, n, seed):
                   f'   - original: {r["headline"]}', f'   - masked:   {r["headline_masked"]}',
                   f'   - R7u text: {r["headline_u"]}', '']
     return '\n'.join(lines), len(picks)
+
+
+def name_leftovers(docs, pairs):
+    """Masking leftovers of company-name words (the Phase 6 audit's measure). pairs: (label, permno,
+    WORD). Per word: headlines whose masked text still holds it with a capital first letter, how many
+    are that firm's own, and the share. Before vs after the derived aliases (Section C, 2026-11-24)."""
+    total, own = leftover_counts(docs, {w for _, _, w in pairs})
+    rows = [(lab, total[w], own[(p, w)], own[(p, w)] / total[w] if total[w] else np.nan) for lab, p, w in pairs]
+    return pd.DataFrame(rows, columns=['name', 'headlines', 'own_firm', 'own_share']).set_index('name')
+
+
+def masking_fix_tables(before, after, derived, names):
+    """Leftover focal-firm names before vs after the derived aliases. before / after: documents
+    (permno, headline_masked); derived: aliases_derived.csv; names: (label, permno, WORD) for the words
+    the Phase 6 audit flagged. Returns (aggregate table for results/, per-name table for
+    results/private/). The aggregate counts own-firm headlines that still hold any derived word
+    (short words, and fused forms written as one word)."""
+    pairs = [(f'{p}:{a}', p, a.replace(' ', '').upper()) for p, a in zip(derived['permno'], derived['alias'])]
+    rule = dict(zip([lab for lab, _, _ in pairs], derived['rule']))
+    out = {}
+    for when, docs in [('before', before), ('after', after)]:
+        t = name_leftovers(docs, pairs)
+        out[when] = t['own_firm'].groupby(t.index.map(rule)).sum()
+    agg = pd.DataFrame(out).rename_axis('derived_rule')
+    agg.loc['all'] = agg.sum()
+    per_name = pd.concat({'before': name_leftovers(before, names), 'after': name_leftovers(after, names)}, axis=1)
+    return agg, per_name
+

@@ -14,7 +14,8 @@ NEWS_COLS = ['permno', 'ts', 'rp_story_id', 'rp_entity_id', 'entity_type', 'enti
 
 
 def load_data(data_dir, news_cols=NEWS_COLS, lm_file=None):
-    """{prices, vix, earn, news, members, info, aliases} and, given lm_file (config LM_FILE in data/raw/),
+    """{prices, vix, earn, news, members, info, aliases} (aliases.csv plus, when jobs/build_features.py
+    has written it, aliases_derived.csv) and, given lm_file (config LM_FILE in data/raw/),
     lm_dict (the Loughran-McDonald Master Dictionary, a static frame); prints each frame's shape."""
     clean = os.path.join(data_dir, 'clean')
     data = {name: pd.read_parquet(os.path.join(clean, f'{name}.parquet'))
@@ -24,6 +25,10 @@ def load_data(data_dir, news_cols=NEWS_COLS, lm_file=None):
     data['news'] = news.astype({c: 'string[pyarrow]' for c in text})
     data['aliases'] = pd.read_csv(os.path.join(data_dir, 'interim', 'aliases.csv'),
                                   parse_dates=['valid_from'])
+    derived = os.path.join(data_dir, 'interim', 'aliases_derived.csv')
+    if os.path.exists(derived):       # fused and short name forms, written by jobs/build_features.py
+        data['aliases'] = pd.concat([data['aliases'], pd.read_csv(derived, parse_dates=['valid_from'])],
+                                    ignore_index=True)
     if lm_file:
         data['lm_dict'] = pd.read_csv(os.path.join(data_dir, 'raw', lm_file), keep_default_na=False,
                                       usecols=['Word', 'Negative', 'Uncertainty'])
@@ -88,17 +93,19 @@ def load_text_blocks(data_dir, panel):
     return {'lm': lm, 'tfidf': tf}
 
 
-def load_forecasts(data_dir, rungs):
-    """{rung: forecasts indexed (week_start, permno)} saved by jobs/walk_text.py."""
-    d = os.path.join(data_dir, 'interim', 'forecasts')
+def load_forecasts(data_dir, rungs, folder='forecasts'):
+    """{rung: forecasts indexed (week_start, permno)} saved by jobs/walk_text.py (folder under
+    data/interim/; 'pre_masking_fix/forecasts' holds the runs before the 2026-11-24 masking fix)."""
+    d = os.path.join(data_dir, 'interim', folder)
     out = {r: pd.read_parquet(os.path.join(d, f'{r}.parquet')).set_index(['week_start', 'permno']).sort_index() for r in rungs}
     print({r: f.shape for r, f in out.items()})
     return out
 
 
-def load_placebo(data_dir, rung):
-    """Every finished permutation of jobs/placebo.py for a rung: period, gain_vs_r2, r2_oos, perm, cw_t, cw_p."""
-    d = os.path.join(data_dir, 'interim', 'placebo', rung)
+def load_placebo(data_dir, rung, folder='placebo'):
+    """Every finished permutation of jobs/placebo.py for a rung: period, gain_vs_r2, r2_oos, perm, cw_t,
+    cw_p (folder under data/interim/, as in load_forecasts)."""
+    d = os.path.join(data_dir, 'interim', folder, rung)
     files = sorted(f for f in os.listdir(d) if f.startswith('perm_') and f.endswith('.csv') and '_tuning' not in f)
     out = pd.concat([pd.read_csv(os.path.join(d, f)) for f in files], ignore_index=True)
     print(f'placebo {rung}: {out["perm"].nunique()} permutations')

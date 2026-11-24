@@ -113,7 +113,17 @@ MASK = {'short_ticker_len': 2, 'year_range': (1990, 2039),
                          'FOR', 'GAP', 'GOOD', 'HAS', 'HOT', 'IT', 'KEY', 'LIFE', 'LOW', 'MAIN', 'MAN',
                          'NEW', 'NOW', 'ON', 'ONE', 'OUT', 'PLAY', 'REAL', 'RUN', 'SEE', 'SO', 'TAP',
                          'TARGET', 'TEAM', 'TWO', 'UP', 'VISA', 'WELL', 'WIN', 'APPLE', 'ORACLE',
-                         'SOUTHERN', 'PROGRESSIVE', 'DISCOVERY', 'CITIZENS']}
+                         'SOUTHERN', 'PROGRESSIVE', 'DISCOVERY', 'CITIZENS'],
+        # Derived fused and short name forms (decisions.md Section C, 2026-11-24; vn.masking
+        # derived_aliases): fused forms need 5+ letters; a single name word needs 3+ letters and, in
+        # the TEXT_FIT_YEARS documents, 20+ headlines still holding it of which 50%+ are the firm's
+        # own (20 = the tf-idf min_df); rarer words are kept if not in the Loughran-McDonald list.
+        'derived': {'min_fused_letters': 5, 'min_word_letters': 3, 'min_headlines': 20,
+                    'min_share': 0.5},
+        # Company-name words the Phase 6 audit found unmasked (label, permno, word), for the
+        # before / after check of the derived aliases (vn.diagnose.masking_fix_tables)
+        'check_names': [('Regeneron', 76614, 'REGENERON'), ('ExxonMobil', 11850, 'EXXONMOBIL'),
+                        ('Alexion', 83111, 'ALEXION'), ('Heinz', 23077, 'HEINZ'), ('Micron', 53613, 'MICRON')]}
 
 # ---- LLM labels (notes/llm_prompt_v1.md with its 2026-11-23 and 2026-11-24 amendments; "LLM design",
 # "API fallback"). No Sonnet arm: removed 2026-11-24 (decisions.md Section C). ----

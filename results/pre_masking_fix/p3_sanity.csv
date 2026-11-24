@@ -1,0 +1,5 @@
+,check,rule,value,pass
+0,R1 beats R0 by a wide margin,pooled R2_OOS >= 0.10 and > 0 every test year,pooled 0.3829; min year 0.1605,True
+1,in-sample R2 > out-of-sample R2,"pooled over the test years, each R2 vs its own sample mean; every rung","smallest pooled gap 0.0518; years with out-of-sample >= in-sample: R1 2020, R2 2020",True
+2,"corr(y, rv_w) between 0.3 and 0.9",all years together; every year shown,all 0.4932; years 0.3015-0.6433,True
+3,mean y higher in earnings weeks,every year,smallest difference 0.2471,True

@@ -17,6 +17,12 @@ Rules (the rule name is logged each time it fires):
   ticker          ticker of 3+ letters, not a common word: case-sensitive, whole word, optional $
   ticker_dollar   short or common-word ticker: only as $T, (T), or NYSE: T / NASDAQ: T
   extra           manual alias from aliases.csv (with its own valid_from), case-insensitive
+Derived rules (decisions.md Section C, 2026-11-24; derived_aliases, saved as
+data/interim/aliases_derived.csv by jobs/build_features.py):
+  name_fused      each leading run of 2+ words of a multi-word stripped name, written fused or
+                  hyphenated, case-insensitive ("ExxonMobil", "Wal-Mart", "Bristol-Myers")
+  name_short      one word of a multi-word stripped name, capitalized first letter ("Micron"), kept
+                  only if it is the firm's own word in the TEXT_FIT_YEARS documents (see short_rows)
 Only the focal firm's aliases are applied to its documents, so other firms' names stay.
 """
 import re
@@ -87,8 +93,10 @@ def alias_regex(alias, rule):
     a = r'\s+'.join(re.escape(w) for w in alias.split())
     if rule in ('name', 'name_stripped', 'extra'):
         return rf'(?i:(?<!\w){a}(?!\w))'
-    if rule == 'name_capital':
+    if rule in ('name_capital', 'name_short'):
         return rf'(?<!\w){re.escape(alias[0].upper())}(?i:{a[1:] if len(a) > 1 else ""})(?!\w)'
+    if rule == 'name_fused':                       # "Wal Mart" -> WalMart, Wal-Mart, walmart
+        return rf'(?i:(?<!\w){"-?".join(re.escape(w) for w in alias.split())}(?!\w))'
     if rule == 'ticker':
         return rf'(?<![\w$]){re.escape("$")}?{a}(?!\w)'
     if rule == 'ticker_dollar':
@@ -134,6 +142,92 @@ def mask_headlines(news, aliases):
             compiled = compile_firm(firm.iloc[:n_valid])
             out.loc[part.index] = [mask(h, compiled, counts) for h in part['headline']]
     return out, counts
+
+
+# ---- derived aliases: fused and short name forms (decisions.md Section C, 2026-11-24) ---------------
+# The Phase 6 audit found focal-firm names that the rules above miss: fused forms ("ExxonMobil" for
+# Exxon Mobil), hyphenated forms ("Wal-Mart") and one word of a longer name ("Micron" for Micron
+# Technology, "Regeneron"). Point in time: a derived alias keeps the valid_from of the name it comes
+# from. The keep/drop choice for single words uses only the TEXT_FIT_YEARS documents (2010-2018), the
+# window the tf-idf vocabulary is fit on, so no test-year text decides what gets masked.
+DERIVED_RULES = ('name_fused', 'name_short')
+CAP_WORD_RE = re.compile(r'(?<![\w$])[A-Z][A-Za-z]*(?!\w)')   # capitalized words, as name_short matches
+
+
+def name_words(aliases):
+    """[(permno, valid_from, WORDS)] for every name / name_stripped alias whose stripped form has 2+
+    words of letters ("Amazon.com Inc." -> AMAZON, COM; "Coca-Cola Co." -> COCA, COLA)."""
+    a = aliases[aliases['rule'].isin(['name', 'name_stripped'])]
+    rows = []
+    for permno, alias, since in a[['permno', 'alias', 'valid_from']].itertuples(index=False):
+        words = [w.upper() for w in re.findall(r'[A-Za-z]+', strip_suffixes(alias))]
+        if len(words) >= 2:
+            rows.append((permno, since, words))
+    return rows
+
+
+def fused_rows(words_rows, min_letters, lm_words):
+    """name_fused rows: each leading run of 2+ words (at least min_letters letters in all), stored with
+    spaces; alias_regex joins the words with an optional hyphen. A fused form that is itself a
+    Loughran-McDonald word is dropped ("Health Care" -> healthcare is an ordinary word)."""
+    out = []
+    for permno, since, words in words_rows:
+        for k in range(2, len(words) + 1):
+            fused = ''.join(words[:k])
+            if len(fused) >= min_letters and fused not in lm_words:
+                out.append((permno, ' '.join(words[:k]), 'name_fused', since))
+    return out
+
+
+def leftover_counts(docs, words):
+    """Headlines of docs (headline_masked) that still contain each capitalized word of `words`: total
+    per word and per (permno, word). A headline counts once per word."""
+    total, own = Counter(), Counter()
+    for permno, text in zip(docs['permno'], docs['headline_masked']):
+        hits = {w.upper() for w in CAP_WORD_RE.findall(text)} & words
+        total.update(hits)
+        own.update((permno, w) for w in hits)
+    return total, own
+
+
+def short_rows(words_rows, docs, lm_words, rule):
+    """name_short rows and the candidate table. A candidate is a word (rule['min_word_letters']+ letters)
+    of a firm's multi-word name. Kept if at least rule['min_headlines'] fit-window headlines still
+    contain it after the base masking and at least rule['min_share'] of them are the firm's own (so
+    the word marks this firm, not a common word); a word in fewer headlines is kept only if it is not
+    in the Loughran-McDonald word list (e.g. names of firms that join the index after the fit years)."""
+    since = {}
+    for permno, valid, words in words_rows:
+        for w in words:
+            if len(w) >= rule['min_word_letters']:
+                since[(permno, w)] = min(valid, since.get((permno, w), valid))
+    total, own = leftover_counts(docs, {w for _, w in since})
+    cand = pd.DataFrame([(p, w, v, own[(p, w)], total[w]) for (p, w), v in since.items()],
+                        columns=['permno', 'word', 'valid_from', 'own', 'total'])
+    cand['share'] = cand['own'] / cand['total'].where(cand['total'] > 0)
+    cand['in_lm'] = cand['word'].isin(lm_words)
+    enough = cand['total'] >= rule['min_headlines']
+    cand['keep'] = (enough & (cand['share'] >= rule['min_share'])) | (~enough & ~cand['in_lm'])
+    keep = cand[cand['keep']]
+    rows = [(p, w, 'name_short', v) for p, w, v in keep[['permno', 'word', 'valid_from']].itertuples(index=False)]
+    return rows, cand
+
+
+def derived_aliases(aliases, docs, lm_words, spec):
+    """(derived alias table, candidate table). aliases: the base table (make_aliases); docs: build_docs
+    output masked with the base table (only its TEXT_FIT_YEARS weeks are used); lm_words: upper-case
+    Loughran-McDonald words. Duplicates (firm, alias ignoring case, rule) keep the earliest valid_from."""
+    first, last = spec['text_fit_years']
+    fit = docs[docs['week_start'].dt.year.between(first, last)]
+    rows = name_words(aliases[aliases['permno'].isin(set(docs['permno']))])
+    short, cand = short_rows(rows, fit, lm_words, spec['mask']['derived'])
+    out = pd.DataFrame(fused_rows(rows, spec['mask']['derived']['min_fused_letters'], lm_words) + short,
+                       columns=['permno', 'alias', 'rule', 'valid_from'])
+    out = out.assign(u=out['alias'].str.upper()).sort_values('valid_from', kind='stable')
+    out = out.drop_duplicates(['permno', 'u', 'rule']).drop(columns='u')
+    print(f'derived aliases {out.shape}: {out["rule"].value_counts().to_dict()}; '
+          f'{len(cand):,} single-word candidates, {int(cand["keep"].sum()):,} kept')
+    return out.sort_values(['permno', 'valid_from', 'rule', 'alias'], kind='stable').reset_index(drop=True), cand
 
 
 # ---- years and dates (decisions.md "Years and dates in documents") ---------------------------------

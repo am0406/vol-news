@@ -162,6 +162,19 @@ def placebo_rank(perms, real_gain, real_t):
                       'real_cw_t': real_t, 'rank_cw_t': int(1 + (t > real_t).sum()), 'placebo_cw_t_max': t.max()})
 
 
+def masking_fix_compare(before, after, rank_before, rank_after):
+    """Pooled gain vs R2 and Clark-West t of each text rung before and after the 2026-11-24 masking fix
+    (before / after: text_metrics tables), plus R4's placebo ranks (placebo_rank Series)."""
+    cols = ['gain_vs_r2', 'cw_t']
+    b = before[before['period'] == 'pooled'].set_index('rung')[cols].add_suffix('_before')
+    a = after[after['period'] == 'pooled'].set_index('rung')[cols].add_suffix('_after')
+    out = b.join(a, how='outer')[['gain_vs_r2_before', 'gain_vs_r2_after', 'cw_t_before', 'cw_t_after']]
+    for k in ['rank_gain', 'rank_cw_t']:
+        out.loc['R4', f'placebo_{k}_before'] = rank_before[k]
+        out.loc['R4', f'placebo_{k}_after'] = rank_after[k]
+    return out
+
+
 def cw_by_years(weekly, rung, groups):
     """A rung's gain vs R2 and Clark-West t (one-sided, Newey-West, lags by the group's T) within groups
     of test years, from the weekly_losses table: {label: [years]}."""

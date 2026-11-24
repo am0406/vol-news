@@ -1,0 +1,9 @@
+,value
+rows,9371046.0
+esd_missing,0.39804350549554446
+key_missing,0.39804350549554446
+category_missing,0.39804350549554446
+esd_missing_and_key_missing,0.39804350549554446
+esd_missing_key_present,0.0
+esd_present_key_missing,0.0
+esd_missing_and_category_missing,0.39804350549554446
