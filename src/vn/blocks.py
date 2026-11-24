@@ -12,6 +12,7 @@ lm (R3, Loughran-McDonald word shares; the dictionary is the static frame data['
 (R4; vocabulary and idf fit on the text_fit_years news firm-weeks only, applied to every week). tfidf is
 a SparseBlock (about 362k x 30k: dense it would need about 87 GB).
 """
+import zlib
 import numpy as np, pandas as pd
 from scipy import sparse
 from vn.docs import build_docs
@@ -90,3 +91,17 @@ def build_block(name, data, panel, spec, docs=None):
     out.loc[~news] = 0.0
     print(f"block {name}: {out.shape}; news rows {int(news.sum()):,}, no-news rows set to 0: {int((~news).sum()):,}")
     return out.astype(np.float32 if name == 'emb' else float)
+
+
+def sparse_summary(block, k=16):
+    """A dense fingerprint of a SparseBlock for the block canary (30,000 columns cannot be compared
+    densely): per row the number of nonzeros, the sum, the sum of squares and k random projections.
+    Each term's projection weights come from a generator seeded with the CRC32 of the term itself, so a
+    change to any entry, or to the vocabulary, moves the fingerprint (with probability 1)."""
+    W = np.vstack([np.random.default_rng(zlib.crc32(str(t).encode())).standard_normal(k) for t in block.columns])
+    M = block.matrix
+    out = pd.DataFrame(M @ W, index=block.index, columns=[f'proj_{j}' for j in range(k)])
+    out.insert(0, 'nnz', np.diff(M.indptr).astype(float))
+    out.insert(1, 'sum', np.asarray(M.sum(axis=1)).ravel())
+    out.insert(2, 'sumsq', np.asarray(M.multiply(M).sum(axis=1)).ravel())
+    return out

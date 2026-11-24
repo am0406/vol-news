@@ -139,3 +139,24 @@ def test_forecast_canary_passes_on_r3_r4(raw, tmp_path):
     out = build(raw)
     assert list(out.columns) == ['R0', 'R2', 'R3', 'R4']
     assert canary_test(build, raw, SPEC['canary_cutoffs'], static=STATIC, seed=SPEC['seed'])
+
+
+def test_block_canaries_pass_on_lm_and_tfidf(raw):
+    """Block-level canaries (CLAUDE.md (b)): the dictionary shares and the tf-idf fingerprint."""
+    from canary import canary_test
+    from vn.blocks import sparse_summary
+    lm = lambda d: build_block('lm', d, build_panel(d, SPEC), SPEC)
+    tf = lambda d: sparse_summary(build_block('tfidf', d, build_panel(d, SPEC), SPEC))
+    assert canary_test(lm, raw, SPEC['canary_cutoffs'], static=STATIC, seed=SPEC['seed'])
+    assert canary_test(tf, raw, SPEC['canary_cutoffs'], static=STATIC, seed=SPEC['seed'])
+
+
+def test_sparse_fingerprint_moves_with_any_entry(raw):
+    from vn.blocks import sparse_summary
+    docs = build_docs(raw, SPEC)[0]
+    panel = build_panel(raw, SPEC, docs=docs)
+    b = build_block('tfidf', raw, panel, SPEC, docs=docs)
+    m = b.matrix.copy()
+    m.data[5] += 1e-6                                                    # one entry, a tiny change
+    f0, f1 = sparse_summary(b), sparse_summary(SparseBlock(b.index, m, b.columns))
+    assert (f0 != f1).any(axis=1).sum() == 1

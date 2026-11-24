@@ -41,7 +41,8 @@ ENET = {'alphas': [10.0 ** k for k in range(-5, 2)], 'l1_ratios': [0.1, 0.5, 0.9
 # penalty chosen by validation MSE of the ensemble mean, a FIXED number of passes over the training
 # rows (no early stopping), no refit. Inputs standardized on the train rows (blocks: news rows only).
 MLP = {'hidden': [(64, 32), (128, 64, 32)], 'alphas': [1e-4, 1e-3, 1e-2], 'passes': 20, 'n_seeds': 5,
-       'batch_size': 512, 'learning_rate_init': 1e-3}
+       'batch_size': 512, 'learning_rate_init': 1e-3,
+       'widen_decades': 2}   # edge rule as for the ridge grid: widen 2 decades once (Section C, 2026-11-24)
 
 # Rungs. base = OLS columns (never penalized); block = text block fit to the base residuals;
 # scale = standardize the block on the news rows of the fit window (dense blocks) or not (tf-idf).

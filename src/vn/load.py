@@ -3,7 +3,7 @@
 Timing columns (CLAUDE.md): prices (date), vix (date), news (ts, New York time), earn (date,
 scheduled); static frames: info, members, aliases. Text columns are pyarrow strings to save memory.
 """
-import json, os
+import json, os, re, subprocess
 import numpy as np, pandas as pd
 from scipy import sparse
 from vn.blocks import SparseBlock
@@ -103,3 +103,14 @@ def load_placebo(data_dir, rung):
     out = pd.concat([pd.read_csv(os.path.join(d, f)) for f in files], ignore_index=True)
     print(f'placebo {rung}: {out["perm"].nunique()} permutations')
     return out
+
+
+def nn_canary_status(data_dir, repo_dir):
+    """The saved network canary (jobs/nn_canary.py) and whether it still applies: True when it passed,
+    ran on a clean tree, and no file under src/, checks/ or jobs/ changed between its commit and HEAD."""
+    text = open(os.path.join(data_dir, 'interim', 'nn', 'canary.txt')).read()
+    commit = re.search(r'commit ([0-9a-f]{40})', text).group(1)
+    diff = subprocess.run(['git', 'diff', '--quiet', commit, 'HEAD', '--', 'src', 'checks', 'jobs'], cwd=repo_dir)
+    current = diff.returncode == 0 and 'uncommitted' not in text
+    print(text + f"code unchanged since that commit: {current}")
+    return text.strip().endswith('PASS') and current

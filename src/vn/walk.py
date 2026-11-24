@@ -174,18 +174,33 @@ def ensemble_predict(models, Z):
     return np.mean([m.predict(Z) for m in models], axis=0)
 
 
-def choose_mlp(Ztr, ytr, Zva, yva, cfg, seed):
-    """Hidden layers x L2 alpha by validation MSE of the ensemble mean (networks fit on train rows only).
-    Returns (hidden, alpha, models, edge label of alpha)."""
-    best = None
-    for hidden in cfg['hidden']:
-        for alpha in cfg['alphas']:
+def mlp_search(Ztr, ytr, Zva, yva, cfg, seed, hiddens, alphas, best=None):
+    """Best (validation MSE, hidden, alpha, models) over hiddens x alphas, starting from `best`."""
+    for hidden in hiddens:
+        for alpha in alphas:
             models = fit_mlp_ensemble(Ztr, ytr, hidden, alpha, cfg, seed)
             mse = float(np.mean((yva - ensemble_predict(models, Zva)) ** 2))
             if best is None or mse < best[0]:
                 best = (mse, hidden, alpha, models)
+    return best
+
+
+def choose_mlp(Ztr, ytr, Zva, yva, cfg, seed):
+    """Hidden layers x L2 alpha by validation MSE of the ensemble mean (networks fit on train rows only).
+    Edge rule (decisions.md "Tuning and refits": grids widened at edges; Section C, 2026-11-24): if the
+    chosen alpha is the largest (smallest) of the grid, the grid is widened once by cfg['widen_decades']
+    decades on that side, one alpha per decade, with the chosen architecture; the label is 'top' /
+    'bottom', or 'top_still' / 'bottom_still' if the choice is still at the new edge.
+    Returns (hidden, alpha, models, edge label)."""
+    best = mlp_search(Ztr, ytr, Zva, yva, cfg, seed, cfg['hidden'], cfg['alphas'])
+    lo, hi, w = min(cfg['alphas']), max(cfg['alphas']), cfg['widen_decades']
+    edge = 'no'
+    if best[2] in (lo, hi):
+        side = 'top' if best[2] == hi else 'bottom'
+        new = [hi * 10.0 ** k for k in range(1, w + 1)] if side == 'top' else [lo / 10.0 ** k for k in range(1, w + 1)]
+        best = mlp_search(Ztr, ytr, Zva, yva, cfg, seed, [best[1]], new, best)
+        edge = side + ('_still' if best[2] == new[-1] else '')
     _, hidden, alpha, models = best
-    edge = 'top' if alpha == max(cfg['alphas']) else ('bottom' if alpha == min(cfg['alphas']) else 'no')
     return hidden, alpha, models, edge
 
 

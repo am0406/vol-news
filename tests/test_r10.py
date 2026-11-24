@@ -38,7 +38,9 @@ def test_network_rungs_log_their_choices_and_reproduce(data, tmp_path):
         assert (f1[r]['yhat_text'] == 0).all() and f1[r]['yhat'].notna().all()
     tl = pd.read_csv(log, dtype=str, keep_default_na=False)
     assert len(tl) == 10 and tl['extra'].str.contains('passes=3; seeds=2').all() and (tl['c'] == '').all()
-    assert set(tl['alpha'].astype(float)) <= {1e-3, 1e-2}
+    grid, wide = {1e-3, 1e-2}, {1e-5, 1e-4, 1e-1, 1.0}                     # base grid; widened by 2 decades
+    for a, e in zip(tl['alpha'].astype(float), tl['at_grid_edge']):
+        assert a in grid | wide and (e != 'no' or a in grid) and (a in grid or e in ('top', 'bottom', 'top_still', 'bottom_still'))
     m = fits['R10'][2019]
     assert m['train_r2'] > 0
 
@@ -49,3 +51,13 @@ def test_forecast_canary_passes_on_the_network_rungs(data, tmp_path):
     build = lambda d: benchmark_forecasts(d, one, str(tmp_path / 'tl.csv'), rungs=('R10b', 'R10'), block_names=('emb',))
     assert canary_test(build, data, SPEC['canary_cutoffs'], timing={'emb': ('week_start', 'gt', 0)},
                        static=STATIC, seed=SPEC['seed'])
+
+
+def test_network_grid_is_widened_at_an_edge():
+    """Pure noise: heavy shrinkage wins, the top edge is hit, and the grid is widened two decades."""
+    from vn.walk import choose_mlp
+    rng = np.random.default_rng(0)
+    Z, y = rng.standard_normal((600, 5)), rng.standard_normal(600)
+    cfg = {**TINY['mlp'], 'hidden': [(8,)], 'alphas': [1e-5, 1e-4], 'passes': 30, 'n_seeds': 1}
+    hidden, alpha, models, edge = choose_mlp(Z[:400], y[:400], Z[400:], y[400:], cfg, SPEC['seed'])
+    assert edge.startswith('top') and alpha in (1e-4, 1e-3, 1e-2)
