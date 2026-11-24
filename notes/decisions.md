@@ -13,7 +13,7 @@ the evidence that the out-of-sample design was fixed in advance. No Section B ch
 | 1b | Know your data: data/clean, panel, documents, masking, data diagnosis. No modelling | Tue Nov 24 | done | high |
 | 2 | Design freeze: Section B confirmed in the design chat, src/vn/config.py, tag `design-freeze` | Tue Nov 24 | done | - |
 | 2b | LLM labels (pilot, sign-off, full masked and unmasked batches) and embeddings | Wed Nov 25; runs over Thanksgiving | in progress (embeddings, pilot sample, hand-label sheet done; pilot waits for the API key) | high |
-| 3 | Walk-forward harness, R0-R2, evaluation, Clark-West, forecast canary, auditor | Wed Nov 25 | todo | max |
+| 3 | Walk-forward harness, R0-R2, evaluation, Clark-West, forecast canary, auditor | Wed Nov 25 | done (Nov 24; plus the power check, Section C) | max |
 | 4 | R3 dictionary, R4 tf-idf (+ elastic net), placebo distribution: Tier 1 complete | Fri-Sun Nov 27-29 | todo | xhigh |
 | 5 | R6 embeddings, R7 LLM labels, R7u diagnostic, R8 all blocks | Sun Nov 29 | todo | xhigh |
 | 6 | Subsamples, interpretation, Tier 3 only if time; results freeze | Mon Nov 30 | todo | xhigh |
@@ -60,3 +60,4 @@ Date, what changed, why, and which results it affects.
 | Date | Change | Why | Results affected |
 |---|---|---|---|
 | 2026-11-24 | Sonnet removed from the LLM pilot (no arm S, no "first 300 to Sonnet"); the LLM escalation rule dropped. The pilot runs H0 and H1 on the 1,000 firm-weeks; the H0-vs-H1 rule is unchanged and judged against the student's 100 hand labels; H0-vs-H1 agreement stays a secondary check. LLM design row updated; amendment 3 in notes/llm_prompt_v1.md. | A full Sonnet run would cost about $1,700, so the escalation could never be met under the $100 cap; the 100 hand labels remain the quality benchmark. | None (the pilot has not run). |
+| 2026-11-24 | Diagnostic added (not a change to the frozen design): a power check for the Clark-West test (src/vn/power.py, jobs/power.py, results/p3_power*.csv). R2's noise is calibrated on its 2017-2018 validation errors from the fit through 2016 (a weekly common part and a firm part, each AR(1) over weeks); a text signal is simulated on the real evaluation layout (test-year firm-weeks and news flags only, no outcomes) and every sample runs through the same Clark-West code. Reports the smallest gain vs R2 detected 80% of the time (one-sided, 5%) for an oracle and a noisy forecast, with signal persistence 0 or 0.5 and a variant with a quarter of the signal common within the week; the null rows give the test's size. | Asked by the student: tells the reader how small a text gain the evaluation could detect, so a null result can be read. Calibration uses no test-year outcome. | None (diagnostic only; no rung, test or choice depends on it). |

@@ -117,7 +117,9 @@ def fit_year(X, y, Xb, news, masks, scale, grid):
         fit.update(c=c, alpha=c * unit, edge=edge, max_shrinkage=max_s, grid=grid_used,
                    text_coef=model.coef_)
     resid_tr = y[tr] - base[tr] - text_tr                  # in-sample R2 (a sanity check only)
-    fit['train_r2'] = 1 - np.sum(resid_tr ** 2) / np.sum((y[tr] - y[tr].mean()) ** 2)
+    fit['train_mean'] = float(y[tr].mean())                # the in-sample R2's benchmark, kept for the
+    fit['train_r2'] = 1 - np.sum(resid_tr ** 2) / np.sum((y[tr] - fit['train_mean']) ** 2)   # like-for-like OOS R2
+    fit['train_mse'] = float(np.mean(resid_tr ** 2))
     return base[te], text_te, fit
 
 

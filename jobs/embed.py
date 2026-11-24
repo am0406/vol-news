@@ -21,7 +21,8 @@ pd.options.mode.copy_on_write = True
 warnings.filterwarnings('error', category=pd.errors.ChainedAssignmentError)
 import torch
 from vn.config import SPEC
-from vn.embed import embed_with_cache, weekly_means, pick_device, load_model, make_encoder
+from vn.embed import embed_with_cache, weekly_means
+from vn.encoder import Encoder, load_model, pick_device
 
 LOG = logging.getLogger('embed')
 DOCS = os.path.join(ROOT, 'data', 'clean', 'docs.parquet')
@@ -97,7 +98,7 @@ def main(argv=None):
         return timing(docs, cfg, a.time)
     device = pick_device()
     LOG.info(f'device {device}; {len(docs):,} headlines, {docs["headline_masked"].nunique():,} unique')
-    run(docs, make_encoder(cfg, device, LOG.warning), a.cache, a.out)
+    run(docs, Encoder(cfg, device, LOG.warning), a.cache, a.out)
 
 
 if __name__ == '__main__':

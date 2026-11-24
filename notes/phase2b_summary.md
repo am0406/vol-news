@@ -10,7 +10,7 @@ for the key in .env, the Console spend limit and the student's 100 hand labels.
   (results/logs/llm_cost.csv), refusal of any batch whose projection would take spend + in-flight
   projections over the cap, hard stop on the usage-limit error (never retried; client max_retries=0).
   Added: an HTTP 402 billing error is the same hard stop (before, it was not retried but exited without
-  reporting spend). Config batch prices match current pricing (Haiku 5.5 $0.05/$0.25 per million tokens,
+  reporting spend). Config batch prices match current pricing (claude-haiku-5-5: $0.05/$0.25 per million tokens,
   50% of standard).
 - Embeddings (R6): Mac GPU (mps) with a cpu fallback. Timing on 10,000 headlines: mps 876/s, cpu 565/s.
   All 4,785,653 headlines (3,390,519 unique) embedded year by year (resumable per year; about 5 hours of
