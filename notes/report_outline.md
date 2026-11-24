@@ -65,12 +65,22 @@ access)" per the frozen API-fallback rule.
 - MiniLM cutoff check: uninformative here (R6 = R2 in the 2019-2022 fits).
 
 ## 6. Limitations and conclusion (0.75 page)
-- Masking misses some short or fused company names (see Section 5) [or: fixed, if the student extends
-  masking].
+- Masking was extended after the Phase 6 audit to short and fused company names (Micron, ExxonMobil;
+  decisions.md Section C), with results before and after the fix reported (Section 5).
 - From decisions.md "Known limitations": earnings dates as scheduled, weekly volatility from at most 5
   returns, S&P 500 only, delisting returns ignored, RavenPack coverage shifts (no-news 13-14% in
-  2018-2021), product names not maskable, LLM pretraining overlap and closed-model reproducibility
-  [LLM only].
+  2018-2021), product names not maskable, LLM pretraining overlap [LLM only].
+- Masking is imperfect: even with names, tickers, years and dates hidden, distinctive events can be
+  recognized from headline content. [LLM: recognition probe, share of 200 masked firm-weeks where the
+  model names the hidden company.]
+- LLM labels (if run) come from a closed API model (claude-haiku-5-5) that can be updated or retired, so
+  they can't be exactly reproduced; open-weight models would avoid this.
+- Look-ahead from pretraining can only inflate apparent text gains, so it cannot explain the null text
+  results.
+- Future work: a leak-free alternative not used here, chronologically consistent LLMs (ChronoBERT and
+  ChronoGPT; He, Lv, Manela and Wu, Journal of Financial Economics 2026), trained only on text available
+  at each date.
+- The MiniLM before/after-2021 cutoff check is uninformative, because R6 equals R2 in the 2019-2022 fits.
 - Conclusion: with a strong benchmark, what the headlines say adds little that survives a placebo;
   how much news there is adds nothing; non-linearity in the benchmark itself matters more.
 
