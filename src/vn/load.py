@@ -114,3 +114,9 @@ def nn_canary_status(data_dir, repo_dir):
     current = diff.returncode == 0 and 'uncommitted' not in text
     print(text + f"code unchanged since that commit: {current}")
     return text.strip().endswith('PASS') and current
+
+
+def load_text_coefs(data_dir, rung):
+    """{test year (str): text coefficients} saved by jobs/walk_text.py (ridge / elastic-net rungs)."""
+    z = np.load(os.path.join(data_dir, 'interim', 'forecasts', f'{rung}_coef.npz'))
+    return {k: z[k] for k in z.files}
