@@ -220,6 +220,52 @@ def subsample_metrics(table, panel, rungs, text_rungs, year_subsamples):
     return pd.DataFrame(rows)
 
 
+def shock_masks(panel, shocks):
+    """EXPLORATORY shock weeks (config SHOCK_WEEKS): {name: boolean Series on panel.index}. ret_w (the
+    prior week's return, known at W) is ranked within each week among the panel firms that have it;
+    bottom: rank share <= share; top: rank share > 1 - share."""
+    out = {}
+    for name, d in shocks.items():
+        x = panel[d['col']].abs() if d['abs'] else panel[d['col']]
+        pct = x.groupby(level='week_start').rank(pct=True)
+        out[name] = (pct <= d['share']) if d['side'] == 'bottom' else (pct > 1 - d['share'])
+    return out
+
+
+def shock_metrics(table, masks, rungs, text_rungs, dm_pairs):
+    """Per shock subset and rung: n, R2_OOS, gain vs R2, Clark-West t / p vs R2 (text rungs) and the
+    Diebold-Mariano t / p for the rung named second in a dm_pairs pair (e.g. R10 vs R10b)."""
+    rows = []
+    for name, mask in masks.items():
+        sub = table[mask.reindex(table.index, fill_value=False).to_numpy()]
+        sse = {m: float(((sub['y'] - sub[m]) ** 2).sum()) for m in ['R0', *rungs]}
+        sig = significance(weekly_losses(sub, rungs), [r for r in text_rungs if r in rungs],
+                           [p for p in dm_pairs if p[0] in rungs and p[1] in rungs])
+        cw = sig[sig['test'] == 'CW vs R2'].set_index('rung')
+        dm = sig[sig['test'] != 'CW vs R2'].set_index('rung')
+        for m in rungs:
+            rows.append({'subsample': name, 'rung': m, 'n': len(sub),
+                         'n_weeks': sub.index.get_level_values('week_start').nunique(),
+                         'r2_oos': 1 - sse[m] / sse['R0'], 'gain_vs_r2': 1 - sse[m] / sse['R2'],
+                         'cw_t': cw['t'].get(m, np.nan), 'cw_p': cw['p'].get(m, np.nan),
+                         'dm_test': dm['test'].get(m, ''), 'dm_t': dm['t'].get(m, np.nan), 'dm_p': dm['p'].get(m, np.nan)})
+    return pd.DataFrame(rows)
+
+
+def shock_power_columns(metrics, curves, min_gain):
+    """Adds the recalibrated power check to shock_metrics output: per subset, the test's size (null
+    rows) and the smallest gain detected 80% of the time for each signal (min_gain: the
+    power.min_detectable_gain function; curves: {subset name: power curve})."""
+    cols = {}
+    for name, curve in curves.items():
+        m = min_gain(curve)
+        row = {'power_size': float(curve.loc[curve['variant'] == 'null', 'power'].iloc[0])}
+        for r in m.itertuples(index=False):
+            row[f'min_gain_80_{r.variant}_phi{r.phi_s:g}_rho{r.rho_s:g}'] = r[-1]
+        cols[name] = row
+    return metrics.join(pd.DataFrame(cols).T, on='subsample')
+
+
 def top_terms(coef, terms, n=20):
     """The n most positive and n most negative tf-idf coefficients (one fit): rank, term, coefficient."""
     order = np.argsort(coef)

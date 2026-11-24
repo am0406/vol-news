@@ -69,9 +69,10 @@ def load_embedding_cache(cache_dir, texts):
     return out
 
 
-def load_power(data_dir):
-    """jobs/power.py output: (calibration dict, power curve frame) from data/interim/power/."""
-    d = os.path.join(data_dir, 'interim', 'power')
+def load_power(data_dir, folder='power'):
+    """jobs/power.py output: (calibration dict, power curve frame) from data/interim/<folder>/
+    ('power', or 'power/shock_a' and 'power/shock_b' for the exploratory shock-week subsets)."""
+    d = os.path.join(data_dir, 'interim', folder)
     cal = json.load(open(os.path.join(d, 'calibration.json')))
     curve = pd.read_csv(os.path.join(d, 'curve.csv'), keep_default_na=False)   # variant 'null' is text, not NA
     print(f'power curve {curve.shape}; calibration weeks {cal["calibration_weeks"]}')
