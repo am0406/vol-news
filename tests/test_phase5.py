@@ -69,12 +69,13 @@ def test_cw_by_years_matches_the_full_test_on_all_years(built):
 
 def test_subsamples_partition_and_text_equals_r2_without_news(built):
     panel, _, f, ev = built
-    masks = report.subsample_masks(ev['table'], panel)
+    masks = report.subsample_masks(ev['table'], panel, SPEC['subsample_years'])
     n = len(ev['table'])
     assert masks['earnings weeks'].sum() + masks['other weeks'].sum() == n
     assert masks['news weeks'].sum() + masks['no-news weeks'].sum() == n
     assert masks['small third'].sum() + masks['middle third'].sum() + masks['large third'].sum() == n
-    sm = report.subsample_metrics(ev['table'], panel, ['R1', 'R2', 'R4', 'R6', 'R8noLLM'], ['R4', 'R6', 'R8noLLM'])
+    sm = report.subsample_metrics(ev['table'], panel, ['R1', 'R2', 'R4', 'R6', 'R8noLLM'], ['R4', 'R6', 'R8noLLM'], SPEC['subsample_years'])
+    assert masks['excluding 2020'].sum() + masks['2020'].sum() == n
     nn = sm[(sm['subsample'] == 'no-news weeks') & sm['rung'].isin(['R4', 'R6', 'R8noLLM'])]
     assert np.allclose(nn['gain_vs_r2'], 0.0)
 

@@ -107,11 +107,14 @@ def load_placebo(data_dir, rung):
 
 def nn_canary_status(data_dir, repo_dir):
     """The saved network canary (jobs/nn_canary.py) and whether it still applies: True when it passed,
-    ran on a clean tree, and no file under src/, checks/ or jobs/ changed between its commit and HEAD."""
+    ran on a clean tree, and the files under src/, checks/ and jobs/ NOW (working tree, untracked files
+    included) are exactly those of its commit."""
     text = open(os.path.join(data_dir, 'interim', 'nn', 'canary.txt')).read()
     commit = re.search(r'commit ([0-9a-f]{40})', text).group(1)
-    diff = subprocess.run(['git', 'diff', '--quiet', commit, 'HEAD', '--', 'src', 'checks', 'jobs'], cwd=repo_dir)
-    current = diff.returncode == 0 and 'uncommitted' not in text
+    diff = subprocess.run(['git', 'diff', '--quiet', commit, '--', 'src', 'checks', 'jobs'], cwd=repo_dir)
+    untracked = subprocess.run(['git', 'ls-files', '--others', '--exclude-standard', 'src', 'checks', 'jobs'],
+                               cwd=repo_dir, capture_output=True, text=True).stdout.strip()
+    current = diff.returncode == 0 and not untracked and 'uncommitted' not in text
     print(text + f"code unchanged since that commit: {current}")
     return text.strip().endswith('PASS') and current
 

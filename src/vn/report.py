@@ -176,22 +176,26 @@ def cw_by_years(weekly, rung, groups):
     return pd.DataFrame(rows)
 
 
-def subsample_masks(table, panel):
-    """The pre-specified subsamples (decisions.md) as boolean masks on the evaluation table's rows."""
+def subsample_masks(table, panel, year_subsamples):
+    """The pre-specified subsamples (decisions.md) as boolean masks on the evaluation table's rows.
+    year_subsamples: config SUBSAMPLE_YEARS ({name: {'only': [years]} or {'exclude': [years]}})."""
     p = panel.reindex(table.index)
     yr = table.index.get_level_values('week_start').year
     size = p['log_mcap'].groupby(level='week_start').rank(pct=True)          # within the week
-    return {'earnings weeks': (p['earn_next'] == 1).to_numpy(), 'other weeks': (p['earn_next'] == 0).to_numpy(),
-            'news weeks': (p['no_news'] == 0).to_numpy(), 'no-news weeks': (p['no_news'] == 1).to_numpy(),
-            'small third': (size <= 1 / 3).to_numpy(), 'middle third': ((size > 1 / 3) & (size <= 2 / 3)).to_numpy(),
-            'large third': (size > 2 / 3).to_numpy(), 'excluding 2020': yr != 2020, '2020': yr == 2020, '2022': yr == 2022}
+    out = {'earnings weeks': (p['earn_next'] == 1).to_numpy(), 'other weeks': (p['earn_next'] == 0).to_numpy(),
+           'news weeks': (p['no_news'] == 0).to_numpy(), 'no-news weeks': (p['no_news'] == 1).to_numpy(),
+           'small third': (size <= 1 / 3).to_numpy(), 'middle third': ((size > 1 / 3) & (size <= 2 / 3)).to_numpy(),
+           'large third': (size > 2 / 3).to_numpy()}
+    for name, rule in year_subsamples.items():
+        out[name] = np.isin(yr, rule['only']) if 'only' in rule else ~np.isin(yr, rule['exclude'])
+    return out
 
 
-def subsample_metrics(table, panel, rungs, text_rungs):
+def subsample_metrics(table, panel, rungs, text_rungs, year_subsamples):
     """Per subsample and rung: n, R2_OOS vs R0, gain vs R2, and for text rungs the Clark-West t and p on
     the subsample's weekly series (NaN where a rung equals R2 on every row, e.g. no-news weeks)."""
     rows = []
-    for name, mask in subsample_masks(table, panel).items():
+    for name, mask in subsample_masks(table, panel, year_subsamples).items():
         sub = table[mask]
         sse = {m: float(((sub['y'] - sub[m]) ** 2).sum()) for m in ['R0', *rungs]}
         with np.errstate(divide='ignore', invalid='ignore'):

@@ -73,6 +73,13 @@ DM_PAIRS = [('R4', 'R7')]            # Diebold-Mariano (not nested): Q3
 PLACEBO_PERIODS = [(2010, 2018), (2019, 2023)]
 N_PLACEBO = 20
 
+# Pre-specified subsamples (decisions.md "Pre-specified subsamples"): the calendar-year ones
+SUBSAMPLE_YEARS = {'excluding 2020': {'exclude': [2020]}, '2020': {'only': [2020]}, '2022': {'only': [2022]}}
+
+# MiniLM cutoff check (diagnostic, student's request 2026-11-24): all-MiniLM-L6-v2 was trained around
+# 2021, so R6's gain is split into test years before and after that cutoff.
+MINILM_SPLIT = {'2019-2021': [2019, 2020, 2021], '2022-2023': [2022, 2023]}
+
 # Look-ahead canary (CLAUDE.md: "Automatic and required checks")
 CANARY_CUTOFFS = ['2020-06-01', '2022-03-07']
 CANARY_N_FIRMS = 60
@@ -140,7 +147,7 @@ SPEC = {
     'seed': SEED, 'sample_first': SAMPLE_FIRST, 'sample_last': SAMPLE_LAST,
     'test_years': TEST_YEARS, 'val_years': VAL_YEARS, 'text_fit_years': TEXT_FIT_YEARS,
     'r1_cols': R1_COLS, 'r2_cols': R2_COLS, 'c_grid': C_GRID, 'rungs': RUNGS,
-    'tfidf': TFIDF, 'lm_file': LM_FILE, 'enet': ENET, 'mlp': MLP,
+    'tfidf': TFIDF, 'lm_file': LM_FILE, 'enet': ENET, 'mlp': MLP, 'minilm_split': MINILM_SPLIT, 'subsample_years': SUBSAMPLE_YEARS,
     'r0_min_weeks': R0_MIN_WEEKS, 'dm_pairs': DM_PAIRS,
     'placebo_periods': PLACEBO_PERIODS, 'n_placebo': N_PLACEBO,
     'canary_cutoffs': CANARY_CUTOFFS, 'canary_n_firms': CANARY_N_FIRMS,

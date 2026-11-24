@@ -35,7 +35,7 @@ def _save(fig, path):
     return path
 
 
-def gain_by_rung(gains, labels, path, note=''):
+def gain_by_rung(gains, labels, path, period, note=''):
     """Horizontal bars: pooled gain vs R2 (percent of R2's MSE) per rung, value labels at the bar ends."""
     fig, ax = _axes((6.5, 0.45 * len(gains) + 1.2))
     y = np.arange(len(gains))[::-1]
@@ -48,7 +48,7 @@ def gain_by_rung(gains, labels, path, note=''):
     ax.set_yticks(y, labels, color=INK)
     span = max(abs(pct).max(), 0.01) * 1.45
     ax.set_xlim(-span, span)
-    ax.set_xlabel('gain vs R2, % of R2 mean squared error (test years 2019-2023, pooled)', color=INK2, fontsize=9)
+    ax.set_xlabel(f'gain vs R2, % of R2 mean squared error (test years {period}, pooled)', color=INK2, fontsize=9)
     ax.set_title('Out-of-sample gain over the R2 benchmark' + (f'\n{note}' if note else ''), color=INK, fontsize=11, loc='left')
     return _save(fig, path)
 
@@ -92,7 +92,7 @@ def placebo_strip(placebo_gains, real_gain, path, rung_label='R4 (tf-idf)'):
     return _save(fig, path)
 
 
-def top_terms_chart(terms, path, n=15):
+def top_terms_chart(terms, path, fit_label, n=15):
     """Two panels of horizontal bars: largest positive (red, higher volatility) and negative (blue)
     tf-idf coefficients of one fit (terms: top_terms output)."""
     t = terms.head(n)
@@ -111,5 +111,5 @@ def top_terms_chart(terms, path, n=15):
         ax.set_axisbelow(True)
         ax.set_title(title, color=INK, fontsize=10, loc='left')
         ax.set_xlabel('ridge coefficient (stemmed tf-idf term)', color=INK2, fontsize=8)
-    fig.suptitle('Top tf-idf terms, R4 fit for test year 2023', color=INK, fontsize=11, x=0.02, ha='left')
+    fig.suptitle(f'Top tf-idf terms, R4 fit for {fit_label}', color=INK, fontsize=11, x=0.02, ha='left')
     return _save(fig, path)

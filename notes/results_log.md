@@ -20,3 +20,6 @@
 | 2026-11-24 | 4 | - (solver check) | preconditioned warm-started CG vs scikit-learn sparse_cg for R4 | max forecast difference 2.4e-5 > 1e-8: faster solver not used | dropped | Phase 4 commit |
 | 2026-11-24 | 4 | 15 R10b (rerun) | the same network, L2 grid widened two decades at an edge (Section C) | gain vs R2 +3.52% pooled, 2.24%-4.93% by year | kept (Tier 2 control) | Phase 4 commit |
 | 2026-11-24 | 4 | 14 R10 (rerun) | the same, plus the embedding block | gain vs R2 +1.13% (CW t 7.92), worse than R10b (DM t -3.86) | kept (Tier 2; text gain negative) | Phase 4 commit |
+| 2026-11-24 | 5 | 7 R6 | all-MiniLM-L6-v2 weekly mean embeddings, residual ridge on R2 | gain vs R2 +0.020% pooled, CW t 1.15 (n.s.); max shrinkage in the 2019-2022 fits | kept (reported; no reliable gain) | Phase 5 commit |
+| 2026-11-24 | 5 | 10 R8 (no LLM) | R3 + R4 + R6 stacked, per-block rescaling, one c (Section C) | gain vs R2 +0.018%, CW t 3.00; below R4 alone | kept (R8 under the API fallback, or until the LLM version) | Phase 5 commit |
+| 2026-11-24 | 5 | - (diagnostic) | MiniLM cutoff check: R6 by 2019-2021 vs 2022-2023 | 0.000% (t -0.08) vs +0.054% (t 1.18) | diagnostic | Phase 5 commit |
