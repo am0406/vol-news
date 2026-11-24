@@ -118,10 +118,10 @@ rows, 0). Document features (R7 text): PASS (19,371 and 22,032 rows, 0). R7u tex
 - vol.ipynb executed top to bottom in place: 5.8 minutes now that jobs/build_features.py builds the
   documents and panel (17 minutes before, peak memory 8.6 GB). No cell reads a results/ file it did not
   write in the same run.
-- Fresh-folder test: per the new CLAUDE.md rule it runs at milestones only (end of Phase 1b, results
-  freeze, final paper), in the background. An earlier version of this notebook passed it with zero
-  errors (.fresh/20261123-172444); the Phase 1b run of the final notebook is started after this commit
-  and its result recorded in a follow-up commit: ________
+- Fresh-folder test (milestone: end of Phase 1b): **pending**. The student runs it (about 6 minutes;
+  data/clean must hold docs.parquet and panel.parquet from jobs/build_features.py):
+  `D=.fresh/$(date +%Y%m%d-%H%M%S) && mkdir -p $D && cp -R vol.ipynb src checks $D/ && ln -s "$PWD/data" $D/data && .venv/bin/jupyter nbconvert --to notebook --execute --inplace $D/vol.ipynb`
+  An earlier version of this notebook (before jobs/build_features.py) passed it with zero errors.
 - Aggregates: results/p1_{link_coverage, panel_overview, news_funnel, target_checks, price_checks,
   timestamps, earnings_timing, earnings_hours, year_masking, masking_leftovers, entity_names,
   novelty_missing, novelty_options}.csv. Firm-level files only in results/private/ (masking_check.md,
