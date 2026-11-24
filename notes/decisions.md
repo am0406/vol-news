@@ -12,7 +12,7 @@ the evidence that the out-of-sample design was fixed in advance. No Section B ch
 | 1a | Link: CRSP membership and names + RavenPack mapping -> entity list for the RavenPack download | when WRDS access works | done | high |
 | 1b | Know your data: data/clean, panel, documents, masking, data diagnosis. No modelling | Tue Nov 24 | done | high |
 | 2 | Design freeze: Section B confirmed in the design chat, src/vn/config.py, tag `design-freeze` | Tue Nov 24 | done | - |
-| 2b | LLM labels (pilot, sign-off, full masked and unmasked batches) and embeddings | Wed Nov 25; runs over Thanksgiving | todo | high |
+| 2b | LLM labels (pilot, sign-off, full masked and unmasked batches) and embeddings | Wed Nov 25; runs over Thanksgiving | in progress (embeddings, pilot sample, hand-label sheet done; pilot waits for the API key) | high |
 | 3 | Walk-forward harness, R0-R2, evaluation, Clark-West, forecast canary, auditor | Wed Nov 25 | todo | max |
 | 4 | R3 dictionary, R4 tf-idf (+ elastic net), placebo distribution: Tier 1 complete | Fri-Sun Nov 27-29 | todo | xhigh |
 | 5 | R6 embeddings, R7 LLM labels, R7u diagnostic, R8 all blocks | Sun Nov 29 | todo | xhigh |

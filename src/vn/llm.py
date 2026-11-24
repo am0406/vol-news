@@ -239,3 +239,90 @@ def missing_by_year(block):
     by_status = block[block['llm_missing'] == 1].groupby(
         [block['week_start'].dt.year.rename('year'), 'status']).size().unstack(fill_value=0)
     return out.join(by_status).fillna(0).astype(int)
+
+
+# ---- pilot sample and blind hand labels (llm_prompt_v1.md "Pilot") ---------------------------------
+def pilot_sample(docs, n, years, seed):
+    """n random news firm-weeks with week_start in years (inclusive), in random order: the first
+    n_sonnet also go to Sonnet and the first n_hand are hand labelled. Keys are sorted before the draw,
+    so the sample depends only on the set of firm-weeks and the seed. Columns: order, week_start, permno."""
+    keys = docs[['week_start', 'permno']].drop_duplicates()
+    keys = keys[keys['week_start'].dt.year.between(*years)].sort_values(['week_start', 'permno'])
+    out = keys.sample(n, random_state=seed).reset_index(drop=True)
+    out.insert(0, 'order', range(1, n + 1))
+    return out
+
+
+def hand_id(order):
+    return f'H{int(order):03d}'
+
+
+SHEET_HEAD = """# Hand labels for the LLM pilot (blind)
+
+Each block below is exactly what the LLM sees for one firm-week (variant m: names, tickers, years
+and dates masked; at most 40 headlines, highest relevance first then earliest, shown in time order).
+No model output is shown anywhere. Fill results/private/hand_labels.csv, one row per hand_id:
+- events: event names from the list below separated by ";" (leave blank for none)
+- uncertainty: 0-4; tone: -2 to 2; material: 0-2; pending: true or false
+Then run: python jobs/llm_pilot.py check-hand
+
+## Instructions and field definitions (the LLM's system prompt, verbatim)
+```
+{system}
+```
+"""
+
+
+def hand_sheet(docs, sample, n_hand, cap):
+    """Markdown sheet: the system prompt, then for each of the first n_hand sample firm-weeks its id and
+    the exact user message the LLM gets (variant m). No firm identifier, date or model output."""
+    parts = [SHEET_HEAD.format(system=SYSTEM['m'])]
+    groups = docs.groupby(['week_start', 'permno'])
+    for r in sample.head(n_hand).itertuples(index=False):
+        msg = user_message(select_headlines(groups.get_group((r.week_start, r.permno)), cap, 'headline_masked'))
+        parts.append(f'## {hand_id(r.order)}\n```\n{msg}\n```\n')
+    return '\n'.join(parts)
+
+
+def _whole(text):
+    """A whole number from a CSV cell ('2' or '2.0'); anything else (e.g. '1.5') is an error."""
+    x = float(text)
+    if x != int(x):
+        raise ValueError(f'{text!r} is not a whole number')
+    return int(x)
+
+
+HAND_COLS = ['hand_id', 'events', 'uncertainty', 'tone', 'material', 'pending']
+
+
+def hand_template(sample, n_hand):
+    """Blank CSV frame for the hand labels: hand_id filled, every label field empty."""
+    out = pd.DataFrame({c: '' for c in HAND_COLS}, index=range(n_hand))
+    out['hand_id'] = [hand_id(o) for o in sample['order'].head(n_hand)]
+    return out
+
+
+def read_hand_labels(filled, sample):
+    """Validated hand labels {f'{permno}_{YYYYMMDD}': label} (the key choose_thinking_arm uses), and a
+    list of problems (hand_id: message). Rows with any empty field other than events are incomplete."""
+    key_of = {hand_id(r.order): f'{int(r.permno)}_{pd.Timestamp(r.week_start):%Y%m%d}'
+              for r in sample.itertuples(index=False)}
+    labels, problems = {}, []
+    for r in filled.fillna('').astype(str).itertuples(index=False):
+        if r.hand_id not in key_of:
+            problems.append(f'{r.hand_id}: unknown hand_id')
+            continue
+        if any(str(getattr(r, c)).strip() == '' for c in HAND_COLS[2:]):
+            problems.append(f'{r.hand_id}: incomplete')
+            continue
+        try:
+            labels[key_of[r.hand_id]] = WeekLabel.model_validate({
+                'events': [e.strip().lower() for e in r.events.replace(',', ';').split(';') if e.strip()],
+                'uncertainty': _whole(r.uncertainty), 'tone': _whole(r.tone), 'material': _whole(r.material),
+                'pending': {'true': True, 'false': False}[r.pending.strip().lower()]}).model_dump()
+        except KeyError:
+            problems.append(f'{r.hand_id}: pending must be true or false')
+        except ValueError as e:                    # pydantic's ValidationError is a ValueError too
+            msg = '; '.join(f"{err['loc'][0]}: {err['msg']}" for err in e.errors()) if isinstance(e, ValidationError) else str(e)
+            problems.append(f'{r.hand_id}: {msg}')
+    return labels, problems

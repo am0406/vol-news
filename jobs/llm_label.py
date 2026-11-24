@@ -1,6 +1,6 @@
 """Resumable LLM labeling through the Message Batches API (notes/llm_prompt_v1.md), under a cost cap.
 
-  python jobs/llm_label.py submit  --run m --arm H0 --variant m --docs data/interim/docs.parquet [--limit N]
+  python jobs/llm_label.py submit  --run m --arm H0 --variant m [--docs data/clean/docs.parquet] [--limit N]
   python jobs/llm_label.py poll    --run m
   python jobs/llm_label.py collect --run m
   python jobs/llm_label.py summary --run m --arm H0
@@ -21,8 +21,8 @@ Cost cap (decisions.md "LLM design": $100 over the pilot and every full run):
   If ledger spend + projections of batches still in flight + this projection > the cap, nothing is
   sent: CostCapExceeded, state saved, spend reported.
 - The API error "You have reached your specified API usage limits" is a hard stop: state saved,
-  spend reported, exit. It is never retried (the client is built with max_retries=0, and nothing in
-  this job retries).
+  spend reported, exit. So is a billing error (HTTP 402, e.g. credit used up). Neither is ever
+  retried (the client is built with max_retries=0, and nothing in this job retries).
 Logs go to results/logs/llm_label.log. The API key comes from .env (ANTHROPIC_API_KEY).
 """
 import argparse, json, logging, os, sys, time, warnings
@@ -50,7 +50,8 @@ class CostCapExceeded(Exception):
 
 
 class UsageLimitStop(Exception):
-    """The API reported that the account's usage limit is reached: stop, never retry."""
+    """The API reported that the account's usage limit is reached (or a 402 billing error): stop,
+    never retry."""
 
 
 def run_dir(base, version, run):
@@ -147,11 +148,12 @@ def all_states(base):
 
 
 def api(fn, *args, **kwargs):
-    """One API call; the usage-limit error becomes UsageLimitStop (never retried)."""
+    """One API call; the usage-limit error and a 402 billing error become UsageLimitStop (never retried)."""
     try:
         return fn(*args, **kwargs)
     except anthropic.APIStatusError as e:
-        if USAGE_LIMIT in str(e) or USAGE_LIMIT in str(getattr(e, 'api_message', '')):
+        limit = USAGE_LIMIT in str(e) or USAGE_LIMIT in str(getattr(e, 'api_message', ''))
+        if limit or e.status_code == 402:
             raise UsageLimitStop(str(e)) from e
         raise
 
@@ -277,7 +279,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument('cmd', choices=['submit', 'poll', 'collect', 'summary', 'smoke'])
     ap.add_argument('--run'), ap.add_argument('--arm', default='H0'), ap.add_argument('--variant', default='m')
-    ap.add_argument('--docs'), ap.add_argument('--limit', type=int)
+    ap.add_argument('--docs', default=os.path.join(ROOT, 'data', 'clean', 'docs.parquet'))
+    ap.add_argument('--limit', type=int)
     ap.add_argument('--base', default=os.path.join(ROOT, 'data', 'llm'))
     a = ap.parse_args(argv)
     os.makedirs(os.path.join(ROOT, 'results', 'logs'), exist_ok=True)

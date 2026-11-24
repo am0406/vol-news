@@ -246,6 +246,21 @@ def test_usage_limit_error_stops_without_retry(docs, tmp_path):
     assert len(llm_label.load_state(rdir)['batches']) == 1                              # the first batch is saved
 
 
+def test_billing_error_402_also_stops_without_retry(docs, tmp_path):
+    import httpx2
+    reqs, client, cfg, rdir, ledger = job_setup(docs, tmp_path, lambda r: result(r['custom_id'], GOOD))
+    req = httpx2.Request('POST', 'https://api.anthropic.com/v1/messages/batches')
+    body = {'type': 'error', 'error': {'type': 'billing_error', 'message': 'Your credit balance is too low.'}}
+    calls = []
+    def create(requests):
+        calls.append(len(requests))
+        raise anthropic.APIStatusError(body['error']['message'], response=httpx2.Response(402, request=req), body=body)
+    client.messages.batches.create = create
+    with pytest.raises(llm_label.UsageLimitStop):
+        llm_label.submit(client, reqs, rdir, cfg, 'H0', 'm', ledger)
+    assert calls == [12] and llm_label.load_state(rdir)['batches'] == []                # one try, nothing saved as sent
+
+
 def test_main_exits_on_usage_limit_with_no_client_retries(docs, tmp_path, monkeypatch):
     """main builds the client with max_retries=0 and exits (code 2) on the usage-limit error."""
     kwargs, calls = {}, []
@@ -290,9 +305,12 @@ def test_embed_job_with_the_real_model(docs, tmp_path):
     model = embed_job.load_model(SPEC['embed'])
     encode = lambda t: model.encode(t, batch_size=64, normalize_embeddings=True)
     d = docs.head(60)
-    block = embed_job.run(d, encode, str(tmp_path / 'cache.parquet'), str(tmp_path / 'emb.parquet'))
+    block = embed_job.run(d, encode, str(tmp_path / 'cache'), str(tmp_path / 'emb.parquet'))
     assert block.shape[1] == 2 + 384
-    cache = embed_job.load_cache(str(tmp_path / 'cache.parquet'))
+    years = sorted(d['week_start'].dt.year.unique())
+    cache = {}
+    for y in years:                                   # one cache file per calendar year of week_start
+        cache.update(embed_job.load_cache(str(tmp_path / 'cache' / f'{y}.parquet')))
     assert len(cache) == d['headline_masked'].nunique()
     assert np.allclose(np.linalg.norm(np.vstack(list(cache.values())), axis=1), 1.0, atol=1e-5)
     _, new = embed_with_cache(list(d['headline_masked']), encode, cache)
@@ -383,3 +401,104 @@ def test_best_record_prefers_a_final_result_over_file_order(tmp_path):
     assert llm_label.best_records(str(tmp_path))['10001_20150302_m']['result']['type'] == 'succeeded'
     s = llm_label.summary(str(tmp_path), 'claude-haiku-5-5', SPEC['llm']['batch_price'])
     assert s['n'] == 1 and s.get('ok') == 1 and 'errored' not in s
+
+
+# ---- pilot sample and blind hand labels ----------------------------------------------------------
+def small_pilot_cfg():
+    return {**SPEC['llm'], 'pilot': {**SPEC['llm']['pilot'], 'n': 40, 'n_sonnet': 12, 'n_hand': 5}}
+
+
+def test_pilot_sample_is_reproducible_and_inside_the_years(docs):
+    a = llm.pilot_sample(docs, 40, (2010, 2018), SPEC['seed'])
+    b = llm.pilot_sample(docs.sample(frac=1.0, random_state=1), 40, (2010, 2018), SPEC['seed'])   # row order irrelevant
+    pd.testing.assert_frame_equal(a, b)
+    assert a['week_start'].dt.year.between(2010, 2018).all() and list(a['order']) == list(range(1, 41))
+    assert not a.duplicated(['week_start', 'permno']).any()
+
+
+def test_hand_sheet_shows_exactly_the_llm_input_and_nothing_else(docs, tmp_path):
+    import llm_pilot
+    cfg = small_pilot_cfg()
+    s = llm_pilot.make_sample(docs, cfg, SPEC['seed'], str(tmp_path / 'pilot'), str(tmp_path / 'private'))
+    sheet = open(tmp_path / 'private' / 'hand_label_sheet.md').read()
+    assert llm.SYSTEM['m'] in sheet                                   # instructions and field definitions
+    sent = llm.requests_for_docs(pd.read_parquet(tmp_path / 'pilot' / 'docs_1000.parquet'), ARMS['H0'], 'm', 40)
+    by_id = {r['custom_id']: r['params']['messages'][0]['content'] for r in sent}
+    for r in s.head(5).itertuples(index=False):                       # the block equals the request's user turn
+        msg = by_id[llm.custom_id(r.permno, r.week_start, 'm')]
+        assert f'## {llm.hand_id(r.order)}\n```\n{msg}\n```' in sheet
+    blocks = sheet.split('## H001', 1)[1]
+    for r in s.head(5).itertuples(index=False):                       # no firm identifier or date of the week
+        assert str(r.permno) not in blocks and f'{r.week_start:%Y-%m-%d}' not in blocks
+    assert sheet.count('\n## H') == 5 and '"events"' not in blocks    # 5 blocks; no labels / model output
+    assert len(pd.read_parquet(tmp_path / 'pilot' / 'docs_300.parquet').groupby(['week_start', 'permno'])) == 12
+
+
+def test_hand_template_is_never_overwritten_once_filled(docs, tmp_path):
+    import llm_pilot
+    cfg, pilot, private = small_pilot_cfg(), str(tmp_path / 'pilot'), str(tmp_path / 'private')
+    llm_pilot.make_sample(docs, cfg, SPEC['seed'], pilot, private)
+    path = tmp_path / 'private' / 'hand_labels.csv'
+    t = pd.read_csv(path, dtype=str).fillna('')
+    assert list(t['hand_id']) == ['H001', 'H002', 'H003', 'H004', 'H005'] and (t.iloc[:, 1:] == '').all().all()
+    t.loc[0, ['uncertainty', 'tone', 'material', 'pending']] = ['1', '0', '1', 'false']
+    t.to_csv(path, index=False)
+    llm_pilot.make_sample(docs, cfg, SPEC['seed'], pilot, private)
+    assert pd.read_csv(path, dtype=str).fillna('').loc[0, 'pending'] == 'false'
+
+
+def test_read_hand_labels_validates_every_field(docs):
+    s = llm.pilot_sample(docs, 6, (2010, 2018), SPEC['seed'])
+    filled = pd.DataFrame({'hand_id': ['H001', 'H002', 'H003', 'H004', 'H005', 'H006', 'H099'],
+                           'events': ['earnings_results; Analyst_Action', '', 'not_an_event', '', '', '', ''],
+                           'uncertainty': ['2', '0', '1', '1.5', '', '0', '0'],
+                           'tone': ['-1', '0', '0', '0', '0', '3', '0'],
+                           'material': ['2', '0', '1', '1', '1', '1', '1'],
+                           'pending': ['TRUE', 'false', 'false', 'false', 'false', 'maybe', 'false']})
+    labels, problems = llm.read_hand_labels(filled, s)
+    k1 = f'{int(s.permno[0])}_{s.week_start[0]:%Y%m%d}'
+    assert labels[k1] == {'events': ['earnings_results', 'analyst_action'], 'uncertainty': 2, 'tone': -1,
+                          'material': 2, 'pending': True}
+    assert len(labels) == 2                                            # H001 and H002 (no events) are valid
+    got = {p.split(':')[0] for p in problems}
+    assert got == {'H003', 'H004', 'H005', 'H006', 'H099'}
+
+
+# ---- build_block: weekly blocks joined to the panel ------------------------------------------------
+def emb_data():
+    """Synthetic data dict plus an 'emb' block from a deterministic stand-in encoder."""
+    import zlib
+    from vn.subsample import firm_subsample
+    data = firm_subsample(make_synthetic_raw(SPEC['seed'], SPEC), 20, SPEC['seed'])
+    d = build_docs(data, SPEC)[0]
+    enc = lambda texts: np.array([[len(t), zlib.crc32(t.encode()) % 997] for t in texts], float)
+    vecs, _ = embed_with_cache(list(d['headline_masked']), enc, {})
+    return {**data, 'emb': weekly_means(d, vecs)}, d
+
+
+def test_build_block_aligns_with_the_panel_and_zeros_no_news_rows():
+    from vn.blocks import build_block
+    from vn.panel import build_panel
+    data, d = emb_data()
+    panel = build_panel(data, SPEC, docs=d)
+    b = build_block('emb', data, panel, SPEC)
+    assert b.index.equals(panel.index) and list(b.columns) == ['emb_0', 'emb_1']
+    assert (b[panel['no_news'] == 1] == 0).all().all() and not b.isna().any().any()
+    news = panel[panel['no_news'] == 0].index[:3]
+    src = data['emb'].set_index(['week_start', 'permno'])
+    assert np.allclose(b.loc[news].to_numpy(), src.loc[news].to_numpy())
+    short = {**data, 'emb': data['emb'].drop(index=data['emb'].index[:5])}      # news rows without a block row
+    with pytest.raises(ValueError, match='no block row'):
+        build_block('emb', short, panel, SPEC)
+
+
+def test_canary_passes_on_the_block_join():
+    """Block rows dated after the cutoff (timing ('week_start', 'gt', 0)) and all later raw data are
+    scrambled; the joined block on rows dated <= cutoff must not move."""
+    from canary import canary_test
+    from vn.blocks import build_block
+    from vn.panel import build_panel
+    data, _ = emb_data()
+    build = lambda dd: build_block('emb', dd, build_panel(dd, SPEC), SPEC)
+    assert canary_test(build, data, SPEC['canary_cutoffs'], timing={'emb': ('week_start', 'gt', 0)},
+                       static=('info', 'members', 'aliases'), seed=SPEC['seed'])
