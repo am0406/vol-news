@@ -39,7 +39,8 @@ def add_derived(data, spec):
     base = data['aliases'][~data['aliases']['rule'].isin(DERIVED_RULES)]
     end = pd.Timestamp(f'{spec["text_fit_years"][1] + 1}-01-01', tz='America/New_York')
     fit_docs, _ = build_docs({**data, 'news': data['news'][data['news']['ts'] < end], 'aliases': base}, spec)
-    derived, cand = derived_aliases(base, fit_docs, set(data['lm_dict']['Word'].str.upper()), spec)
+    derived, cand = derived_aliases(base, fit_docs, set(data['lm_dict']['Word'].str.upper()), spec,
+                                   permnos=data['news']['permno'].unique())
     derived.to_csv(os.path.join(DATA, 'interim', 'aliases_derived.csv'), index=False)
     cand.to_csv(os.path.join(DATA, 'interim', 'aliases_short_candidates.csv'), index=False)
     LOG.info(f'aliases_derived.csv: {derived.shape}; rules {derived["rule"].value_counts().to_dict()}')

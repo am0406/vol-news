@@ -213,13 +213,15 @@ def short_rows(words_rows, docs, lm_words, rule):
     return rows, cand
 
 
-def derived_aliases(aliases, docs, lm_words, spec):
+def derived_aliases(aliases, docs, lm_words, spec, permnos):
     """(derived alias table, candidate table). aliases: the base table (make_aliases); docs: build_docs
     output masked with the base table (only its TEXT_FIT_YEARS weeks are used); lm_words: upper-case
-    Loughran-McDonald words. Duplicates (firm, alias ignoring case, rule) keep the earliest valid_from."""
+    Loughran-McDonald words; permnos: the firms to derive aliases for (every firm with news, including
+    firms that join the index after the fit years). Duplicates (firm, alias ignoring case, rule) keep
+    the earliest valid_from."""
     first, last = spec['text_fit_years']
     fit = docs[docs['week_start'].dt.year.between(first, last)]
-    rows = name_words(aliases[aliases['permno'].isin(set(docs['permno']))])
+    rows = name_words(aliases[aliases['permno'].isin(set(permnos))])
     short, cand = short_rows(rows, fit, lm_words, spec['mask']['derived'])
     out = pd.DataFrame(fused_rows(rows, spec['mask']['derived']['min_fused_letters'], lm_words) + short,
                        columns=['permno', 'alias', 'rule', 'valid_from'])
