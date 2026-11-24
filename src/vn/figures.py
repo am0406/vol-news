@@ -48,7 +48,7 @@ def gain_by_rung(gains, labels, path, period, note=''):
     ax.set_yticks(y, labels, color=INK)
     span = max(abs(pct).max(), 0.01) * 1.45
     ax.set_xlim(-span, span)
-    ax.set_xlabel(f'gain vs R2, % of R2 mean squared error (test years {period}, pooled)', color=INK2, fontsize=9)
+    ax.set_xlabel(f'gain vs R2, % of R2 mean squared error\n(test years {period}, pooled)', color=INK2, fontsize=9)
     ax.set_title('Out-of-sample gain over the R2 benchmark' + (f'\n{note}' if note else ''), color=INK, fontsize=11, loc='left')
     return _save(fig, path)
 
@@ -58,11 +58,19 @@ def gain_by_year(table, rungs, labels, path):
     fig, ax = _axes((6.5, 3.6))
     ax.grid(axis='y', color=GRID, linewidth=0.8)
     ax.grid(axis='x', visible=False)
+    ends = []
     for k, (r, lab) in enumerate(zip(rungs, labels)):
         g = table[(table['rung'] == r) & (table['period'] != 'pooled')].sort_values('period')
         yrs, v = g['period'].astype(int).to_numpy(), 100 * g['gain_vs_r2'].to_numpy()
         ax.plot(yrs, v, color=SERIES[k], linewidth=2, marker='o', markersize=5, label=lab)
-        ax.annotate(lab, (yrs[-1], v[-1]), xytext=(6, 0), textcoords='offset points', va='center', fontsize=8, color=INK)
+        ends.append([v[-1], yrs[-1], lab])
+    lo, hi = ax.get_ylim()
+    gap = 0.06 * (hi - lo)                                   # direct labels at least this far apart
+    ends.sort()
+    for j in range(1, len(ends)):
+        ends[j][0] = max(ends[j][0], ends[j - 1][0] + gap)
+    for y_lab, x_end, lab in ends:
+        ax.annotate(lab, (x_end, y_lab), xytext=(6, 0), textcoords='offset points', va='center', fontsize=8, color=INK)
     ax.axhline(0, color=INK2, linewidth=0.8)
     ax.set_xticks(sorted(table.loc[table['period'] != 'pooled', 'period'].astype(int).unique()))
     ax.set_ylabel('gain vs R2, % of R2 MSE', color=INK2, fontsize=9)

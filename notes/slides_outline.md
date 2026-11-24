@@ -21,8 +21,9 @@ Numbers are aggregates from results/*.csv; [LLM] = placeholder, filled only if t
    [LLM: Q2 R7 vs R2; Q3 R7 vs R4; R7u masking diagnostic.]
 9. **What does help: non-linearity** - network on the benchmark alone +3.52%; adding embeddings to it
    hurts (+1.13%, DM t -3.86).
-10. **Robustness** - by year (gain_by_year.png; 2020 hurts), subsamples (earnings weeks, size, 2020,
-    2022), top tf-idf terms (top_terms_R4_last_fit.png), power: detectable gains about 0.005%-0.1%.
+10. **Robustness** - by year (gain_by_year.png; 2020 hurts), subsamples (tf-idf negative in earnings
+    weeks -0.47%, positive elsewhere), top tf-idf terms (top_terms_R4_last_fit.png: resumptions and
+    target cuts up; deals down; some leftover firm names), power: detectable gains about 0.005%-0.1%.
 11. **Takeaways and limitations** - small, placebo-matched text gains; benchmark non-linearity matters
     more; limits: 5-return weekly volatility, S&P 500 only, coverage shifts, [LLM: closed-model
     reproducibility].

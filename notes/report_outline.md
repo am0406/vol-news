@@ -50,15 +50,23 @@ access)" per the frozen API-fallback rule.
   market-wide), so the small text gains are measured, not missed.
 
 ## 5. Robustness and interpretation (1.5 pages)
-- Pre-specified subsamples (p6_subsamples.csv): earnings vs other weeks, size terciles, 2020, 2022,
-  excluding 2020; no-news weeks equal R2 by construction.
+- Pre-specified subsamples (p6_subsamples.csv): tf-idf's gain is positive in news weeks (+0.056%),
+  other weeks (+0.110%), every size third and excluding 2020 (+0.106%), but negative in earnings weeks
+  (-0.469%) and 2020 (-0.116%): text helps least when volatility news matters most. No-news weeks equal
+  R2 by construction. R10b beats R2 in every subsample (+12.5% in earnings weeks).
 - Elastic net for R4 (+0.045%).
-- Top tf-idf terms of the last refit (Figure 4, top_terms_R4_last_fit.png).
+- Top tf-idf terms of the last refit (Figure 4, top_terms_R4_last_fit.png): trading resumptions and
+  target cuts raise predicted volatility; deals, "hot stock" and store sales lower it. Several top terms
+  are company names that masking missed in short or fused forms (Micron, ExxonMobil, Regeneron:
+  61%-85% of their headlines are about the focal firm), which fits the placebo reading.
+  [Decision pending: keep and disclose, or extend masking and rebuild.]
 - Slope on negative weekly returns by test year (p6_negative_return_slope.csv): the leverage effect,
   and the 2020 crash weeks entering the training window.
 - MiniLM cutoff check: uninformative here (R6 = R2 in the 2019-2022 fits).
 
 ## 6. Limitations and conclusion (0.75 page)
+- Masking misses some short or fused company names (see Section 5) [or: fixed, if the student extends
+  masking].
 - From decisions.md "Known limitations": earnings dates as scheduled, weekly volatility from at most 5
   returns, S&P 500 only, delisting returns ignored, RavenPack coverage shifts (no-news 13-14% in
   2018-2021), product names not maskable, LLM pretraining overlap and closed-model reproducibility
