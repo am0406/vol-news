@@ -52,7 +52,7 @@ the evidence that the out-of-sample design was fixed in advance. No Section B ch
 | Specifications tried | 1 R0, 2 R1, 3 R2, 4 R3, 5 R4 ridge (Q1), 6 R4 elastic net, 7 R6, 8 R7 (Q2), 9 R7u (diagnostic), 10 R8. Tier 3: 11 R5, 12 R9, 13 R4 at relevance >= 75, 14 R10 (neural network on R2 + embeddings + LLM labels), 15 R10b (the same network on R2 features only). Placebos: 20 each for R4 and R7. Under the API fallback, 8 and 9 are reported as "not run (no API access)". All logged in notes/results_log.md. | Headline rows are judged on their own; the rest are read as a family, with the count reported next to every table. |
 | Known limitations | Earnings dates treated as scheduled (including their time of day); LLM pretraining overlaps the sample (R7u measures it); no post-LLM-cutoff test is possible because CRSP daily ends 2024-12-31; weekly volatility from at most 5 returns is noisy; S&P 500 only; dropping firm-weeks with fewer than 3 returns in W (e.g. delisting or halted weeks) selects on week-W information, the same rows for every model and for R0; delisting returns are ignored (140 member-weeks hold a firm's last trading day while a member); RavenPack coverage shifts over time, including the source mix (no-news share 13-14% in 2018-2021 vs about 2% around it; more news, notably MarketWatch, in 2022-2023); masking leftovers listed in the "Years and dates in documents" row; product names cannot be masked. | Disclosed in the paper's limitations section. |
 
-Frozen at commit: ________ (git tag `design-freeze`)
+Frozen at commit: 68c2270a05e9471466195d34095172969b2896e1 (git tag `design-freeze`, 2026-11-23)
 
 ## C. Changes after the freeze
 Date, what changed, why, and which results it affects. Empty until needed.

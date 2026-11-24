@@ -1,7 +1,8 @@
 # Phase 2 summary: design freeze
 
 Date: 2026-11-23. Every notes/decisions.md Section B row is CONFIRMED by the student; src/vn/config.py
-holds the frozen dates and constants; git tag `design-freeze`. No model has been fit.
+holds the frozen dates and constants; frozen at commit 68c2270a05e9471466195d34095172969b2896e1 (git tag
+`design-freeze`). No model has been fit.
 
 ## Decisions recorded (Section B)
 1. Universe: share codes 10, 11, 12, 18 (48 and 72 out).
