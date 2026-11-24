@@ -18,8 +18,8 @@ Any change to this file after the design freeze makes v2: new pilot, logged in d
   then earliest). No dates anywhere in the prompt. The unmasked variant (R7u) restores the firm's name
   and nothing else.
 - Cache: one JSONL file per batch under data/llm/v1/<variant>/; skip custom_ids already done.
-- Pilot: 1,000 random 2010-2018 news firm-weeks on Haiku 5.5; the first 300 also on claude-sonnet-5-5;
-  100 hand labels from the group. Report label distributions, Haiku-Sonnet agreement (exact and within 1
+- Pilot: 1,000 random 2010-2018 news firm-weeks on Haiku 5.5; ~~the first 300 also on claude-sonnet-5-5~~
+  (removed by amendment 3); 100 hand labels (by the student, amendment 3). Report label distributions, H0-H1 agreement (Haiku-Sonnet before amendment 3) (exact and within 1
   on uncertainty; per event), Haiku-human agreement, mean tokens per request, projected full-run cost.
   The student signs off before any full run.
 
@@ -31,7 +31,7 @@ the rule fixed now (decided by the student):
   - H0: claude-haiku-5-5, thinking {"type": "disabled"}, output_config.effort "low", max_tokens 200.
   - H1: claude-haiku-5-5, adaptive thinking (the default; no thinking field sent), effort "low",
     max_tokens 1024.
-  - S: claude-sonnet-5-5 on the first 300, default adaptive thinking (no thinking field sent),
+  - ~~S~~ (removed by amendment 3): claude-sonnet-5-5 on the first 300, default adaptive thinking (no thinking field sent),
     max_tokens 4096. Sonnet 5.5 rejects thinking "disabled" with a 400: never send it there.
 - Rule: the full runs use H0 unless H1 beats H0 on agreement with the 100 hand labels by at least
   5 percentage points (on events, or on uncertainty within 1), or H0 has more than 1% of responses
@@ -55,6 +55,15 @@ Decided by the student:
   errored / expired / canceled requests are resent. In the full runs, a firm-week whose answer is
   truncated, refused or unparseable gets zeros for its label features plus llm_missing = 1, and the
   count is reported by year. The same rule applies to R7 and R7u.
+
+## Amendment 3, 2026-11-24 (before any labeling; the model, prompt and schema the labels use are unchanged, so this stays v1)
+Decided by the student (decisions.md Section C, 2026-11-24):
+- No Sonnet: the S arm is removed from the pilot, and the LLM escalation rule is dropped. A full Sonnet
+  run would cost about $1,700, so the escalation could never be met under the $100 cap.
+- The pilot runs H0 and H1 on the same 1,000 firm-weeks. The H0-vs-H1 rule (amendments 1 and 2) is
+  unchanged and is judged against the 100 hand labels, which the student makes blind (sheet:
+  results/private/hand_label_sheet.md). H0-vs-H1 agreement is reported as a secondary check, in place
+  of Haiku-Sonnet agreement.
 
 ## Features (R7 and R7u)
 13 event dummies, uncertainty, tone, abs(tone), material, pending. Weeks without news: zeros plus

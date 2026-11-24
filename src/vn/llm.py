@@ -8,7 +8,7 @@
   template_has_no_dates() checks it; years and dates inside headlines are masked in vn.docs.
 - JSON through structured outputs: output_config.format with transform_schema(WeekLabel).
 - Thinking and effort per pilot arm (config LLM['arms']): H0 sends thinking disabled; H1 and S send
-  no thinking field (adaptive by default). Sonnet 5.5 rejects thinking disabled: never sent there.
+  no thinking field (adaptive by default). Pilot arms H0 and H1 only (no Sonnet since 2026-11-24).
 """
 import json, re
 from typing import Literal, get_args
@@ -109,8 +109,6 @@ def build_request(cid, headlines, arm, variant):
               'messages': [{'role': 'user', 'content': user_message(headlines)}],
               'output_config': output_config}
     if arm.get('thinking') is not None:
-        if arm['model'].startswith('claude-sonnet-5-5') and arm['thinking'].get('type') == 'disabled':
-            raise ValueError('claude-sonnet-5-5 rejects thinking disabled (400)')
         params['thinking'] = arm['thinking']
     return {'custom_id': cid, 'params': params}
 
@@ -244,7 +242,7 @@ def missing_by_year(block):
 # ---- pilot sample and blind hand labels (llm_prompt_v1.md "Pilot") ---------------------------------
 def pilot_sample(docs, n, years, seed):
     """n random news firm-weeks with week_start in years (inclusive), in random order: the first
-    n_sonnet also go to Sonnet and the first n_hand are hand labelled. Keys are sorted before the draw,
+    n_hand are hand labelled. Keys are sorted before the draw,
     so the sample depends only on the set of firm-weeks and the seed. Columns: order, week_start, permno."""
     keys = docs[['week_start', 'permno']].drop_duplicates()
     keys = keys[keys['week_start'].dt.year.between(*years)].sort_values(['week_start', 'permno'])

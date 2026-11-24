@@ -39,18 +39,17 @@ def test_system_prompt_and_schema_match_the_spec():
 
 def test_requests_follow_each_arm(docs):
     some = docs[docs['week_start'] < docs['week_start'].min() + pd.Timedelta(weeks=2)]
-    for arm in ['H0', 'H1', 'S']:
+    assert set(ARMS) == {'H0', 'H1'}                                  # no Sonnet arm (2026-11-24)
+    for arm in ['H0', 'H1']:
         reqs = llm.requests_for_docs(some, ARMS[arm], 'm', SPEC['llm']['max_headlines'])
         p = reqs[0]['params']
         assert p['model'] == ARMS[arm]['model'] and p['max_tokens'] == ARMS[arm]['max_tokens']
         assert p['output_config']['format'] == {'type': 'json_schema', 'schema': transform_schema(llm.WeekLabel)}
-        assert ('thinking' in p) == (arm == 'H0')                    # H1 and S: no thinking field sent
+        assert ('thinking' in p) == (arm == 'H0')                    # H1: no thinking field sent
         assert p.get('thinking') in (None, {'type': 'disabled'})
         assert p['output_config'].get('effort') == ARMS[arm]['effort']
         assert all(llm.CUSTOM_ID.match(r['custom_id']) for r in reqs)
         assert len({r['custom_id'] for r in reqs}) == len(reqs)
-    with pytest.raises(ValueError):
-        llm.build_request('1_20200101_m', ['x'], {**ARMS['S'], 'thinking': {'type': 'disabled'}}, 'm')
 
 
 def test_prompt_content_masked_unmasked_and_dateless(docs):
@@ -405,7 +404,7 @@ def test_best_record_prefers_a_final_result_over_file_order(tmp_path):
 
 # ---- pilot sample and blind hand labels ----------------------------------------------------------
 def small_pilot_cfg():
-    return {**SPEC['llm'], 'pilot': {**SPEC['llm']['pilot'], 'n': 40, 'n_sonnet': 12, 'n_hand': 5}}
+    return {**SPEC['llm'], 'pilot': {**SPEC['llm']['pilot'], 'n': 40, 'n_hand': 5}}
 
 
 def test_pilot_sample_is_reproducible_and_inside_the_years(docs):
@@ -431,7 +430,8 @@ def test_hand_sheet_shows_exactly_the_llm_input_and_nothing_else(docs, tmp_path)
     for r in s.head(5).itertuples(index=False):                       # no firm identifier or date of the week
         assert str(r.permno) not in blocks and f'{r.week_start:%Y-%m-%d}' not in blocks
     assert sheet.count('\n## H') == 5 and '"events"' not in blocks    # 5 blocks; no labels / model output
-    assert len(pd.read_parquet(tmp_path / 'pilot' / 'docs_300.parquet').groupby(['week_start', 'permno'])) == 12
+    assert len(pd.read_parquet(tmp_path / 'pilot' / 'docs_1000.parquet').groupby(['week_start', 'permno'])) == 40
+    assert not (tmp_path / 'pilot' / 'docs_300.parquet').exists() and 'sonnet' not in s.columns
 
 
 def test_hand_template_is_never_overwritten_once_filled(docs, tmp_path):

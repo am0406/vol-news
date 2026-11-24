@@ -80,8 +80,8 @@ push, stop.
 Phase 2b. Show me your plan first.
 1) src/vn/llm.py and jobs/llm_label.py exactly as notes/llm_prompt_v1.md says: no dates in prompt
    text, structured outputs, cache by custom_id, resumable. Read ANTHROPIC_API_KEY from .env.
-2) Pilot: 1,000 random 2010-2018 news firm-weeks (seed 35137) on claude-haiku-5-5; the first 300 also
-   on claude-sonnet-5-5. Write results/p2b_pilot.csv (label distributions, agreement, mean tokens,
+2) Pilot: 1,000 random 2010-2018 news firm-weeks (seed 35137) on claude-haiku-5-5 (arms H0 and H1;
+   no Sonnet since 2026-11-24, decisions.md Section C). Write results/p2b_pilot.csv (label distributions, agreement, mean tokens,
    projected cost of the full masked and unmasked runs) and results/private/hand_label_sheet.csv (100
    masked firm-weeks with blank label columns) for the group. STOP and show me the pilot numbers.
 3) After I sign off: submit the full masked and unmasked runs (at most 100,000 requests per batch and

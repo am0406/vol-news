@@ -82,28 +82,26 @@ MASK = {'short_ticker_len': 2, 'year_range': (1990, 2039),
                          'TARGET', 'TEAM', 'TWO', 'UP', 'VISA', 'WELL', 'WIN', 'APPLE', 'ORACLE',
                          'SOUTHERN', 'PROGRESSIVE', 'DISCOVERY', 'CITIZENS']}
 
-# ---- LLM labels (notes/llm_prompt_v1.md with its two 2026-11-23 amendments; "LLM design",
-# "LLM escalation", "API fallback") ----
+# ---- LLM labels (notes/llm_prompt_v1.md with its 2026-11-23 and 2026-11-24 amendments; "LLM design",
+# "API fallback"). No Sonnet arm: removed 2026-11-24 (decisions.md Section C). ----
 LLM = {
     'version': 'v1', 'max_headlines': 40,
     'arms': {   # thinking None = send no thinking field (the model's default, adaptive)
         'H0': {'model': 'claude-haiku-5-5', 'max_tokens': 200, 'thinking': {'type': 'disabled'},
                'effort': 'low'},
         'H1': {'model': 'claude-haiku-5-5', 'max_tokens': 1024, 'thinking': None, 'effort': 'low'},
-        'S':  {'model': 'claude-sonnet-5-5', 'max_tokens': 4096, 'thinking': None, 'effort': None},
     },
     # Batch prices, $ per million tokens (input, output): 50% of the standard rate; Haiku 5.5's rate
     # is for prompts up to 100K tokens. Thinking tokens are billed as output.
-    'batch_price': {'claude-haiku-5-5': (0.05, 0.25), 'claude-sonnet-5-5': (1.00, 5.00)},
+    'batch_price': {'claude-haiku-5-5': (0.05, 0.25)},
     'max_batch_requests': 100_000, 'max_batch_bytes': 200_000_000,   # API limit 256 MB; margin
     'max_queued': 200_000,
     # Cost cap (decisions.md "LLM design"): $100 over the pilot and every full run. Each batch is
     # projected before it is sent: requests x mean tokens per request of that arm in the ledger
     # (the pilot's), or before any pilot data, the prior below (output at max_tokens: an upper bound).
     'cost_cap_usd': 100.0, 'prior_input_tokens': 2_500,
-    'pilot': {'n': 1000, 'n_sonnet': 300, 'n_hand': 100, 'years': (2010, 2018),
-              'h1_margin_pp': 5.0, 'h0_max_bad_share': 0.01,
-              'sonnet_escalation_pp': 10.0},      # Sonnet +10 pp micro-F1 -> the student decides
+    'pilot': {'n': 1000, 'n_hand': 100, 'years': (2010, 2018),
+              'h1_margin_pp': 5.0, 'h0_max_bad_share': 0.01},
     'api_fallback_deadline': '2026-11-28',        # no full run started by then -> R7, R7u not run
 }
 

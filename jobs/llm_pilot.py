@@ -4,9 +4,8 @@
   python jobs/llm_pilot.py check-hand    # validate results/private/hand_labels.csv
 
 sample (seed 35137; reruns give the same draw):
-  data/llm/v1/pilot/sample.csv         order, week_start, permno, hand_id (first 100), sonnet (first 300)
+  data/llm/v1/pilot/sample.csv         order, week_start, permno, hand_id (first 100)
   data/llm/v1/pilot/docs_1000.parquet  the documents of all 1,000 firm-weeks (arms H0 and H1)
-  data/llm/v1/pilot/docs_300.parquet   the first 300 (arm S)
   results/private/hand_label_sheet.md  the system prompt, then the exact user message of each of the
                                        first 100 firm-weeks (masked), under its hand_id only
   results/private/hand_labels.csv      blank template; never overwritten once any label is filled in
@@ -36,17 +35,15 @@ def make_sample(docs, cfg, seed, pilot_dir, private_dir):
     p = cfg['pilot']
     s = llm.pilot_sample(docs, p['n'], p['years'], seed)
     s['hand_id'] = [llm.hand_id(o) if o <= p['n_hand'] else '' for o in s['order']]
-    s['sonnet'] = s['order'] <= p['n_sonnet']
     os.makedirs(pilot_dir, exist_ok=True), os.makedirs(private_dir, exist_ok=True)
     s.to_csv(os.path.join(pilot_dir, 'sample.csv'), index=False)
-    sub = docs.merge(s[['week_start', 'permno', 'sonnet']], on=['week_start', 'permno'])
-    sub.drop(columns='sonnet').to_parquet(os.path.join(pilot_dir, 'docs_1000.parquet'), index=False)
-    sub[sub['sonnet']].drop(columns='sonnet').to_parquet(os.path.join(pilot_dir, 'docs_300.parquet'), index=False)
+    sub = docs.merge(s[['week_start', 'permno']], on=['week_start', 'permno'])
+    sub.to_parquet(os.path.join(pilot_dir, 'docs_1000.parquet'), index=False)
     with open(os.path.join(private_dir, 'hand_label_sheet.md'), 'w') as f:
         f.write(llm.hand_sheet(docs, s, p['n_hand'], cfg['max_headlines']))
     write_template(s, p['n_hand'], os.path.join(private_dir, 'hand_labels.csv'))
     LOG.info(f"sample: {len(s):,} firm-weeks, {s['week_start'].min().date()} to {s['week_start'].max().date()}, "
-             f"{s['permno'].nunique()} firms; {len(sub):,} headlines; {s['sonnet'].sum()} for Sonnet; "
+             f"{s['permno'].nunique()} firms; {len(sub):,} headlines; "
              f"{p['n_hand']} in the hand-label sheet")
     return s
 
