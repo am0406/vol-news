@@ -92,7 +92,11 @@ def _features(p, firms, v, active):
     f['earn_next'] = p['earn']                                         # scheduled: known at W
     f['earn_last'] = np.vstack([np.zeros(N), p['earn'][:-1]])
     f['log1p_n_news'] = np.log1p(p['n_news'])
+    week_mean = np.nanmean(np.where(active, f['log1p_n_news'], np.nan), axis=1, keepdims=True)
+    f['news_rel'] = f['log1p_n_news'] - week_mean                     # minus the week's cross-firm mean
     f['no_news'] = (p['n_news'] == 0).astype(float)
+    f['log_turn_w'] = np.log(_lagged(p['turn'], active))
+    f['log_turn_m'] = np.log(_lagged(p['turn'], active, 4, 3))
     return f
 
 
@@ -128,6 +132,8 @@ def make_synthetic(seed, spec, n_firms=100, signal_block='emb', beta=0.15, gamma
     t_idx = np.arange(len(weeks))[:, None]
     active = (t_idx >= firms['start'].to_numpy()) & (t_idx < firms['end'].to_numpy())
     p = _paths(rng, firms, v, beta)
+    extra = np.random.default_rng([seed, 1])     # own stream: the draws above stay as before the freeze
+    p['turn'] = np.exp(-5.5 + 0.5 * (p['h'] - firms['mu'].to_numpy()) + 0.2 * extra.standard_normal(p['h'].shape))
     feats = _features(p, firms, v, active)
     ti, fi = np.nonzero(active)                                       # long format: in-universe cells
     keys = {'week_start': weeks[ti], 'permno': firms['permno'].to_numpy()[fi]}
@@ -157,7 +163,8 @@ def synth_blocks(data, names=tuple(BLOCK_WIDTH)):
 # Raw clean frames (Phase 1b inputs): make_synthetic_raw(seed, spec) -> prices, vix, earn, news,
 # members, info, aliases. Same columns as data/clean/*.parquet will have. Built-in edge cases:
 #   firms 0 and 1  two share classes of one permco; their market caps cross mid-sample
-#   firm 2         share code 12 (not common stock): never in the universe
+#   firm 2         share code 48 (outside 10/11/12/18): never in the universe
+#   firm 10        share code 18 (a REIT): in the universe
 #   firm 3         name and ticker change mid-sample (two name records)
 #   firm 4         leaves the S&P 500 and rejoins;  firms 70-79: join late; 60-69: leave early
 #   firm 5         missing returns on four days of one week (that week drops for firm 5)
@@ -224,7 +231,7 @@ def _info(rng, names, calendar):
     rows = []
     for i, (name, tic) in names.items():
         permco = 20001 if i in (0, 1) else 20000 + i + 2
-        base = {'permno': 10001 + i, 'permco': permco, 'shrcd': 12 if i == 2 else 11, 'siccd': int(sic[i]),
+        base = {'permno': 10001 + i, 'permco': permco, 'shrcd': {2: 48, 10: 18}.get(i, 11), 'siccd': int(sic[i]),
                 'exchcd': 1, 'ncusip': f'{10001 + i:05d}{i:03d}'}
         start = first
         if i == 3:
@@ -254,15 +261,23 @@ def _members(rng, n_firms, calendar):
     return pd.DataFrame(rows, columns=['permno', 'start', 'ending'])
 
 
-def _earn(rng, n_firms, calendar):
-    """Quarterly announcement dates on trading days (permno, date)."""
+def _earn(rng, n_firms, calendar, extra):
+    """Quarterly announcements (permno, date, anntims, source): IBES-like Eastern times before the open,
+    midday or after the close (16:00+), some on a Saturday, and 5% Compustat-only rows with no time."""
     rows = []
     for i in range(n_firms):
         k = int(rng.integers(0, 63))
         while k < len(calendar):
             rows.append((10001 + i, calendar[k]))
             k += int(rng.integers(58, 68))                               # about every 13 weeks
-    return pd.DataFrame(rows, columns=['permno', 'date'])
+    e = pd.DataFrame(rows, columns=['permno', 'date'])
+    e['anntims'] = extra.choice(['07:00:00', '08:30:00', '12:00:00', '16:05:00', '16:30:00'], len(e))
+    sat = extra.random(len(e)) < 0.02
+    e.loc[sat, 'date'] = e.loc[sat, 'date'] + pd.to_timedelta(5 - e.loc[sat, 'date'].dt.weekday, unit='D')
+    comp = extra.random(len(e)) < 0.05
+    e['source'] = np.where(comp, 'compustat', 'ibes')
+    e.loc[comp, 'anntims'] = None
+    return e
 
 
 def _returns(rng, n_firms, calendar, earn):
@@ -272,7 +287,9 @@ def _returns(rng, n_firms, calendar, earn):
     mu = rng.normal(np.log(0.017), 0.25, n_firms)
     h, r = mu.copy(), np.empty((T, n_firms))
     jump = np.zeros((T, n_firms))
-    jump[calendar.get_indexer(earn['date']), earn['permno'].to_numpy() - 10001] = 1.0
+    pos = calendar.get_indexer(earn['date'])                         # -1 for a non-trading day
+    ok = pos >= 0
+    jump[pos[ok], earn['permno'].to_numpy()[ok] - 10001] = 1.0
     for t in range(T):
         h = mu + 0.97 * (h - mu) + 0.12 * rng.standard_normal(n_firms)
         r[t] = np.exp(h) * (1 + 2.0 * jump[t]) * rng.standard_normal(n_firms)
@@ -283,7 +300,7 @@ def _returns(rng, n_firms, calendar, earn):
     return np.clip(r, -0.5, 0.5)
 
 
-def _prices(rng, r, calendar):
+def _prices(rng, r, calendar, extra):
     """Long prices frame (permno, date, ret, prc, shrout); firm 1's share count jumps mid-sample so
     the two share classes swap which one is larger."""
     T, n = r.shape
@@ -292,9 +309,10 @@ def _prices(rng, r, calendar):
     shrout[:, 0], shrout[:, 1] = 9e5, 5e5
     shrout[T // 2:, 1] = 2e6
     idx = pd.MultiIndex.from_product([calendar, 10001 + np.arange(n)], names=['date', 'permno'])
-    df = pd.DataFrame({'ret': r.reshape(-1), 'prc': prc.reshape(-1), 'shrout': shrout.reshape(-1)},
-                      index=idx).reset_index()
-    return df[['permno', 'date', 'ret', 'prc', 'shrout']]
+    vol = shrout * 1000 * np.exp(extra.normal(-5.5, 0.4, (T, n)))        # daily turnover about 0.4%
+    df = pd.DataFrame({'ret': r.reshape(-1), 'prc': prc.reshape(-1), 'shrout': shrout.reshape(-1),
+                       'vol': vol.reshape(-1).round()}, index=idx).reset_index()
+    return df[['permno', 'date', 'ret', 'prc', 'shrout', 'vol']]
 
 
 def _vix(rng, calendar):
@@ -346,6 +364,13 @@ def _news(rng, spec, names, info):
     return news
 
 
+def _novelty(extra, news):
+    """event_similarity_days: 35% no event (missing), 25% same-day repeats (< 1 day), the rest 1-365."""
+    u = extra.random(len(news))
+    esd = np.where(u < 0.35, np.nan, np.where(u < 0.60, extra.uniform(0, 1, len(news)), extra.uniform(1, 365, len(news))))
+    return news.assign(event_similarity_days=esd)
+
+
 def _news_edges(news, spec):
     """Headlines at the week boundaries: Monday 00:00:00 exactly (next week's document), Sunday
     23:59:59 and Monday 08:30 (a Monday-morning headline), plus exact duplicates within a week."""
@@ -365,9 +390,10 @@ def make_synthetic_raw(seed, spec, n_firms=80):
     calendar = _calendar(spec)
     names = _firm_names(rng, n_firms)
     info = _info(rng, names, calendar)
-    earn = _earn(rng, n_firms, calendar)
-    prices = _prices(rng, _returns(rng, n_firms, calendar, earn), calendar)
-    news = _news_edges(_news(rng, spec, names, info), spec)
+    extra = np.random.default_rng([seed, 2])     # own stream for fields added at the freeze
+    earn = _earn(rng, n_firms, calendar, extra)
+    prices = _prices(rng, _returns(rng, n_firms, calendar, earn), calendar, extra)
+    news = _novelty(extra, _news_edges(_news(rng, spec, names, info), spec))
     data = {'prices': prices, 'vix': _vix(rng, calendar), 'earn': earn, 'news': news,
             'members': _members(rng, n_firms, calendar), 'info': info}
     data['aliases'] = make_aliases(info, news, spec)

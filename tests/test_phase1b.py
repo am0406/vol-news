@@ -13,6 +13,7 @@ from vn.subsample import firm_subsample
 from canary import canary_test
 
 STATIC = ('info', 'members', 'aliases')
+T = pd.Timestamp
 NY = 'America/New_York'
 
 
@@ -111,7 +112,8 @@ def test_universe_is_point_in_time_with_one_permno_per_permco(raw, panel):
     m = idx.merge(raw['members'], on='permno')
     member = m[(m['start'] <= m['asof']) & (m['asof'] <= m['ending'])].drop_duplicates(['week_start', 'permno'])
     assert len(member) == len(idx)                                   # every row is a member at W
-    assert not set(idx['permno']) & {10003, 10010}                   # share code 12; never a member
+    assert not set(idx['permno']) & {10003, 10010}                   # share code 48; never a member
+    assert 10011 in set(idx['permno'])                                # share code 18 (REIT) is in
     permco = raw['info'].drop_duplicates('permno').set_index('permno')['permco']
     assert idx.assign(pc=idx['permno'].map(permco)).groupby(['week_start', 'pc']).size().max() == 1
     rejoin = raw['members'][raw['members']['permno'] == 10005]
@@ -209,7 +211,8 @@ def test_future_names_and_tickers_are_not_masked_early(raw):
     ('2,019 jobs cut', '2,019 jobs cut'),
     ('Sales up 2019%', 'Sales up 2019%'),
     ('Up 2019.5 points; order 20195', 'Up 2019.5 points; order 20195'),
-    ('1990s low; 1989 crash; 2030 plan', '1990s low; 1989 crash; 2030 plan'),
+    ('1990s low; 1989 crash; 2040 plan', '1990s low; 1989 crash; 2040 plan'),
+    ('2035 target; FY35; 2030s', '[YEAR] target; FY[YEAR]; 2030s'),
     ("'20s boom; 1/2 stake; 24/7 service; Q3 19 percent; Q1 sales", "'20s boom; 1/2 stake; 24/7 service; Q3 19 percent; Q1 sales"),
     # prefixed, two-digit and apostrophe years; numeric dates (added after the leakage audit)
     ('FY2019 guidance; 1Q2020 results; H1-2021 outlook', 'FY[YEAR] guidance; 1Q[YEAR] results; H1-[YEAR] outlook'),
@@ -257,3 +260,53 @@ def test_extra_aliases_need_their_own_valid_from(raw):
                          'week_start': [since - pd.Timedelta(weeks=1), since + pd.Timedelta(weeks=1)]})
     masked, _ = mask_headlines(news, al)
     assert list(masked) == ['Alphabet Next unveiled', '[FIRM] unveiled']
+
+
+
+# ---- design-freeze features ------------------------------------------------------------------------
+def test_masking_year_range_matches_config():
+    from vn.masking import mask_dates
+    lo, hi = SPEC['mask']['year_range']
+    assert mask_dates(f'{lo} {hi} {lo - 1} {hi + 1}') == f'[YEAR] [YEAR] {lo - 1} {hi + 1}'
+
+
+def test_effective_earnings_dates():
+    """After 16:00 or on a non-trading day -> next trading day; no time (Compustat) or beyond the
+    calendar -> raw date. earn_next / earn_last then use the effective date."""
+    from vn.panel import effective_dates, earn_features
+    cal = pd.bdate_range('2015-01-05', '2015-01-30')
+    e = pd.DataFrame({'permno': [1, 2, 3, 4, 5],
+                      'date': pd.to_datetime(['2015-01-09', '2015-01-09', '2015-01-10', '2015-01-10', '2015-02-07']),
+                      'anntims': ['16:05:00', '07:00:00', '09:00:00', None, '16:30:00']})
+    eff = effective_dates(e, cal, 16)
+    assert list(eff.dt.strftime('%m-%d')) == ['01-12', '01-09', '01-12', '01-10', '02-07']
+    nxt, last = earn_features(e, cal, SPEC['earn'])
+    assert (T('2015-01-12'), 1) in nxt.index and (T('2015-01-05'), 1) not in nxt.index   # moved to next week
+    assert (T('2015-01-05'), 2) in nxt.index and (T('2015-01-19'), 1) in last.index
+
+
+def test_turnover_matches_direct_computation(raw, panel):
+    px = raw['prices'].sort_values('date')
+    for (w, p) in panel.sample(15, random_state=SPEC['seed']).index:
+        d = px[(px['permno'] == p) & (px['date'] < w)].tail(21)
+        t = d['vol'] / (d['shrout'] * 1000)
+        assert np.isclose(panel.loc[(w, p), 'log_turn_w'], np.log(t.tail(5).mean()), rtol=1e-10)
+        assert np.isclose(panel.loc[(w, p), 'log_turn_m'], np.log(t.mean()), rtol=1e-10)
+
+
+def test_relative_news_volume_averages_zero_over_the_universe(raw):
+    from vn.panel import universe, news_volume, week_list
+    docs, _ = build_docs(raw, SPEC)
+    cal = pd.DatetimeIndex(np.sort(raw['prices']['date'].unique()))
+    uni = universe(raw, week_list(SPEC), cal, SPEC).set_index(['week_start', 'permno'])
+    nv = news_volume(uni.index, docs)
+    assert nv['news_rel'].groupby(level='week_start').mean().abs().max() < 1e-12
+    p = build_panel(raw, SPEC, docs=docs)
+    assert np.allclose(p['news_rel'], nv['news_rel'].reindex(p.index))      # computed before the y drop
+
+
+def test_novelty_rule_drops_same_day_repeats_and_keeps_no_event_rows(raw):
+    docs, _ = build_docs(raw, SPEC)
+    kept = raw['news'].merge(docs[['permno', 'ts', 'headline']], on=['permno', 'ts', 'headline'])
+    esd = kept['event_similarity_days']
+    assert not (esd < 1).any() and esd.isna().any() and (esd >= 1).any()

@@ -3,14 +3,14 @@
 
 The row dated W (a Monday) holds what is known before Monday 00:00 New York time, plus the target y
 realized over the trading days of W. Inputs are the clean frames of the data dict:
-  prices  permno, date, ret, prc, shrout (CRSP daily; |prc| because CRSP marks bid/ask midpoints
+  prices  permno, date, ret, prc, shrout, vol (CRSP daily; |prc| because CRSP marks bid/ask midpoints
           with a negative sign)          vix   date, vix (FRED VIXCLS)
-  earn    permno, date (announcement, treated as scheduled)
+  earn    permno, date, anntims (announcement, treated as scheduled; anntims Eastern, may be missing)
   members permno, start, ending (S&P 500 membership spells)            [static]
   info    CRSP names history: permno, permco, namedt, nameenddt, ticker, comnam, shrcd, siccd [static]
   news / aliases: see vn.docs
-Universe at W: S&P 500 member on the last trading day before W, common stock (share code 10/11 in the
-name record valid that day), one permno per permco (largest market cap that day).
+Universe at W: S&P 500 member on the last trading day before W, share code 10, 11, 12 or 18 in the
+name record valid that day, one permno per permco (largest market cap that day).
 """
 import numpy as np, pandas as pd
 from vn.docs import build_docs, news_counts
@@ -64,7 +64,7 @@ def universe(data, weeks, calendar, spec):
     m = m[(m['start'] <= m['asof']) & (m['asof'] <= m['ending'])][['week_start', 'asof', 'permno']]
     m = m.merge(data['info'], on='permno')
     m = m[(m['namedt'] <= m['asof']) & (m['asof'] <= m['nameenddt'])]      # name record valid that day
-    m = m[m['shrcd'].isin(spec['common_shrcd'])]
+    m = m[m['shrcd'].isin(spec['share_codes'])]
     px = data['prices'][['permno', 'date', 'prc', 'shrout']].rename(columns={'date': 'asof'})
     m = m.merge(px, on=['permno', 'asof'])
     m = m.assign(mcap=m['prc'].abs() * m['shrout']).dropna(subset=['mcap'])
@@ -100,7 +100,8 @@ def price_features(ret, weeks, spec):
         roll = (ret ** 2).rolling(n, min_periods=min_obs).mean()
         out[name] = log_rv(roll.iloc[pos].to_numpy(), floor)
     n5, min5 = spec['rv_windows']['rv_w']
-    cum = np.log1p(ret).rolling(n5, min_periods=min5).sum().iloc[pos].to_numpy()
+    with np.errstate(invalid='ignore'):          # returns below -100% exist only in canary-scrambled data
+        cum = np.log1p(ret).rolling(n5, min_periods=min5).sum().iloc[pos].to_numpy()
     out['ret_w'] = np.expm1(cum)
     out['ret_w_neg'] = np.minimum(out['ret_w'], 0.0)
     idx = pd.MultiIndex.from_product([weeks, ret.columns], names=['week_start', 'permno'])
@@ -115,38 +116,74 @@ def vix_feature(vix, weeks):
     return pd.Series(np.log(vals), index=weeks, name='log_vix')
 
 
-def earn_features(earn, lead_days):
-    """earn_next (announcement in [W, W + lead_days]) and earn_last (in [W - 7, W - 1]), as sets of
-    (week_start, permno) flags. Dates are scheduled, so W + lead_days is known at W."""
+def effective_dates(earn, calendar, after_hour):
+    """Effective announcement date: the next trading day if announced at or after `after_hour`
+    Eastern (IBES anntims is Eastern time, Phase 1b) or on a non-trading day; otherwise the raw date.
+    Dates without a time (Compustat-only), and dates after the calendar's last trading day (whose next
+    trading day is unknown), keep their raw date."""
     d = earn['date'].dt.normalize()
+    hour = pd.to_numeric(earn['anntims'].astype('string').str.slice(0, 2), errors='coerce')
+    pos = np.searchsorted(calendar, d.to_numpy(), side='right')              # first trading day > d
+    inside = pos < len(calendar)
+    move = hour.notna() & ((hour >= after_hour) | ~d.isin(calendar)) & inside
+    nxt = pd.Series(calendar[np.minimum(pos, len(calendar) - 1)], index=earn.index)
+    return d.where(~move, nxt)
+
+
+def earn_features(earn, calendar, cfg):
+    """earn_next (effective date in [W, W + lead_days]) and earn_last (in [W - 7, W - 1]), as sets of
+    (week_start, permno) flags. Dates and times are treated as scheduled, so W + lead_days is known at W."""
+    d = effective_dates(earn, calendar, cfg['after_hour'])
     monday = d - pd.to_timedelta(d.dt.weekday, unit='D')
-    nxt = earn.assign(week_start=monday)[(d - monday).dt.days <= lead_days]
+    nxt = earn.assign(week_start=monday)[(d - monday).dt.days <= cfg['lead_days']]
     last = earn.assign(week_start=monday + pd.Timedelta(days=7))
     flag = lambda f, name: f.drop_duplicates(['week_start', 'permno']).set_index(
         ['week_start', 'permno']).assign(**{name: 1.0})[name]
     return flag(nxt, 'earn_next'), flag(last, 'earn_last')
 
 
+def turnover_features(prices, weeks, cfg):
+    """log of the average daily turnover vol / (shrout * shrout_unit) over the last 5 and 21 trading
+    days strictly before W (same minimum days as rv_w / rv_m); a zero average is missing."""
+    p = prices.assign(turn=prices['vol'] / (prices['shrout'] * cfg['shrout_unit']))
+    turn = p.pivot(index='date', columns='permno', values='turn').sort_index()
+    pos, out = prior_positions(turn.index, weeks), {}
+    for name, (n, min_obs) in cfg['windows'].items():
+        avg = turn.rolling(n, min_periods=min_obs).mean().iloc[pos].to_numpy()
+        out[name] = np.log(np.where(avg > 0, avg, np.nan))
+    idx = pd.MultiIndex.from_product([weeks, turn.columns], names=['week_start', 'permno'])
+    return pd.DataFrame({k: v.reshape(-1) for k, v in out.items()}, index=idx)
+
+
+def news_volume(uni_index, docs):
+    """log1p(headlines) and news_rel = log1p minus that week's mean across the universe at W (all panel
+    firms at W, before rows without a target are dropped, so week-W returns cannot shape it)."""
+    n = news_counts(docs).reindex(uni_index, fill_value=0)                # no headline -> 0 headlines
+    log1p = np.log1p(n.astype(float))
+    rel = log1p - log1p.groupby(level='week_start').transform('mean')
+    return pd.DataFrame({'log1p_n_news': log1p, 'news_rel': rel, 'no_news': (n == 0).astype(float)})
+
+
 def build_panel(data, spec, docs=None):
-    """Panel indexed (week_start, permno): y, y_floored, n_days and the R2 feature columns.
-    docs: build_docs output for the same data, if already built (saves masking the news twice)."""
+    """Panel indexed (week_start, permno): y, y_floored, n_days, log1p_n_news (reporting only) and the
+    R2 feature columns. docs: build_docs output for the same data, if already built."""
     weeks, prices = week_list(spec), data['prices']
     calendar = pd.DatetimeIndex(np.sort(prices['date'].unique()))
     ret = prices.pivot(index='date', columns='permno', values='ret').sort_index()
     uni = universe(data, weeks, calendar, spec).set_index(['week_start', 'permno'])
+    if docs is None:
+        docs, _ = build_docs(data, spec)
+    uni = uni.join(news_volume(uni.index, docs))
     p = uni.join(target(ret, weeks, spec), how='inner').join(price_features(ret, weeks, spec))
+    p = p.join(turnover_features(prices, weeks, spec['turnover']))
     p['log_mcap'] = np.log(p['mcap'])
     ind = ff12(p['siccd'])
     for k in range(1, 12):
         p[f'ff12_{k}'] = (ind == k).astype(float)
     p['log_vix'] = vix_feature(data['vix'], weeks).reindex(p.index.get_level_values('week_start')).to_numpy()
-    for flag in earn_features(data['earn'], spec['earn_lead_days']):
+    for flag in earn_features(data['earn'], calendar, spec['earn']):
         p[flag.name] = flag.reindex(p.index, fill_value=0.0).to_numpy()
-    if docs is None:
-        docs, _ = build_docs(data, spec)
-    n = news_counts(docs).reindex(p.index, fill_value=0).to_numpy()     # no headline -> 0 headlines
-    p['log1p_n_news'], p['no_news'] = np.log1p(n), (n == 0).astype(float)
-    p = p[['y', 'y_floored', 'n_days', *spec['r2_cols']]].sort_index()
+    p = p[['y', 'y_floored', 'n_days', 'log1p_n_news', *spec['r2_cols']]].sort_index()
     print(f'panel: {p.shape[0]:,} firm-weeks x {p.shape[1]} columns; '
           f'{p.index.get_level_values("permno").nunique()} permnos; {len(weeks)} weeks')
     return p

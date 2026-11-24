@@ -139,7 +139,7 @@ def mask_headlines(news, aliases):
 # ---- years and dates (decisions.md "Years and dates in documents") ---------------------------------
 # -> [DATE]: numeric dates (11/23/20, 11/23/2020, 2020-11-23), then month-day and month-year dates
 #    (Nov. 23, March 2020, Nov. 23, 2020).
-# -> [YEAR]: (1) any four-digit year 1990-2029, whatever letters it touches (2019, FY2019, 1Q2020,
+# -> [YEAR]: (1) any four-digit year 1990-2039, whatever letters it touches (2019, FY2019, 1Q2020,
 #    2019Q3, 2020E, fy2020), unless it is part of a dollar amount ($2019 million), a percentage
 #    (2019%), a longer number (2,019 / 20195 / 2019.5) or a decade (1990s);
 #    (2) a two-digit year after a period prefix, any case, optional ' / ’ / - in between (FY19,
@@ -151,8 +151,8 @@ DATE = '[DATE]'
 MONTHS = ['Jan(?:uary)?', 'Feb(?:ruary)?', 'Mar(?:ch)?', 'Apr(?:il)?', 'May', 'June?', 'July?',
           'Aug(?:ust)?', 'Sep(?:t(?:ember)?)?', 'Oct(?:ober)?', 'Nov(?:ember)?', 'Dec(?:ember)?']
 _MONTH = '(?:' + '|'.join(f'{m[0]}(?i:{m[1:]})' for m in MONTHS) + ')'     # capital first letter
-_YEAR_NUM = r'(?:199\d|20[0-2]\d)'
-_YY = r'(?:9\d|[0-2]\d)'                                                   # two-digit 1990-2029
+_YEAR_NUM = r'(?:199\d|20[0-3]\d)'                     # 1990-2039 (config MASK year_range)
+_YY = r'(?:9\d|[0-3]\d)'                                                   # two-digit 90-39 (1990-2039)
 _UNIT = r'(?!\s*(?:%|percent|pct|points?|pts|million|mln|billion|bln|bn)\b)'   # "Mar 3 percent" stays
 _PERIOD = r'(?:Q[1-4]|[1-4]Q|H[12]|[12]H)'
 _PREFIX = rf'(?i:{_PERIOD}?\s?(?:FY|CY)|{_PERIOD})'                        # FY, Q3FY, 1Q FY, Q3, 2H ...

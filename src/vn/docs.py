@@ -3,7 +3,7 @@
 The document for week W (a Monday) holds the firm's headlines with timestamps in [W - 7 days, W),
 New York time, i.e. everything published before Monday 00:00. A headline at exactly Monday 00:00:00
 belongs to the NEXT week's document.
-Steps: Section B filters -> week assignment -> exact duplicate headlines dropped within a firm-week
+Steps: Section B filters (relevance, company, novelty R1) -> week assignment -> exact duplicate headlines dropped within a firm-week
 (earliest kept) -> masking: the focal firm's names and tickers (static alias table data['aliases'])
 and years and dates (decisions.md "Years and dates in documents").
 Columns: headline (original), headline_masked (firm + years/dates masked: what every text block and
@@ -27,10 +27,13 @@ def doc_week(ts):
 
 
 def filter_news(news, filters):
-    """Company entities with relevance >= the threshold. The novelty rule is chosen in Phase 1b."""
-    if filters.get('novelty') is not None:
-        raise NotImplementedError('the novelty rule is proposed in Phase 1b and then added here')
+    """Company entities with relevance >= the threshold, and novelty rule R1 ("News filters"): drop rows
+    whose event_similarity_days is below the threshold (a similar event for the entity less than a day
+    earlier); rows with no detected event (missing event_similarity_days) are kept."""
     keep = news['relevance'] >= filters['min_relevance']
+    novelty = filters.get('novelty')
+    if novelty:
+        keep &= ~(news['event_similarity_days'] < novelty['drop_esd_below_days'])   # missing -> kept
     if filters.get('entity_type') and 'entity_type' in news.columns:
         keep &= news['entity_type'] == filters['entity_type']
     return news[keep]

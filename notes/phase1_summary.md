@@ -3,6 +3,37 @@
 Date: 2026-11-23. Diagnosis only: nothing was modelled, and no relationship between text and
 volatility was computed for any years. Numbers are from vol.ipynb (saved outputs) and results/p1_*.csv.
 
+## After the design freeze (2026-11-23): numbers rebuilt with the frozen rules
+Rebuilt with jobs/build_features.py and vol.ipynb under the frozen Section B: share codes 10/11/12/18,
+novelty rule R1, relevance >= 90, news_rel in R2, effective earnings dates, turnover in R1, years masked
+1990-2039. The Phase 1b numbers further down describe the data before these choices; they trace to the
+notebook outputs and results/p1_*.csv at commit 868b9a8 ("Phase 1b: know your data"). Per-week figures
+are quotients of the counts given (e.g. 362,177 / 730 = 496.1).
+- Documents: after filters (relevance, company, R1) 6,513,050 rows; after exact duplicates 4,785,653
+  headlines in 342,958 firm-weeks (R1 keeps 79.1% of headlines, 99.5% of news firm-weeks). Exact
+  duplicates now remove 21.2%-32.9% of filtered rows per year. Masking rule firings: name 598,190;
+  name_stripped 2,117,326; name_capital 91,396; ticker 887,105; ticker_dollar 33,930; year 515,522;
+  date 292,000.
+- Panel: 362,177 firm-weeks, 772 permnos, 496.1 firms per week (451.0 before adding share codes 12 and
+  18). No-news share by year 2010-2023: 8.1, 5.4, 2.1, 2.1, 1.9, 1.8, 1.5, 5.2, 15.3, 15.8, 15.8, 12.4,
+  2.4, 2.8 (%). Headlines per firm-week: median 3-7, 99th percentile 104-151 by year.
+- New features: log_turn_w mean -4.860 (sd 0.603), log_turn_m -4.829 (0.562); news_rel mean 0.000
+  (sd 0.988, by construction zero within each week's universe); earn_next and earn_last 7.7% of rows.
+- Target checks: corr(y, rv_w) 0.4932 overall, 0.3015-0.6433 by year (lowest 2023, still inside the
+  0.3-0.9 sanity range); mean y higher in earnings weeks every year (by 0.247-0.614).
+- Years and dates: 7.9%-11.6% of headlines per year have a year masked, 2.7%-11.0% a date. Accepted
+  leftovers (share of headlines, worst year): years 2040+ 0.09%, day-first dates 0.06%, "FY 19"-style
+  0.01%, lowercase month dates 0.01%, decades 0.01%.
+- **Correction to Phase 1b (earnings timing):** the first count of "effective date in a different week:
+  1.95%" and "non-trading day: 1.85%" wrongly included the 602 IBES announcements dated after the last
+  trading day pulled (2024), which the old code clamped onto 2023-12-29. On the 38,140 timed IBES
+  announcements inside the calendar: after 16:00 41.6%, on a non-trading day 0.30%, effective date in a
+  different week 0.40%. The panel's effective_dates keeps raw dates beyond the calendar, with a test.
+- Look-ahead test on the frozen features (60 firms): panel features PASS (20,392 and 23,631 rows dated
+  <= 2020-06-01 and 2022-03-07, max change 0); R7 and R7u document features PASS (19,597 and 22,397
+  rows, 0). The panel canary covers turnover, news_rel and the effective earnings dates (all in r2_cols).
+- Unchanged: link coverage, delisting count (140 member-weeks), the novelty-missing check, timestamps.
+
 ## Pulls (jobs/pull_wrds.py --phase1b; estimates shown before pulling matched exactly)
 | Item | Source | Rows | File(s) |
 |---|---|---|---|
@@ -75,9 +106,9 @@ identical masking rule counts (name 753,435, name_stripped 2,797,618, name_capit
   1.6% in 2009, about 0% from 2015; weekend rows 0%-3.5%; hour peaks 07:00-09:00 and 16:00 New York; a
   02:00 cluster of 2.4%-7.9% of rows (largest from 2016).
 - Earnings (report only): **anntims is Eastern time** (46% of IBES announcements at 06:00-08:59, 36% at
-  16:00-16:59; UTC would put the peaks at 11-13 and 20-21). After 16:00: 41.6%; on a non-trading day:
-  1.85%; effective date (next trading day if after 16:00 or on a non-trading day) in a different week
-  than the raw date: 1.95%.
+  16:00-16:59; UTC would put the peaks at 11-13 and 20-21). After 16:00: 41.6%. (The non-trading-day and
+  different-week shares first reported here, 1.85% and 1.95%, were wrong: see the correction above;
+  the right values are 0.30% and 0.40%.)
 - Years and dates masked: 7.2%-11.3% of headlines have a year masked and 2.5%-8.8% a date, by year.
   Forms the rule still misses (share of headlines, worst year): years 2030+ 0.35% (2021; e.g. targets
   "by 2030"), day-first dates 0.05%, "FY 19"-style 0.01%, lowercase month dates 0.01%, decades 0.01%.
@@ -98,8 +129,8 @@ identical masking rule counts (name 753,435, name_stripped 2,797,618, name_capit
 
   | rule | rows | headlines | news firm-weeks |
   |---|---|---|---|
-  | R0 exact duplicates only (current) | 9,371,046 | 6,053,871 | 344,639 |
-  | R1 drop ESD < 1 day, keep missing | 6,513,050 | 4,785,653 | 342,958 |
+  | R0 exact duplicates only | 9,371,046 | 6,053,871 | 344,639 |
+  | R1 drop ESD < 1 day, keep missing (frozen at the design freeze) | 6,513,050 | 4,785,653 | 342,958 |
   | R2 drop ESD < 7 days, keep missing | 6,108,813 | 4,474,974 | 336,164 |
   | R3 drop ESD < 1 day and missing | 2,782,966 | 2,102,462 | 329,809 |
   | R4 drop ESD < 7 days and missing | 2,378,729 | 1,789,190 | 315,452 |
@@ -134,7 +165,7 @@ rows, 0). Document features (R7 text): PASS (19,371 and 22,032 rows, 0). R7u tex
   already carries permno, aliases are static), so those two rest on code review and the tests in
   tests/test_link.py and tests/test_phase1b.py.
 
-## Open questions for the design freeze
+## Open questions for the design freeze (all decided on 2026-11-23: see decisions.md Section B)
 1. **Share codes.** Section B keeps 10/11, which drops about 49 S&P members per week (share code 12
    foreign-incorporated ~23, 18 REITs ~22). Keep, or add 12 and/or 18?
 2. **Novelty rule** (table above), and what to do with no-event rows (39.8% of filtered rows).
@@ -143,7 +174,8 @@ rows, 0). Document features (R7 text): PASS (19,371 and 22,032 rows, 0). R7u tex
    2022-2023 (two test years). log1p(n_news) and no_news absorb the level only within each fit window;
    consider whether text features should be scaled relative to a firm's own trailing news volume.
 5. **Earnings timing.** Use the effective date (next trading day if after 16:00 or on a non-trading day)
-   for earn_next / earn_last? It moves 1.95% of announcements to another week.
+   for earn_next / earn_last? It moves 0.40% of timed announcements to another week (corrected).
+   (Decided at the freeze: yes.)
 6. **Turnover** (share volume vol is in prices.parquet): add a turnover feature to R1, or not.
 7. **Leftover year forms** (years 2030+, day-first dates, product names with years): accept, or extend
    the rule.

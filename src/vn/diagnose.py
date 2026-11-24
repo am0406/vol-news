@@ -6,6 +6,7 @@ from collections import Counter
 import numpy as np, pandas as pd
 from vn.docs import doc_week, filter_news
 from vn.masking import compile_firm, mask
+from vn.panel import effective_dates
 
 YEAR = lambda s: s.dt.year.rename('year')
 
@@ -113,17 +114,17 @@ def timestamp_profile(news):
 def earnings_timing(earn, calendar):
     """IBES announcement times (anntims): hour-of-day profile (which time zone?), share after 16:00,
     share on non-trading days, and the share whose effective date (next trading day if after 16:00
-    or on a non-trading day) falls in a different week than the raw date. Report only."""
+    or on a non-trading day) falls in a different week than the raw date. Only dates up to the last
+    trading day pulled are counted (later dates have no known trading calendar). Report only."""
     e = earn[earn['source'] == 'ibes'].dropna(subset=['anntims'])
+    beyond = int((e['date'] > calendar[-1]).sum())                   # after the last trading day pulled
+    e = e[e['date'] <= calendar[-1]]                                 # only there are trading days known
     hour = pd.to_numeric(e['anntims'].astype(str).str.slice(0, 2), errors='coerce')
     after = hour >= 16
     trading = e['date'].isin(calendar)
-    nxt_pos = np.searchsorted(calendar, e['date'].to_numpy(), side='right')     # first trading day > date
-    same_pos = np.searchsorted(calendar, e['date'].to_numpy(), side='left')     # first trading day >= date
-    pos = np.where(after | ~trading, nxt_pos, same_pos)
-    eff = pd.Series(calendar[np.minimum(pos, len(calendar) - 1)], index=e.index)
+    eff = effective_dates(e, calendar, 16)                       # the panel's rule (vn.panel)
     monday = lambda d: d - pd.to_timedelta(d.dt.weekday, unit='D')
-    summary = pd.Series({'ibes_with_time': len(e), 'share_after_1600': after.mean(),
+    summary = pd.Series({'ibes_with_time': len(e), 'ibes_after_calendar_end': beyond, 'share_after_1600': after.mean(),
                          'share_non_trading_day': (~trading).mean(),
                          'share_effective_week_differs': (monday(eff) != monday(e['date'])).mean(),
                          'compustat_only_rows': int((earn['source'] == 'compustat').sum())})
@@ -132,10 +133,10 @@ def earnings_timing(earn, calendar):
 
 
 LEFTOVER = {   # forms the year/date masking rule does not cover (decisions.md row), searched in headline_masked
-    'prefix_space_2digit': re.compile(r"(?i)\b(?:FY|CY|Q[1-4]|[1-4]Q|H[12]|[12]H)\s+(?:9\d|[0-2]\d)\b(?!\s*(?:%|percent|pct))"),
+    'prefix_space_2digit': re.compile(r"(?i)\b(?:FY|CY|Q[1-4]|[1-4]Q|H[12]|[12]H)\s+(?:9\d|[0-3]\d)\b(?!\s*(?:%|percent|pct))"),
     'lowercase_month_date': re.compile(r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+\d{1,2}\b(?!\s*(?:%|percent))"),
     'day_first_date': re.compile(r"\b\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\b"),
-    'year_2030_plus': re.compile(r"(?<![\d$.,])20[3-9]\d(?![\d%])"),
+    'year_2040_plus': re.compile(r"(?<![\d$.,])20[4-9]\d(?![\d%])"),
     'decade': re.compile(r"\b(?:19[0-9]0|20[0-2]0)s\b|['’][0-9]0s\b"),
 }
 
@@ -162,8 +163,9 @@ def entity_name_history(news):
 
 
 def filtered_in_sample(news, spec):
-    """News after the Section B filters (relevance >= 90, COMP), with its document week, in sample."""
-    k = filter_news(news, spec['news_filters'])
+    """News after the relevance and company filters but NOT the novelty rule (the novelty diagnostics
+    compare rules, so their baseline must be before any of them), with its document week, in sample."""
+    k = filter_news(news, {**spec['news_filters'], 'novelty': None})
     k = k.assign(week_start=doc_week(k['ts']))
     return k[(k['week_start'] >= pd.Timestamp(spec['sample_first'])) & (k['week_start'] <= pd.Timestamp(spec['sample_last']))]
 
@@ -184,8 +186,8 @@ def novelty_options(news, spec):
     past year). A headline survives if any of its rows passes the rule."""
     k = filtered_in_sample(news, spec)
     esd = k['event_similarity_days']
-    rules = {'R0 exact duplicates only (current)': pd.Series(True, index=k.index),
-             'R1 drop ESD < 1 day, keep missing': ~(esd < 1), 'R2 drop ESD < 7 days, keep missing': ~(esd < 7),
+    rules = {'R0 exact duplicates only': pd.Series(True, index=k.index),
+             'R1 drop ESD < 1 day, keep missing (frozen rule)': ~(esd < 1), 'R2 drop ESD < 7 days, keep missing': ~(esd < 7),
              'R3 drop ESD < 1 day and missing': esd >= 1, 'R4 drop ESD < 7 days and missing': esd >= 7,
              'R5 drop ESD < 30 days, keep missing': ~(esd < 30)}
     rows = []
