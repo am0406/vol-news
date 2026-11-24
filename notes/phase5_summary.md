@@ -20,7 +20,10 @@ student's hand labels (deadline Sat Nov 28; otherwise the frozen API-fallback ru
 Canary on the R6 and R8 (no LLM) forecasts (vol.ipynb 3.5, 60 firms, from scratch, emb block rows
 after the cutoff scrambled): PASS at both cutoffs (2,471 and 5,710 rows, max change 0); ALL CANARIES
 PASS. leak_lint 0 blocking; pytest (test_phase5 covers R8 stacking,
-its canary, and the report helpers). Leakage auditor: VERDICT5
+its canary, and the report helpers) passes. Leakage auditor, first run: VERDICT: ISSUES FOUND (no forecast leak): the network-canary check
+compared two commits instead of the working tree (fixed; network canary rerun on 8562c33, "code
+unchanged since that commit: True"), and the MiniLM split lacked a Section C entry and was over-read in
+this summary (logged; reworded). Second run: **VERDICT: CLEAN**.
 
 ## For the student
 - R8's block rescaling (Section C, 2026-11-24) is my implementation choice where Section B is silent;

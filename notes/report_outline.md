@@ -1,0 +1,71 @@
+# Paper outline (5-10 pages): Can financial news improve short-horizon stock volatility forecasts?
+
+Every number below is an aggregate from results/*.csv (traced in Phase 7's number map). [LLM] marks
+placeholders that are filled only if the full LLM runs happen; otherwise they read "not run (no API
+access)" per the frozen API-fallback rule.
+
+## 1. Introduction (0.75 page)
+- Question: does what recent news says about a company predict its stock volatility next week, beyond a
+  strong benchmark (past volatility, size, industry, VIX, earnings timing) and beyond how much news there
+  is?
+- Answer in one paragraph: the benchmark already cuts the squared forecast error of each firm's
+  historical average by 38% out of sample (R2_OOS 0.383); every text representation adds at most about 0.05% of the
+  benchmark's mean squared error, and the best of them (tf-idf) is matched by its own placebo. [LLM: Q2,
+  Q3 sentence.] A flexible network on the benchmark's own features gains far more (3.5%) than any text.
+- Contribution: one ladder from word counts to sentence embeddings [and LLM reading], every rung on top
+  of the same benchmark, the same walk-forward and the same tests, with placebos and a look-ahead canary.
+
+## 2. Data (1 page)
+- S&P 500 point-in-time members, 2010-2023 (about 496 firms per week, 362,177 firm-weeks); CRSP daily
+  returns; IBES / Compustat earnings dates; VIX (FRED).
+- RavenPack Dow Jones headlines (relevance >= 90, company entities, novelty rule R1, exact duplicates
+  dropped): 4.79M headlines in 342,958 firm-weeks; firm names, tickers, years and dates masked.
+- Target: log realized volatility over week W's trading days (>= 3 returns).
+- Figure/table: firms per week, headlines per firm-week, no-news share by year (results/p1_*).
+
+## 3. Method (1.5 pages)
+- Timing: the row dated W uses only information before Monday 00:00 New York time; the canary test
+  scrambles everything after a cutoff and requires forecasts dated before it to stay identical (passes
+  for every block and every rung, max change 0).
+- Rungs: R0 firm mean; R1 benchmark (HAR volatility, returns, size, turnover, industry, VIX, earnings);
+  R2 = R1 + news volume; R3 dictionary (Loughran-McDonald); R4 tf-idf (Lecture 5 formulas, fit on
+  2010-2018); R6 MiniLM embeddings; [LLM: R7 labels, R7u unmasked]; R8 all blocks (no LLM: R3 + R4 + R6);
+  R10 / R10b network with and without embeddings.
+- Residual approach: OLS on R2's features, penalized text model on its residuals (forecast = R2 + text);
+  annual walk-forward, train through Y-3, choose penalty on Y-2..Y-1, forecast Y with no refit.
+- Evaluation: R2_OOS vs R0, gain vs R2; Clark-West (nested) with a weekly cross-firm average and
+  Newey-West (4 lags); 20-permutation placebo (within firm, among news weeks); power check.
+
+## 4. Results (2.5 pages)
+- Table 1: R2_OOS and gain vs R2, pooled and by test year, every rung (results/metrics.csv,
+  p4_text_metrics.csv). Figure 1: gain by rung (results/figures/gain_by_rung.png).
+- Benchmark: R1 0.3829; news volume adds nothing (R2 vs R1 -0.03%).
+- Q1 (tf-idf): +0.051%, CW t 4.38, but ranks 2nd of 21 against its placebo (Figure 3,
+  placebo_R4.png): mostly firm-specific vocabulary acting as a firm effect.
+- Dictionary R3: -0.10%; embeddings R6: +0.02% (n.s.; maximum shrinkage in 2019-2022); R8 (no LLM): +0.02%.
+- [LLM: Q2 R7 vs R2, Q3 R7 vs R4 (Diebold-Mariano), R7u vs R7 look-ahead diagnostic, R7 placebo.]
+- Network: R10b +3.52% over R2 (no text), R10 +1.13% (embeddings hurt: DM t -3.86 vs R10b).
+- Figure 2: gain by test year (gain_by_year.png); 2020 is the year text hurts most.
+- Power: the test detects gains of about 0.005% of R2's MSE (firm-specific signal) to 0.1% (partly
+  market-wide), so the small text gains are measured, not missed.
+
+## 5. Robustness and interpretation (1.5 pages)
+- Pre-specified subsamples (p6_subsamples.csv): earnings vs other weeks, size terciles, 2020, 2022,
+  excluding 2020; no-news weeks equal R2 by construction.
+- Elastic net for R4 (+0.045%).
+- Top tf-idf terms of the last refit (Figure 4, top_terms_R4_last_fit.png).
+- Slope on negative weekly returns by test year (p6_negative_return_slope.csv): the leverage effect,
+  and the 2020 crash weeks entering the training window.
+- MiniLM cutoff check: uninformative here (R6 = R2 in the 2019-2022 fits).
+
+## 6. Limitations and conclusion (0.75 page)
+- From decisions.md "Known limitations": earnings dates as scheduled, weekly volatility from at most 5
+  returns, S&P 500 only, delisting returns ignored, RavenPack coverage shifts (no-news 13-14% in
+  2018-2021), product names not maskable, LLM pretraining overlap and closed-model reproducibility
+  [LLM only].
+- Conclusion: with a strong benchmark, what the headlines say adds little that survives a placebo;
+  how much news there is adds nothing; non-linearity in the benchmark itself matters more.
+
+## Appendix
+- Specifications tried (decisions.md, with the count next to every table), tuning log summary, canary
+  output, data checks.
