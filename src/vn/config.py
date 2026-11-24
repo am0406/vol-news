@@ -25,6 +25,24 @@ R2_COLS = R1_COLS + ['news_rel', 'no_news']     # news_rel: log1p(n_headlines) m
 # c = 10**k for k = log10_lo..log10_hi; one widening of widen_decades at an edge.
 C_GRID = {'log10_lo': -4, 'log10_hi': 4, 'widen_decades': 2}
 
+# Text blocks R3, R4 (decisions.md "Text blocks"; cleaning: Section C, 2026-11-24). Vocabulary and idf
+# are fit on the TEXT_FIT_YEARS news firm-weeks only.
+TFIDF = {'min_df': 20, 'max_df': 0.5, 'max_features': 30_000}
+LM_FILE = 'Loughran-McDonald_MasterDictionary_1993-2025.csv'   # data/raw/, SRAF; downloaded 2026-11-24,
+# sha256 e2d1328682bab7d2187684fb9f5420bb730401c9eefc00daf835edd203f4859d
+
+# Elastic net for R4 as robustness (decisions.md "Estimation"): alpha in logspace(-5, 1), l1_ratio in
+# {0.1, 0.5, 0.9}; a fixed grid (no widening; an edge choice is flagged). scikit-learn's ElasticNet
+# penalizes the MEAN squared error: (1 / 2n) ||r - Xb||^2 + alpha * l1 ||b||_1 + alpha (1 - l1) / 2 ||b||^2.
+ENET = {'alphas': [10.0 ** k for k in range(-5, 2)], 'l1_ratios': [0.1, 0.5, 0.9]}
+
+# Neural network R10 / R10b (decisions.md "Tier 3 neural network", promoted to Tier 2 in Section C on
+# 2026-11-24): scikit-learn MLPRegressor (adam, relu) on y, a 5-seed ensemble, hidden layers and L2
+# penalty chosen by validation MSE of the ensemble mean, a FIXED number of passes over the training
+# rows (no early stopping), no refit. Inputs standardized on the train rows (blocks: news rows only).
+MLP = {'hidden': [(64, 32), (128, 64, 32)], 'alphas': [1e-4, 1e-3, 1e-2], 'passes': 20, 'n_seeds': 5,
+       'batch_size': 512, 'learning_rate_init': 1e-3}
+
 # Rungs. base = OLS columns (never penalized); block = text block fit to the base residuals;
 # scale = standardize the block on the news rows of the fit window (dense blocks) or not (tf-idf).
 RUNGS = {
@@ -32,11 +50,18 @@ RUNGS = {
     'R2':  {'base': R2_COLS, 'block': None},
     'R3':  {'base': R2_COLS, 'block': 'lm', 'scale': True},
     'R4':  {'base': R2_COLS, 'block': 'tfidf', 'scale': False},
+    'R4en': {'base': R2_COLS, 'block': 'tfidf', 'scale': False, 'model': 'enet'},   # robustness (spec 6)
+    # R8 without the LLM (Section C, 2026-11-24): R3 + R4 + R6 stacked, each block rescaled to the same
+    # average squared column size on the train rows, one c (walk.design). The LLM version comes later or
+    # falls back per the frozen "API fallback" rule.
+    'R8noLLM': {'base': R2_COLS, 'block': ('lm', 'tfidf', 'emb'), 'scale': {'lm': True, 'tfidf': False, 'emb': True}},
+    'R10b': {'base': R2_COLS, 'block': None, 'model': 'mlp'},                 # network control (spec 15)
+    'R10':  {'base': R2_COLS, 'block': 'emb', 'scale': True, 'model': 'mlp'},  # + embeddings (spec 14)
     'R6':  {'base': R2_COLS, 'block': 'emb', 'scale': True},
     'R7':  {'base': R2_COLS, 'block': 'llm_m', 'scale': True},
     'R7u': {'base': R2_COLS, 'block': 'llm_u', 'scale': True},
-    # R8 (R3 + R4 + R6 + R7; R3 + R4 + R6 under the API fallback), the R4 elastic net and the Tier 3
-    # rungs (R5, R9, R10, R10b) are added in Phases 4-6.
+    # R8 (R3 + R4 + R6 + R7; R3 + R4 + R6 under the API fallback) and the Tier 3 rungs (R5, R9) are
+    # added in Phases 5-6; R10 / R10b after Phase 4.
 }
 
 # Evaluation (decisions.md: "Benchmark R0 and metrics", "Significance")
@@ -114,6 +139,7 @@ SPEC = {
     'seed': SEED, 'sample_first': SAMPLE_FIRST, 'sample_last': SAMPLE_LAST,
     'test_years': TEST_YEARS, 'val_years': VAL_YEARS, 'text_fit_years': TEXT_FIT_YEARS,
     'r1_cols': R1_COLS, 'r2_cols': R2_COLS, 'c_grid': C_GRID, 'rungs': RUNGS,
+    'tfidf': TFIDF, 'lm_file': LM_FILE, 'enet': ENET, 'mlp': MLP,
     'r0_min_weeks': R0_MIN_WEEKS, 'dm_pairs': DM_PAIRS,
     'placebo_periods': PLACEBO_PERIODS, 'n_placebo': N_PLACEBO,
     'canary_cutoffs': CANARY_CUTOFFS, 'canary_n_firms': CANARY_N_FIRMS,

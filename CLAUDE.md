@@ -63,7 +63,8 @@ evaluate(forecasts, panel) -> metrics.
   Y-2..Y-1, forecast Y with the training fit (no refit; Gu-Kelly-Xiu convention). Never KFold,
   train_test_split, shuffled CV, RidgeCV/LassoCV built-in CV, or selection on test results.
   walk_forward writes results/tuning_log.csv: rung, test_year, train_first, train_last, val_first,
-  val_last (ISO dates of the rows actually used), c, alpha, at_grid_edge, max_shrinkage. The grid
+  val_last (ISO dates of the rows actually used), c, alpha, at_grid_edge, max_shrinkage, extra
+  (elastic net l1_ratio, network architecture and passes; empty otherwise). The grid
   and the edge rule are in decisions.md Section B.
 - Residual approach: OLS on the R2 features first; the penalized text model fits its residuals; the
   benchmark is never penalized. Forecast = R2 forecast + text forecast.

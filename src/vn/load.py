@@ -5,14 +5,17 @@ scheduled); static frames: info, members, aliases. Text columns are pyarrow stri
 """
 import json, os
 import numpy as np, pandas as pd
+from scipy import sparse
+from vn.blocks import SparseBlock
 from vn.embed import headline_key
 
 NEWS_COLS = ['permno', 'ts', 'rp_story_id', 'rp_entity_id', 'entity_type', 'entity_name', 'relevance', 'event_similarity_key',
              'event_similarity_days', 'category', 'headline']
 
 
-def load_data(data_dir, news_cols=NEWS_COLS):
-    """{prices, vix, earn, news, members, info, aliases}; prints each frame's shape."""
+def load_data(data_dir, news_cols=NEWS_COLS, lm_file=None):
+    """{prices, vix, earn, news, members, info, aliases} and, given lm_file (config LM_FILE in data/raw/),
+    lm_dict (the Loughran-McDonald Master Dictionary, a static frame); prints each frame's shape."""
     clean = os.path.join(data_dir, 'clean')
     data = {name: pd.read_parquet(os.path.join(clean, f'{name}.parquet'))
             for name in ['prices', 'vix', 'earn', 'members', 'info']}
@@ -21,6 +24,9 @@ def load_data(data_dir, news_cols=NEWS_COLS):
     data['news'] = news.astype({c: 'string[pyarrow]' for c in text})
     data['aliases'] = pd.read_csv(os.path.join(data_dir, 'interim', 'aliases.csv'),
                                   parse_dates=['valid_from'])
+    if lm_file:
+        data['lm_dict'] = pd.read_csv(os.path.join(data_dir, 'raw', lm_file), keep_default_na=False,
+                                      usecols=['Word', 'Negative', 'Uncertainty'])
     for k, v in data.items():
         print(f'{k:8s} {v.shape}')
     return data
@@ -65,3 +71,35 @@ def load_power(data_dir):
     curve = pd.read_csv(os.path.join(d, 'curve.csv'), keep_default_na=False)   # variant 'null' is text, not NA
     print(f'power curve {curve.shape}; calibration weeks {cal["calibration_weeks"]}')
     return cal, curve
+
+
+def load_text_blocks(data_dir, panel):
+    """jobs/build_text_blocks.py output on the panel's rows: {'lm': frame, 'tfidf': SparseBlock}. Raises
+    if the saved rows are not exactly the panel's rows (rebuild the blocks after rebuilding the panel)."""
+    d = os.path.join(data_dir, 'blocks')
+    lm = pd.read_parquet(os.path.join(d, 'lm.parquet')).set_index(['week_start', 'permno'])
+    idx = pd.MultiIndex.from_frame(pd.read_parquet(os.path.join(d, 'tfidf_index.parquet')))
+    if not (lm.index.equals(panel.index) and idx.equals(panel.index)):
+        raise ValueError('saved text blocks do not match the panel rows: rerun jobs/build_text_blocks.py')
+    terms = pd.read_parquet(os.path.join(d, 'tfidf_terms.parquet'))
+    meta = {'idf': terms['idf'].to_numpy(), **json.load(open(os.path.join(d, 'tfidf_meta.json')))}
+    tf = SparseBlock(panel.index, sparse.load_npz(os.path.join(d, 'tfidf.npz')), terms['term'], meta)
+    print(f'blocks: lm {lm.shape}; tfidf {tf.shape}, {tf.matrix.nnz:,} nonzeros')
+    return {'lm': lm, 'tfidf': tf}
+
+
+def load_forecasts(data_dir, rungs):
+    """{rung: forecasts indexed (week_start, permno)} saved by jobs/walk_text.py."""
+    d = os.path.join(data_dir, 'interim', 'forecasts')
+    out = {r: pd.read_parquet(os.path.join(d, f'{r}.parquet')).set_index(['week_start', 'permno']).sort_index() for r in rungs}
+    print({r: f.shape for r, f in out.items()})
+    return out
+
+
+def load_placebo(data_dir, rung):
+    """Every finished permutation of jobs/placebo.py for a rung: period, gain_vs_r2, r2_oos, perm, cw_t, cw_p."""
+    d = os.path.join(data_dir, 'interim', 'placebo', rung)
+    files = sorted(f for f in os.listdir(d) if f.startswith('perm_') and f.endswith('.csv') and '_tuning' not in f)
+    out = pd.concat([pd.read_csv(os.path.join(d, f)) for f in files], ignore_index=True)
+    print(f'placebo {rung}: {out["perm"].nunique()} permutations')
+    return out

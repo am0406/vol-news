@@ -20,6 +20,8 @@ def permute_block(block, news, periods, rng):
     key = permno[rows] * len(periods) + period[rows]          # one group per firm and period
     in_order = rows[np.argsort(key, kind='stable')]           # rows grouped by key
     shuffled = rows[np.lexsort((rng.random(rows.size), key))] # same groups, random order inside
-    vals = block.to_numpy(copy=True)
-    vals[in_order] = block.to_numpy()[shuffled]
-    return pd.DataFrame(vals, index=block.index, columns=block.columns)
+    order = np.arange(len(block))
+    order[in_order] = shuffled                                 # row i of the copy = row order[i]
+    if hasattr(block, 'matrix'):                               # sparse block (tf-idf)
+        return type(block)(block.index, block.matrix[order], block.columns, block.meta)
+    return pd.DataFrame(block.to_numpy()[order], index=block.index, columns=block.columns)

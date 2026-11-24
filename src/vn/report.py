@@ -4,7 +4,10 @@ vs out-of-sample R2, the CLAUDE.md sanity checks). Pure functions; only aggregat
 """
 import os
 import numpy as np, pandas as pd
-from vn.evaluate import r0_forecast
+from vn.blocks import build_block
+from vn.docs import build_docs
+from vn.evaluate import newey_west_t, nw_lags, r0_forecast, significance, weekly_losses
+from scipy.stats import norm
 from vn.panel import build_panel
 from vn.walk import walk_forward
 
@@ -27,11 +30,14 @@ def forecast_table(panel, forecasts, spec):
     return out[test]
 
 
-def benchmark_forecasts(data, spec, log_path, rungs=('R1', 'R2')):
-    """data dict -> build_panel -> R0 and the benchmark rungs on the test-year rows (the forecast
-    canary's build_fn; the same run_rungs and forecast_table as the main run)."""
-    panel = build_panel(data, spec)
-    forecasts, _ = run_rungs(panel, {}, spec, list(rungs), log_path, verbose=False)
+def benchmark_forecasts(data, spec, log_path, rungs=('R1', 'R2'), block_names=()):
+    """data dict -> build_docs -> build_panel -> build_block (each of block_names) -> R0 and the rungs
+    on the test-year rows (the forecast canary's build_fn; the same run_rungs and forecast_table as the
+    main run, so text fitting such as the tf-idf vocabulary is redone from scratch)."""
+    docs = build_docs(data, spec)[0]
+    panel = build_panel(data, spec, docs=docs)
+    blocks = {b: build_block(b, data, panel, spec, docs=docs) for b in block_names}
+    forecasts, _ = run_rungs(panel, blocks, spec, list(rungs), log_path, verbose=False)
     return forecast_table(panel, forecasts, spec)
 
 
@@ -129,8 +135,96 @@ def metrics_wide(metrics):
     return w.loc[['pooled', *sorted(p for p in w.index if p != 'pooled')]]
 
 
-def save(df, out_dir, name):
-    """Aggregate table -> results/p3_<name>.csv; returns df for display."""
+def save(df, out_dir, name, prefix='p3'):
+    """Aggregate table -> results/<prefix>_<name>.csv; returns df for display."""
     os.makedirs(out_dir, exist_ok=True)
-    df.to_csv(os.path.join(out_dir, f'p3_{name}.csv'))
+    df.to_csv(os.path.join(out_dir, f'{prefix}_{name}.csv'))
     return df
+
+
+def text_metrics(metrics, sig, rungs):
+    """Per text rung and period: R2_OOS, gain vs R2; pooled rows carry the Clark-West t and p vs R2."""
+    m = metrics[metrics['rung'].isin(rungs)][['rung', 'period', 'n', 'r2_oos', 'gain_vs_r2']]
+    cw = sig[sig['test'] == 'CW vs R2'].set_index('rung')[['t', 'p']].rename(columns={'t': 'cw_t', 'p': 'cw_p'})
+    m = m.join(cw, on='rung')
+    m.loc[m['period'] != 'pooled', ['cw_t', 'cw_p']] = np.nan
+    return m.reset_index(drop=True)
+
+
+def placebo_rank(perms, real_gain, real_t):
+    """Where the real pooled gain vs R2 (and CW t) ranks among the placebo permutations: rank 1 = the
+    largest of the 1 + n values; share of placebos at least as large."""
+    pooled = perms[perms['period'] == 'pooled']
+    g, t = pooled['gain_vs_r2'].to_numpy(), pooled['cw_t'].to_numpy()
+    return pd.Series({'n_placebos': len(g), 'real_gain': real_gain, 'rank_gain': int(1 + (g > real_gain).sum()),
+                      'share_placebo_gain_ge_real': float((g >= real_gain).mean()),
+                      'placebo_gain_mean': g.mean(), 'placebo_gain_max': g.max(),
+                      'real_cw_t': real_t, 'rank_cw_t': int(1 + (t > real_t).sum()), 'placebo_cw_t_max': t.max()})
+
+
+def cw_by_years(weekly, rung, groups):
+    """A rung's gain vs R2 and Clark-West t (one-sided, Newey-West, lags by the group's T) within groups
+    of test years, from the weekly_losses table: {label: [years]}."""
+    w = weekly[weekly['rung'] == rung].set_index('week_start').sort_index()
+    rows = []
+    for label, years in groups.items():
+        g = w[w.index.year.isin(years)]
+        lags = nw_lags(len(g))
+        t = newey_west_t(g['cw_adj_mean'], lags)
+        rows.append({'rung': rung, 'years': label, 'n_weeks': len(g), 'lags': lags,
+                     'gain_vs_r2': 1 - g['sse_model'].sum() / g['sse_R2'].sum(), 'cw_t': t, 'cw_p': norm.sf(t)})
+    return pd.DataFrame(rows)
+
+
+def subsample_masks(table, panel):
+    """The pre-specified subsamples (decisions.md) as boolean masks on the evaluation table's rows."""
+    p = panel.reindex(table.index)
+    yr = table.index.get_level_values('week_start').year
+    size = p['log_mcap'].groupby(level='week_start').rank(pct=True)          # within the week
+    return {'earnings weeks': (p['earn_next'] == 1).to_numpy(), 'other weeks': (p['earn_next'] == 0).to_numpy(),
+            'news weeks': (p['no_news'] == 0).to_numpy(), 'no-news weeks': (p['no_news'] == 1).to_numpy(),
+            'small third': (size <= 1 / 3).to_numpy(), 'middle third': ((size > 1 / 3) & (size <= 2 / 3)).to_numpy(),
+            'large third': (size > 2 / 3).to_numpy(), 'excluding 2020': yr != 2020, '2020': yr == 2020, '2022': yr == 2022}
+
+
+def subsample_metrics(table, panel, rungs, text_rungs):
+    """Per subsample and rung: n, R2_OOS vs R0, gain vs R2, and for text rungs the Clark-West t and p on
+    the subsample's weekly series (NaN where a rung equals R2 on every row, e.g. no-news weeks)."""
+    rows = []
+    for name, mask in subsample_masks(table, panel).items():
+        sub = table[mask]
+        sse = {m: float(((sub['y'] - sub[m]) ** 2).sum()) for m in ['R0', *rungs]}
+        with np.errstate(divide='ignore', invalid='ignore'):
+            sig = significance(weekly_losses(sub, rungs), [r for r in text_rungs if r in rungs], []).set_index('rung')
+        for m in rungs:
+            rows.append({'subsample': name, 'rung': m, 'n': len(sub), 'r2_oos': 1 - sse[m] / sse['R0'],
+                         'gain_vs_r2': 1 - sse[m] / sse['R2'],
+                         'cw_t': sig['t'].get(m, np.nan), 'cw_p': sig['p'].get(m, np.nan)})
+    return pd.DataFrame(rows)
+
+
+def top_terms(coef, terms, n=20):
+    """The n most positive and n most negative tf-idf coefficients (one fit): rank, term, coefficient."""
+    order = np.argsort(coef)
+    pos, neg = order[::-1][:n], order[:n]
+    return pd.DataFrame({'rank': range(1, n + 1), 'positive_term': np.asarray(terms)[pos], 'positive_coef': coef[pos],
+                         'negative_term': np.asarray(terms)[neg], 'negative_coef': coef[neg]})
+
+
+def negative_return_slope(coefs):
+    """Per rung and test year: ret_w, ret_w_neg and their sum, the slope on a negative weekly return."""
+    w = coefs[coefs['term'].isin(['ret_w', 'ret_w_neg'])].pivot_table(index=['rung', 'test_year'], columns='term', values='coef')
+    return w.assign(negative_return_slope=w['ret_w'] + w['ret_w_neg']).reset_index()
+
+
+def largest_corrections(forecast, docs, n, cap_per_week=10):
+    """Markdown (results/private/ only: firm-level text): the n test firm-weeks whose text part
+    yhat_text is largest in absolute value, with up to cap_per_week of their masked headlines."""
+    top = forecast['yhat_text'].abs().sort_values(ascending=False).head(n).index
+    groups = docs.groupby(['week_start', 'permno'])
+    parts = ['# Largest text corrections (firm-level text: private)\n']
+    for k, key in enumerate(top, 1):
+        heads = groups.get_group(key)['headline_masked'].head(cap_per_week)
+        parts.append(f"## {k}. week {key[0]:%Y-%m-%d}, text part {forecast.loc[key, 'yhat_text']:+.4f} "
+                     f"(R2 part {forecast.loc[key, 'yhat_base']:.3f})\n" + '\n'.join(f'- {h}' for h in heads) + '\n')
+    return '\n'.join(parts)

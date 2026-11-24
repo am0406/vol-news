@@ -15,4 +15,5 @@ wrds>=3.5  # older wrds lacks the pandas pin; pandas 3 + SQLAlchemy 1.4 breaks r
 anthropic
 pydantic
 sentence-transformers
+nltk  # PorterStemmer for tf-idf (approved 2026-11-24); no corpus downloads
 pytest
