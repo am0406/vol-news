@@ -15,6 +15,8 @@
 | 2026-11-24 | 4 | 5 R4 ridge (Q1) | tf-idf (Lecture 5 cleaning and formulas, 30,000 terms fit on 2010-2018), residual ridge on R2 | gain vs R2 +0.051% pooled, CW t 4.38; 2020 negative; placebo rank 2 of 21 (CW t rank 3) | kept (headline Q1) | Phase 4 commit |
 | 2026-11-24 | 4 | 6 R4 elastic net | same block, alpha in logspace(-5, 1), l1_ratio {0.1, 0.5, 0.9} | gain vs R2 +0.045%, CW t 4.64; one non-converged fit per year | kept (robustness) | Phase 4 commit |
 | 2026-11-24 | 4 | placebo R4 x 20 | within-firm permutations of tf-idf rows among news weeks, by period; 4 workers, seeds [35137, k] | placebo gains -0.067% to +0.054% (mean -0.006%); placebo CW t 1.6-5.6; parallel = alone bit for bit | kept (placebo distribution) | Phase 4 commit |
-| 2026-11-24 | 4 | 15 R10b | MLP on R2 features (5 seeds, 20 passes, tuned on validation) | gain vs R2 +3.54% pooled, positive every year | kept (Tier 2 control) | Phase 4 commit |
-| 2026-11-24 | 4 | 14 R10 (embeddings, no LLM) | the same MLP plus the embedding block | gain vs R2 +1.28% (CW t 9.37), worse than R10b (DM t -3.51) | kept (Tier 2; text gain negative) | Phase 4 commit |
+| 2026-11-24 | 4 | 15 R10b | MLP on R2 features (5 seeds, 20 passes, tuned on validation) | gain vs R2 +3.54% pooled, positive every year | superseded (fixed grid; rerun with the edge rule) | Phase 4 commit |
+| 2026-11-24 | 4 | 14 R10 (embeddings, no LLM) | the same MLP plus the embedding block | gain vs R2 +1.28% (CW t 9.37), worse than R10b (DM t -3.51) | superseded (fixed grid; rerun with the edge rule) | Phase 4 commit |
 | 2026-11-24 | 4 | - (solver check) | preconditioned warm-started CG vs scikit-learn sparse_cg for R4 | max forecast difference 2.4e-5 > 1e-8: faster solver not used | dropped | Phase 4 commit |
+| 2026-11-24 | 4 | 15 R10b (rerun) | the same network, L2 grid widened two decades at an edge (Section C) | gain vs R2 +3.52% pooled, 2.24%-4.93% by year | kept (Tier 2 control) | Phase 4 commit |
+| 2026-11-24 | 4 | 14 R10 (rerun) | the same, plus the embedding block | gain vs R2 +1.13% (CW t 7.92), worse than R10b (DM t -3.86) | kept (Tier 2; text gain negative) | Phase 4 commit |

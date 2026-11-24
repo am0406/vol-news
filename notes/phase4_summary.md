@@ -27,22 +27,39 @@ firm-weeks of 2010-2018; LM shares on news rows average 1.98% Negative, 0.17% Un
 Solver: the faster preconditioned CG did not reproduce the current R4 forecasts to 1e-8 (max difference
 2.4e-5 in 2019, the current solver's own tolerance), so scikit-learn's sparse_cg was kept.
 
-## R10b and R10 (neural network, Tier 2)
-R10b (network on R2's features only) beats R2 by 3.54% pooled, positive every year (2.2%-5.8%): the
-flexible benchmark finds non-linear signal R2's OLS misses. R10 (plus embeddings) gains only 1.28% over
-R2 (CW t 9.37) and is worse than R10b (Diebold-Mariano t -3.51): adding the embedding block to the
-network hurts out of sample (in-sample R2 0.52-0.56 vs 0.44-0.49 for R10b: overfitting). Text gain
-R10 vs R10b: negative. Networks: hidden (64, 32) chosen every year; L2 alpha at a grid edge in 9 of 10
-rung-years (6 at the top, 1e-2; 3 at the bottom, 1e-4), logged.
+## R10b and R10 (neural network, Tier 2; rerun with the edge rule after the audit)
+R10b (network on R2's features only) beats R2 by 3.52% pooled, positive every year (2.24%-4.93%): the
+flexible benchmark finds non-linear signal that R2's OLS misses. R10 (plus embeddings) gains only 1.13%
+over R2 (CW t 7.92; 2020 -0.33%) and is worse than R10b (Diebold-Mariano t -3.86): adding the embedding
+block to the network hurts out of sample. Text gain R10 vs R10b: negative. Hidden (64, 32) is chosen
+every year. The L2 alpha is widened at edges (Section C): R10b picks 1 (top_still) in 2019-2020, 1e-4
+(bottom) in 2021, 1e-3 in 2022, 1e-5 (bottom, after widening) in 2023; R10 picks 1 (top_still) in 2019,
+2020 and 2023, 0.1 (top) in 2021, 1e-4 (bottom) in 2022. "top_still" means even alpha = 1 was the best:
+the validation data want the network heavily shrunk. The first runs (fixed grid, superseded) gave R10b
+3.54% and R10 1.28%: the edge rule changed little.
 
 ## Checks
-Canaries (vol.ipynb section 3): forecasts of R3, R4, R4en (rebuilt from scratch on 60 firms, tf-idf
-vocabulary refit each time) and of R10b / R10 (jobs/nn_canary.py, commit 7c51ec8): CANARY_RESULT.
-leak_lint 0 blocking; pytest 131 passed, 1 skipped. Leakage auditor: VERDICT_PLACEHOLDER
+Canaries (vol.ipynb section 3): ALL CANARIES PASS (max change 0 at both cutoffs): the lm block and
+the tf-idf block fingerprint (added after the audit), the forecasts of R3, R4 and R4en (rebuilt from
+scratch on 60 firms, tf-idf vocabulary refit each time) and of R10b / R10 (jobs/nn_canary.py, commit
+eb969ca, code unchanged since).
+leak_lint 0 blocking; pytest 131 passed, 1 skipped (plus the new audit-fix tests in test_r10 and
+test_phase4, all passing).
+Leakage auditor, first run: VERDICT: ISSUES FOUND (no look-ahead): the network's L2 grid was never
+widened at an edge (Section B), and the lm / tfidf blocks had no block-level canary. Both fixed
+(Section C, 2026-11-24; R10 / R10b rerun; block canaries pass).
+Leakage auditor, second run: **VERDICT: ISSUES FOUND**: one issue, outside Phase 4's results: R6 and
+R8 (no LLM) had already been run (Phase 5, started early while the machine was free) without a forecast
+canary. No Phase 4 number depends on them, and none of their numbers is in results/*.csv. Their
+canary is the first step of Phase 5, which must audit CLEAN before R6 / R8 are reported.
 
 ## For the student
 - Q1 reading above: a statistically significant but placebo-matched gain. Worth deciding how to word it.
 - R8 (no LLM) stacks R3 + R4 + R6 with each block rescaled to the same average squared column size and
   one c (Section B's "same relative shrinkage" rationale; Section C). The alternative is one c on the
   unrescaled stack, which would shrink tf-idf about 25,000 times harder than the dense blocks.
-- R10's L2 penalty often sits at the top of its grid (1e-2); a wider grid is a design change (not made).
+- The network often wants the largest penalty even after widening (top_still at alpha = 1): a still
+  wider grid would be a further design change (not made).
+- Elastic-net grid (auditor's note): Section B's Estimation row fixes it (alpha in logspace(-5, 1),
+  read as 7 points, one per decade), while "Tuning and refits" says grids are widened at edges. No
+  effect so far (R4en never chose an edge alpha). Decide which rule holds for the elastic net.
