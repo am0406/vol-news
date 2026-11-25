@@ -45,7 +45,8 @@ access)" per the frozen API-fallback rule.
   firm markers).
 - Dictionary R3: -0.10%; embeddings R6: +0.017% (n.s.; maximum shrinkage in 2019-2022); R8 (no LLM): +0.013%.
 - [LLM: Q2 R7 vs R2, Q3 R7 vs R4 (Diebold-Mariano), R7u vs R7 look-ahead diagnostic, R7 placebo.]
-- Network: R10b +3.52% over R2 (no text), R10 +1.35% (embeddings hurt: DM t -3.55 vs R10b).
+- Network (Figure 1b, gain_nn.png, on its own scale): R10b +3.52% over R2 (no text), R10 +1.35% (embeddings
+  hurt: DM t -3.55 vs R10b).
 - Figure 2: gain by test year (gain_by_year.png); 2020 is the year text hurts most.
 - Power: the test detects gains of about 0.005% of R2's MSE (firm-specific signal) to 0.1% (partly
   market-wide), so the small text gains are measured, not missed.
@@ -59,7 +60,8 @@ access)" per the frozen API-fallback rule.
 - Masking fix (Section C): before vs after table (p6_masking_fix_rungs.csv); leftover own-firm name
   headlines 595,340 -> 1,557.
 - EXPLORATORY (post hoc) shock weeks (p6_shock_weeks.csv): after a bottom-5% or top-5%-absolute prior-week
-  return, tf-idf gains +0.48% / +0.51% (t 4.06 / 3.57), embeddings nothing; labelled exploratory.
+  return, tf-idf gains +0.48% / +0.51% (t 4.06 / 3.57), embeddings nothing; against the same 20 placebos
+  it ranks 1st of 21 on gain and t in both (p6_shock_weeks_placebo_rank.csv); labelled exploratory.
 - Top tf-idf terms of the last refit (Figure 4, top_terms_R4_last_fit.png): trading resumptions and
   target cuts raise predicted volatility; deals, "hot stock" and store sales lower it. After the masking
   fix the focal-firm names are gone; left are sources (MarketWatch, Barron's), two bare two-letter tickers

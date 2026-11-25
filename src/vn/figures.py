@@ -42,12 +42,13 @@ def gain_by_rung(gains, labels, path, period, note=''):
     pct = 100 * np.asarray(gains)
     ax.barh(y, pct, height=0.55, color=BLUE)
     ax.axvline(0, color=INK2, linewidth=0.8)
+    span = max(abs(pct).max(), 0.01) * 1.45
+    pad = 0.02 * span                                             # label gap, relative to the axis span
     for yi, v in zip(y, pct):
-        ax.text(v + (0.004 if v >= 0 else -0.004), yi, f'{v:+.3f}%', va='center', ha='left' if v >= 0 else 'right',
+        ax.text(v + (pad if v >= 0 else -pad), yi, f'{v:+.3f}%', va='center', ha='left' if v >= 0 else 'right',
                 fontsize=8, color=INK)
     ax.set_yticks(y, labels, color=INK)
-    span = max(abs(pct).max(), 0.01) * 1.45
-    ax.set_xlim(-span, span)
+    ax.set_xlim(-span if (pct < 0).any() else -0.05 * span, span)
     ax.set_xlabel(f'gain vs R2, % of R2 mean squared error\n(test years {period}, pooled)', color=INK2, fontsize=9)
     ax.set_title('Out-of-sample gain over the R2 benchmark' + (f'\n{note}' if note else ''), color=INK, fontsize=11, loc='left')
     return _save(fig, path)
@@ -66,11 +67,14 @@ def gain_by_year(table, rungs, labels, path):
         ends.append([v[-1], yrs[-1], lab])
     lo, hi = ax.get_ylim()
     gap = 0.06 * (hi - lo)                                   # direct labels at least this far apart
-    ends.sort()
-    for j in range(1, len(ends)):
-        ends[j][0] = max(ends[j][0], ends[j - 1][0] + gap)
+    ends.sort(reverse=True)                                  # top-down: push a label down only if it
+    top = hi - gap / 2                                       # would sit within `gap` of the one above
+    for e in ends:
+        e[0] = min(e[0], top)
+        top = e[0] - gap
     for y_lab, x_end, lab in ends:
-        ax.annotate(lab, (x_end, y_lab), xytext=(6, 0), textcoords='offset points', va='center', fontsize=8, color=INK)
+        ax.annotate(lab, (x_end, y_lab), xytext=(6, 0), textcoords='offset points', va='center', fontsize=8,
+                    color=INK, annotation_clip=False)
     ax.axhline(0, color=INK2, linewidth=0.8)
     ax.set_xticks(sorted(table.loc[table['period'] != 'pooled', 'period'].astype(int).unique()))
     ax.set_ylabel('gain vs R2, % of R2 MSE', color=INK2, fontsize=9)

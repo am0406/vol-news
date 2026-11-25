@@ -1,0 +1,176 @@
+% 20-minute talk, 11 slides. Every number comes from numbers.tex (slides/make_numbers.py, built from
+% results/*.csv). LLM slides are placeholders until the LLM runs. Speaker notes are in \note{};
+% to print them, add \setbeameroption{show notes on second screen=right} below.
+\documentclass[11pt,aspectratio=169]{beamer}
+\usetheme{default}
+\usecolortheme{dove}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}[frame number]
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\graphicspath{{../results/figures/}}
+\input{numbers.tex}
+\newcommand{\placeholder}[1]{{\color{orange!75!black}[#1]}}
+
+\title{Can financial news improve short-horizon stock volatility forecasts?}
+\subtitle{BUSN 35137 final project}
+\author{Aabir}
+\date{December 2026}
+
+\begin{document}
+
+% 1 ------------------------------------------------------------------------------------------------
+\begin{frame}
+\titlepage
+\begin{center}\small
+Does what recent news says about a company predict its stock volatility next week,\\
+beyond a strong benchmark and beyond how much news there is?
+\end{center}
+\note{One question: next week's volatility for S\&P 500 firms. The bar is high: a strong benchmark
+plus news volume. The answer will be: text adds very little, and a flexible benchmark adds more.}
+\end{frame}
+
+% 2 ------------------------------------------------------------------------------------------------
+\begin{frame}{Why it is hard}
+\begin{itemize}
+\item Volatility is persistent: past volatility, VIX and earnings dates already explain a lot.
+\item Text has to add \emph{on top} of that, and on top of how much news there is.
+\item News and pretrained language models make look-ahead easy to get wrong.
+\end{itemize}
+\note{Three reasons. The benchmark is strong, news volume is itself informative, and with text or
+LLMs it is easy to let future information in. Much of the project is about not doing that.}
+\end{frame}
+
+% 3 ------------------------------------------------------------------------------------------------
+\begin{frame}{Data}
+\begin{itemize}
+\item Point-in-time S\&P 500 members, 2010--2023: \NFirmWeeks{} firm-weeks, about \FirmsPerWeek{} firms a week.
+\item RavenPack Dow Jones headlines: \NHeadlinesM{} million after filters; firm names, tickers, years and dates masked.
+\item Target: log realized volatility of week $W$; everything used is known before Monday 00:00.
+\item Test years 2019--2023: \NTest{} firm-weeks.
+\end{itemize}
+\note{CRSP daily returns, IBES and Compustat earnings dates, VIX from FRED. Headlines: relevance at
+least 90, company entities, a novelty rule, exact duplicates dropped. Masking replaces the focal firm's
+names with a token, so a model cannot simply recognize the company.}
+\end{frame}
+
+% 4 ------------------------------------------------------------------------------------------------
+\begin{frame}{Design: one ladder, one benchmark}
+\begin{itemize}
+\item R1 benchmark (OLS): HAR volatility, returns, size, turnover, industry, VIX, earnings timing.
+\item R2 = R1 + news volume: the reference for every text rung.
+\item Text rungs on R2's residuals: R3 dictionary, R4 tf-idf, R6 sentence embeddings,
+      \placeholder{R7 LLM labels}, R8 all blocks.
+\item Network: R10b (benchmark features only) and R10 (+ embeddings).
+\item Walk-forward: train through $Y-3$, tune on $Y-2..Y-1$, forecast $Y$, no refit.
+\end{itemize}
+\note{Every text rung goes through the same walk-forward and the same tests. Residual approach: the
+benchmark is never penalized; the text model only explains what R2 misses.}
+\end{frame}
+
+% 5 ------------------------------------------------------------------------------------------------
+\begin{frame}{Keeping it honest}
+\begin{itemize}
+\item Canary: scramble everything after a cutoff; forecasts dated before it must not move (max change 0, every rung).
+\item Within-firm placebos: shuffle each firm's text across its own news weeks (\PlaceboN{} permutations).
+\item Power check: the test detects gains of about \MDGIndep{} (firm-specific signal) to \MDGCommonHi{} (partly market-wide).
+\item Masking audit: short and fused names added after an audit; leftover own-firm name headlines \LeftoverBefore{} $\to$ \LeftoverAfter{}.
+\end{itemize}
+\note{The placebo keeps each firm's vocabulary and breaks the timing, so it nets out identity effects.
+The power check says the small gains below are measured, not missed.}
+\end{frame}
+
+% 6 ------------------------------------------------------------------------------------------------
+\begin{frame}{The benchmark is strong}
+\begin{itemize}
+\item R1 cuts the squared error of each firm's own historical mean by \ROneCut{} out of sample (R$^2_{OOS}$ \ROneOOS).
+\item Adding news volume (R2) changes nothing: \RTwoVsROne{} vs R1.
+\end{itemize}
+\note{This is the bar. Everything after this is measured as a share of R2's mean squared error.}
+\end{frame}
+
+% 7 ------------------------------------------------------------------------------------------------
+\begin{frame}{Q1: classic text (tf-idf)}
+\begin{columns}
+\column{0.48\textwidth}
+\begin{itemize}\small
+\item Gain over R2: \RfourGain{} of squared error, Clark-West $t$ = \RfourT.
+\item Within-firm placebos: \PlaceboRankGain{} of \PlaceboTotal{} on gain, \PlaceboRankT{} of \PlaceboTotal{} on $t$.
+\item Statistically significant but economically tiny; weak evidence for a timely-news part.
+\item Before the masking fix: \RfourGainPre{} ($t$ \RfourTPre), \PlaceboRankGainPre{} of \PlaceboTotal.
+\item Dictionary (R3): \RthreeGain.
+\end{itemize}
+\column{0.52\textwidth}
+\includegraphics[width=\linewidth]{placebo_R4.png}
+\end{columns}
+\note{tf-idf adds a statistically significant but economically tiny gain over R2. Against 20
+within-firm placebos it ranks first on gain but third on the t, so the evidence for a timely-news
+component is weak; much of the signal reflects each firm's usual vocabulary.}
+\end{frame}
+
+% 8 ------------------------------------------------------------------------------------------------
+\begin{frame}{Embeddings, stacking and the LLM}
+\begin{columns}
+\column{0.45\textwidth}
+\begin{itemize}\small
+\item MiniLM embeddings (R6): \RsixGain{} ($t$ \RsixT, n.s.).
+\item R8 (no LLM): \ReightNoLLMGain{} ($t$ \ReightNoLLMT).
+\item \placeholder{Q2: R7 vs R2: \RsevenGain{} ($t$ \RsevenT)}
+\item \placeholder{Q3: R7 vs R4; R7u diagnostic: \RsevenUGain}
+\item \placeholder{Recognition probe: \ProbeShare{} named correctly}
+\end{itemize}
+\column{0.55\textwidth}
+\includegraphics[width=\linewidth]{gain_by_rung.png}
+\end{columns}
+\note{The text rungs alone, on their own scale (the networks are on the next slide). Embeddings shrink to the benchmark in the 2019--2022 fits. The LLM rows are placeholders: they are
+filled only if the LLM runs; otherwise they read "not run (no API access)".}
+\end{frame}
+
+% 9 ------------------------------------------------------------------------------------------------
+\begin{frame}{What does help: non-linearity}
+\begin{columns}
+\column{0.45\textwidth}
+\begin{itemize}\small
+\item Network on the benchmark's own features (R10b): \RtenBGain{} over R2.
+\item Adding embeddings (R10): \RtenGain{}, significantly worse than R10b (Diebold-Mariano $t$ = \RtenDM).
+\item In earnings weeks R10b gains \RtenBEarn.
+\end{itemize}
+\column{0.55\textwidth}
+\includegraphics[width=\linewidth]{gain_nn.png}
+\end{columns}
+\note{The largest gain in the project comes from letting the benchmark features interact, not from
+text. Adding embeddings to the network hurts it.}
+\end{frame}
+
+% 10 -----------------------------------------------------------------------------------------------
+\begin{frame}{Robustness and an exploratory look}
+\begin{columns}
+\column{0.5\textwidth}
+\begin{itemize}\small
+\item tf-idf by subsample: earnings weeks \RfourEarn, 2020 \RfourTwentyTwenty, excluding 2020 \RfourExTwenty.
+\item Exploratory (post hoc): after a prior-week return in the bottom 5\%, tf-idf gains \RfourShockA{} ($t$ \RfourShockTA); top 5\% absolute: \RfourShockB{} ($t$ \RfourShockTB). Against the same \PlaceboN{} placebos it ranks \ShockPlaceboRankGainA{} and \ShockPlaceboRankGainB{} of \PlaceboTotal{} on gain.
+\item Leverage effect: slope on a negative weekly return \NegSlopeEarly{} (2019--2022 fits), \NegSlopeLast{} (2023).
+\end{itemize}
+\column{0.5\textwidth}
+\includegraphics[width=\linewidth]{gain_by_year.png}
+\end{columns}
+\note{Text helps least exactly when volatility news matters most: earnings weeks and 2020. The shock
+weeks were chosen after seeing the main results, so they are exploratory and not a headline.}
+\end{frame}
+
+% 11 -----------------------------------------------------------------------------------------------
+\begin{frame}{Takeaways and limitations}
+\begin{itemize}
+\item With a strong benchmark, what headlines say adds little; how much news there is adds nothing.
+\item Non-linearity in the benchmark matters far more than any text.
+\item Limits: weekly volatility from at most 5 returns; S\&P 500 only; coverage shifts; masking leaves
+      some markers (two-letter tickers, initials); \placeholder{closed LLM, recognition from content}.
+\item Future work: chronologically consistent LLMs trained only on text available at each date.
+\end{itemize}
+\note{Look-ahead from pretraining can only inflate apparent text gains, so it cannot explain the null
+results. ChronoBERT and ChronoGPT (He, Lv, Manela and Wu, JFE 2026) would avoid it.}
+\end{frame}
+
+\end{document}

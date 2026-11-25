@@ -3,7 +3,8 @@ has written them.
 
   python jobs/make_figures.py
 
-Writes results/figures/: gain_by_rung.png, gain_by_year.png, placebo_R4.png, top_terms_R4_last_fit.png.
+Writes results/figures/: gain_by_rung.png (benchmark and text rungs), gain_nn.png (the networks, on their own
+scale: about 100 times the text gains), gain_by_year.png (text rungs), placebo_R4.png, top_terms_R4_last_fit.png.
 LLM rungs (R7, R7u) are not drawn until they exist.
 """
 import os, sys
@@ -22,11 +23,14 @@ LABELS = {'R1': 'R1 benchmark (no news volume)', 'R3': 'R3 dictionary', 'R4': 'R
 def main():
     m = pd.read_csv(os.path.join(RES, 'metrics.csv'), dtype={'period': str})
     pooled = m[m['period'] == 'pooled'].set_index('rung')['gain_vs_r2']
-    rungs = [r for r in LABELS if r in pooled.index]
     period = f"{SPEC['test_years'][0]}-{SPEC['test_years'][-1]}"
-    print(figures.gain_by_rung(pooled[rungs].to_numpy(), [LABELS[r] for r in rungs], os.path.join(FIG, 'gain_by_rung.png'),
-                               period, note='LLM rungs (R7, R7u) pending'))
-    four = ['R4', 'R6', 'R8noLLM', 'R10']
+    text = [r for r in ['R1', 'R3', 'R4', 'R4en', 'R6', 'R8noLLM'] if r in pooled.index]
+    print(figures.gain_by_rung(pooled[text].to_numpy(), [LABELS[r] for r in text], os.path.join(FIG, 'gain_by_rung.png'),
+                               period, note='benchmark and text rungs (LLM rungs pending)'))
+    nn = [r for r in ['R10b', 'R10'] if r in pooled.index]
+    print(figures.gain_by_rung(pooled[nn].to_numpy(), [LABELS[r] for r in nn], os.path.join(FIG, 'gain_nn.png'),
+                               period, note='neural networks (scikit-learn MLP)'))
+    four = ['R4', 'R4en', 'R6', 'R8noLLM']
     print(figures.gain_by_year(m, four, [LABELS[r] for r in four], os.path.join(FIG, 'gain_by_year.png')))
     perms = pd.read_csv(os.path.join(RES, 'p4_placebo_R4.csv'), dtype={'period': str})
     print(figures.placebo_strip(perms.loc[perms['period'] == 'pooled', 'gain_vs_r2'], pooled['R4'], os.path.join(FIG, 'placebo_R4.png')))
