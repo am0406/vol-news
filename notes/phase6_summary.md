@@ -34,11 +34,7 @@ Its CW t ranks 3rd of 21 both times (placebo t's 1.39-5.96 after). So the leftov
 what the placebos picked up as a firm marker; with them masked, the placebo gains fall and the real
 gain sits above all of them, though it is smaller.
 
-**Q1 wording needs your second look:** the wording you approved was written for the pre-fix numbers
-("placebo-matched: mostly firm vocabulary"). Proposed update: "tf-idf beats R2 by 0.039% of R2's error
-(CW t 4.20). The gain beats all 20 within-firm placebos (permutation p = 1/21, about 0.05), but its
-Clark-West t ranks only 3rd of 21, and it is negative in 2020 and in earnings weeks: a small gain, part
-of it from what the week's news says, much of it from each firm's usual vocabulary."
+**Q1 (wording decided by the student, 2026-11-24):** "tf-idf adds a statistically significant but economically tiny gain over R2 (0.039% of squared error; Clark-West t 4.20). Against 20 within-firm placebos it ranks 1st of 21 on gain but 3rd on the Clark-West t, so the evidence for a timely-news component is weak; much of the signal reflects each firm's usual vocabulary." (Before the masking fix: +0.051%, Clark-West t 4.38, 2nd of 21 on gain and 3rd on the t.)
 
 R10 vs R10b: R10 (+1.35%) is still significantly worse than R10b (+3.52%): DM t -3.55 (before -3.86).
 The network's top-edge years are reported as they are (no further widening, your decision).
@@ -97,13 +93,11 @@ run afterwards: aliases_derived.csv holds 1,450 fused and 222 short rows, none d
 name; all 1,557 remaining own-firm leftovers fall in weeks up to the name's valid_from.
 
 ## For the student
-- Q1 wording: please confirm the updated wording above (the numbers changed after the fix).
-- Remaining focal-firm markers outside the fix's scope: two-letter tickers left bare by the frozen
-  short-ticker rule (MU for Micron: 90% of its leftover headlines are Micron's own; WM for Waste
-  Management: 76%) and initials (HJ for H.J. Heinz: 92%). All three are in R4's top terms. Options:
-  keep the frozen ticker rule and disclose it, or extend masking again (bare two-letter tickers of
-  the focal firm, case-sensitive, and initials) with another full rebuild (about 6 hours). Not done:
-  it changes a frozen rule.
+- Remaining focal-firm markers (decided: keep the frozen short-ticker rule, no rebuild; disclosed in
+  Known limitations): bare two-letter tickers MU (Micron; 90% of its leftover headlines are Micron's own)
+  and WM (Waste Management; 76%), and the initials HJ (H.J. Heinz; 92%). All three are among R4's top
+  terms. The within-firm placebo keeps each firm's vocabulary, so identity effects like these are netted
+  out of the placebo comparison.
 - Hand labels: the blind sheet was redrawn from the fixed documents (same 1,000 firm-weeks, same
   first 100). Please label from the new results/private/hand_label_sheet.md.
 - results-freeze tag waits for your LLM decision.

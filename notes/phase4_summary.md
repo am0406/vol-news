@@ -2,6 +2,7 @@
 
 Note (later on 2026-11-24): the text-rung numbers below are from before the masking fix (decisions.md
 Section C). The rerun numbers, and both side by side, are in notes/phase6_summary.md.
+Q1 as decided by the student after the fix: "tf-idf adds a statistically significant but economically tiny gain over R2 (0.039% of squared error; Clark-West t 4.20). Against 20 within-firm placebos it ranks 1st of 21 on gain but 3rd on the Clark-West t, so the evidence for a timely-news component is weak; much of the signal reflects each firm's usual vocabulary."
 
 Date: 2026-11-24. Same walk_forward and evaluate as R1 / R2; test years 2019-2023, 128,350 firm-weeks.
 

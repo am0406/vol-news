@@ -15,8 +15,9 @@ Numbers are aggregates from results/*.csv; [LLM] = placeholder, filled only if t
    change 0), within-firm placebos, power check, leakage auditor.
 6. **The benchmark is strong** - R1 R2_OOS 0.383 vs the firm-mean forecast; news volume adds nothing
    (-0.03%).
-7. **Q1: classic text** - tf-idf +0.039% (CW t 4.20); beats all 20 placebos on gain, 3rd on CW t
-   (figure placebo_R4.png); before the masking fix +0.051%, rank 2 of 21. Dictionary -0.10%.
+7. **Q1: classic text** - statistically significant but economically tiny: tf-idf +0.039% (CW t 4.20);
+   1st of 21 vs within-firm placebos on gain, 3rd on CW t (placebo_R4.png): weak evidence for a timely-news
+   component, much of it firm vocabulary. Before the masking fix +0.051%, 2nd of 21. Dictionary -0.10%.
 8. **Embeddings and stacking** - MiniLM +0.017% (n.s.), R8 (no LLM) +0.013%; figure gain_by_rung.png.
    [LLM: Q2 R7 vs R2; Q3 R7 vs R4; R7u masking diagnostic.]
 9. **What does help: non-linearity** - network on the benchmark alone +3.52%; adding embeddings to it

@@ -10,8 +10,7 @@ access)" per the frozen API-fallback rule.
   is?
 - Answer in one paragraph: the benchmark already cuts the squared forecast error of each firm's
   historical average by 38% out of sample (R2_OOS 0.383); every text representation adds at most about 0.04% of the
-  benchmark's mean squared error; the best of them (tf-idf) beats all 20 of its placebos but is small and
-  fails exactly in earnings weeks and 2020 [Q1 wording to be confirmed by the student]. [LLM: Q2,
+  benchmark's mean squared error. Q1: "tf-idf adds a statistically significant but economically tiny gain over R2 (0.039% of squared error; Clark-West t 4.20). Against 20 within-firm placebos it ranks 1st of 21 on gain but 3rd on the Clark-West t, so the evidence for a timely-news component is weak; much of the signal reflects each firm's usual vocabulary." (Before the masking fix: +0.051%, Clark-West t 4.38, 2nd of 21 on gain and 3rd on the t.) It also fails exactly in earnings weeks and 2020. [LLM: Q2,
   Q3 sentence.] A flexible network on the benchmark's own features gains far more (3.5%) than any text.
 - Contribution: one ladder from word counts to sentence embeddings [and LLM reading], every rung on top
   of the same benchmark, the same walk-forward and the same tests, with placebos and a look-ahead canary.
@@ -64,12 +63,16 @@ access)" per the frozen API-fallback rule.
 - Top tf-idf terms of the last refit (Figure 4, top_terms_R4_last_fit.png): trading resumptions and
   target cuts raise predicted volatility; deals, "hot stock" and store sales lower it. After the masking
   fix the focal-firm names are gone; left are sources (MarketWatch, Barron's), two bare two-letter tickers
-  (MU, WM) and initials (HJ) outside the frozen ticker rule [student decision pending].
+  (MU, WM) and initials (HJ) outside the frozen ticker rule (kept and disclosed: student decision).
 - Slope on negative weekly returns by test year (p6_negative_return_slope.csv): the leverage effect,
   and the 2020 crash weeks entering the training window.
 - MiniLM cutoff check: uninformative here (R6 = R2 in the 2019-2022 fits).
 
 ## 6. Limitations and conclusion (0.75 page)
+- Remaining identity markers under the frozen short-ticker rule: bare two-letter tickers MU (Micron; 90%
+  of its leftover headlines are Micron's own) and WM (Waste Management; 76%), and the initials HJ (H.J.
+  Heinz; 92%), all among tf-idf's top terms. The within-firm placebo keeps each firm's vocabulary, so such
+  identity effects are netted out of the placebo comparison.
 - Masking was extended after the Phase 6 audit to short and fused company names (Micron, ExxonMobil;
   decisions.md Section C), with results before and after the fix reported (Section 5).
 - From decisions.md "Known limitations": earnings dates as scheduled, weekly volatility from at most 5
