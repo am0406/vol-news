@@ -81,8 +81,14 @@ test firm-weeks); (b) its absolute value in the top 5% (6,455). Saved forecasts,
 shock rows): size 0.062 and 0.056; 80%-power gain about 0.09%-0.17% of R2's MSE. Plain reading: after
 a large prior-week move, tf-idf's gain is about ten times its full-sample gain and well above what the
 test can detect, while embeddings and the dictionary add nothing; R10 is again below R10b, but not
-significantly within these small subsets. Caveats: post hoc, no placebo for these subsets, and two
-overlapping definitions of one idea.
+significantly within these small subsets.
+
+Shock-week placebo (exploratory; Section C, logged before computing; results/p6_shock_weeks_placebo*.csv):
+the 20 saved R4 placebo forecasts on the same two definitions. The real R4 ranks 1st of 21 on gain and
+on the Clark-West t in both. (a): every placebo loses to R2 (best -0.23%, placebo t at most 0.01)
+while the real gain is +0.48%; (b): the best placebo gains +0.46% (t 3.12) against the real +0.51%
+(t 3.57), so in (b) much of the gain is again firm vocabulary. Caveats: post hoc, two overlapping
+definitions of one idea, and about 6,200-6,500 firm-weeks each.
 
 ## Checks
 Canaries: ALL CANARIES PASS (every block and rung at 2020-06-01 and 2022-03-07; the network canary
@@ -91,6 +97,9 @@ reran on commit f77efb9, max change 0). Tests: all pass. Lint: 0 blocking. Leaka
 weeks use ret_w only; the shock power check calibrates on 2017-2018 errors). Its two output checks,
 run afterwards: aliases_derived.csv holds 1,450 fused and 222 short rows, none dated before its source
 name; all 1,557 remaining own-firm leftovers fall in weeks up to the name's valid_from.
+Wrap-up audit (Q1 wording, marker disclosure, shock-week placebo): **VERDICT: CLEAN**. Its output
+checks, run afterwards: the 20 placebo forecast files are from the post-fix rerun (written 15:50-17:46)
+and none has a missing forecast on the evaluation rows.
 
 ## For the student
 - Remaining focal-firm markers (decided: keep the frozen short-ticker rule, no rebuild; disclosed in
