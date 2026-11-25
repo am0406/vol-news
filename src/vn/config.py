@@ -138,7 +138,11 @@ LLM = {
         'H0': {'model': 'claude-haiku-5-5', 'max_tokens': 200, 'thinking': {'type': 'disabled'},
                'effort': 'low'},
         'H1': {'model': 'claude-haiku-5-5', 'max_tokens': 1024, 'thinking': None, 'effort': 'low'},
+        # Recognition probe (notes/llm_probe_v1.md; Section C 2026-11-24): H1's settings, its own name
+        # so its tokens never enter H0 / H1 cost projections
+        'P': {'model': 'claude-haiku-5-5', 'max_tokens': 1024, 'thinking': None, 'effort': 'low'},
     },
+    'probe': {'n': 200, 'arm': 'P'},
     # Batch prices, $ per million tokens (input, output): 50% of the standard rate; Haiku 5.5's rate
     # is for prompts up to 100K tokens. Thinking tokens are billed as output.
     'batch_price': {'claude-haiku-5-5': (0.05, 0.25)},

@@ -1,0 +1,148 @@
+"""Recognition probe (notes/llm_probe_v1.md) and the pilot job's ready / run / report, on SYNTHETIC
+documents with a fake Batches client: nothing is sent, no key is read.
+Run: .venv/bin/python -m pytest tests/test_probe.py -v
+"""
+import json, os
+from types import SimpleNamespace
+import pandas as pd, pytest
+
+from vn.config import SPEC
+from vn import llm
+from vn.docs import build_docs
+from vn.synth import make_synthetic_raw
+import llm_label, llm_pilot
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+GOOD = json.dumps({'events': ['labor'], 'uncertainty': 1, 'tone': 0, 'material': 1, 'pending': False})
+
+
+@pytest.fixture(scope='module')
+def raw():
+    return make_synthetic_raw(SPEC['seed'], SPEC)
+
+
+@pytest.fixture(scope='module')
+def docs(raw):
+    return build_docs(raw, SPEC)[0]
+
+
+def result(cid, text, kind='succeeded', stop='end_turn'):
+    msg = {'content': [{'type': 'text', 'text': text}], 'stop_reason': stop, 'usage': {'input_tokens': 300, 'output_tokens': 30}}
+    return {'custom_id': cid, 'result': {'type': kind, **({'message': msg} if kind == 'succeeded' else {})}}
+
+
+def test_probe_prompt_matches_the_spec_and_has_no_dates():
+    spec = open(os.path.join(ROOT, 'notes', 'llm_probe_v1.md')).read()
+    quoted = ' '.join(l[2:].strip() for l in spec.split('System:\n', 1)[1].split('\n\nUser:', 1)[0].splitlines())
+    assert ' '.join(llm.PROBE_SYSTEM.split()) == quoted
+    assert not llm.DATE_LIKE.search(llm.PROBE_SYSTEM)
+
+
+def test_probe_requests_use_the_r7_selection(docs):
+    keys = docs[['week_start', 'permno']].drop_duplicates().head(12).reset_index(drop=True)
+    sample = keys.assign(order=range(12, 0, -1))                           # order 1 = the last key
+    reqs = llm.probe_requests(docs, sample, SPEC['llm']['arms']['P'], 40, 5)
+    first = keys.iloc[-1]
+    assert len(reqs) == 5 and reqs[0]['custom_id'] == f"{first.permno}_{first.week_start:%Y%m%d}_probe"
+    lab = llm.requests_for_docs(docs.merge(keys.iloc[[-1]]), SPEC['llm']['arms']['H1'], 'm', 40)[0]
+    assert reqs[0]['params']['messages'] == lab['params']['messages']      # same masked headlines
+    assert reqs[0]['params']['system'] == llm.PROBE_SYSTEM
+    assert set(reqs[0]['params']['output_config']['format']['schema']['properties']) == {'company', 'ticker'}
+
+
+def test_score_probe(raw):
+    a = raw['aliases']
+    p = int(a['permno'].iloc[0])
+    name = a[(a['permno'] == p) & (a['rule'] == 'name')]['alias'].iloc[0]
+    tic = {p: {'ABCD'}}
+    recs = [result(f'{p}_20150105_probe', json.dumps({'company': name, 'ticker': 'zzz'})),
+            result(f'{p}_20150112_probe', json.dumps({'company': 'Someone Else Inc', 'ticker': '$abcd'})),
+            result(f'{p}_20150119_probe', json.dumps({'company': 'unknown', 'ticker': 'Unknown'})),
+            result(f'{p}_20150126_probe', json.dumps({'company': 'Other Co', 'ticker': 'XYZ'})),
+            result(f'{p}_20150202_probe', 'not json'),
+            result(f'{p}_20150209_probe', '', kind='errored')]
+    s = llm.score_probe(pd.DataFrame([llm.parse_probe(r) for r in recs]), a, tic)
+    assert list(s['correct']) == [True, True, False, False, False, False]
+    assert list(s['unknown']) == [False, False, True, False, False, False]
+    summ = llm.probe_summary(s)
+    assert summ['share_correct'] == pytest.approx(2 / 6) and summ['share_wrong'] == pytest.approx(1 / 6)
+    assert summ['share_not_answered'] == pytest.approx(2 / 6)
+
+
+def test_cost_estimate_counts_characters(docs):
+    chars = llm.input_chars(docs, 40)
+    assert len(chars) == docs.groupby(['week_start', 'permno']).ngroups
+    n, tin, tout, usd = llm.estimate_cost(chars, 'x' * 400, 200, 'claude-haiku-5-5', SPEC['llm']['batch_price'])
+    assert n == len(chars) and tin == pytest.approx((chars.sum() + 400 * n) / 4) and tout == 200 * n
+    assert usd == pytest.approx(llm.cost(tin, tout, 'claude-haiku-5-5', SPEC['llm']['batch_price']))
+
+
+# ---- the pilot job end to end with a fake client -------------------------------------------------------
+class FakeBatches:
+    def __init__(self, answer):
+        self.answer, self.created = answer, {}
+    def create(self, requests):
+        bid = f'msgbatch_{len(self.created)}'
+        self.created[bid] = requests
+        return SimpleNamespace(id=bid, processing_status='ended')
+    def retrieve(self, bid):
+        return SimpleNamespace(id=bid, processing_status='ended')
+    def results(self, bid):
+        return [SimpleNamespace(to_dict=lambda r=r: self.answer(r)) for r in self.created[bid]]
+
+
+@pytest.fixture
+def pilot_env(raw, docs, tmp_path, monkeypatch):
+    """A small pilot (40 firm-weeks, 10 hand labels, probe of 8) in tmp_path; key reported as set."""
+    cfg = {**SPEC['llm'], 'pilot': {**SPEC['llm']['pilot'], 'n': 40, 'n_hand': 10, 'years': (2010, 2023)},
+           'probe': {'n': 8, 'arm': 'P'}}
+    spec = {**SPEC, 'llm': cfg}
+    for name, sub in [('PILOT', 'pilot'), ('PRIVATE', 'private'), ('RESULTS', 'results'), ('BASE', 'llm')]:
+        os.makedirs(tmp_path / sub, exist_ok=True)
+        monkeypatch.setattr(llm_pilot, name, str(tmp_path / sub))
+    os.makedirs(tmp_path / 'data' / 'interim'), os.makedirs(tmp_path / 'data' / 'clean')
+    raw['aliases'].to_csv(tmp_path / 'data' / 'interim' / 'aliases.csv', index=False)
+    raw['aliases'].head(0).to_csv(tmp_path / 'data' / 'interim' / 'aliases_derived.csv', index=False)
+    raw['info'].to_parquet(tmp_path / 'data' / 'clean' / 'info.parquet')
+    docs.to_parquet(tmp_path / 'docs.parquet')
+    monkeypatch.setattr(llm_pilot, 'ROOT', str(tmp_path))
+    monkeypatch.setattr(llm_pilot, 'DOCS', str(tmp_path / 'docs.parquet'))
+    monkeypatch.setattr(llm_pilot, 'SPEC', spec)
+    monkeypatch.setattr(llm_pilot, 'key_is_set', lambda: True)
+    sample = llm_pilot.make_sample(docs, cfg, SPEC['seed'], str(tmp_path / 'pilot'), str(tmp_path / 'private'))
+    return cfg, sample, tmp_path
+
+
+def fill_hand(tmp_path, n):
+    rows = [{'hand_id': llm.hand_id(k), 'events': 'labor', 'uncertainty': 1, 'tone': 0, 'material': 1, 'pending': 'false'}
+            for k in range(1, n + 1)]
+    pd.DataFrame(rows).to_csv(tmp_path / 'private' / 'hand_labels.csv', index=False)
+
+
+def test_run_refuses_without_hand_labels(pilot_env):
+    cfg, _, tmp_path = pilot_env
+    client = SimpleNamespace(messages=SimpleNamespace(batches=FakeBatches(lambda r: None)))
+    with pytest.raises(SystemExit):
+        llm_pilot.run(client, cfg, str(tmp_path / 'llm'), str(tmp_path / 'ledger.csv'))
+    assert client.messages.batches.created == {}                         # nothing sent
+    assert (tmp_path / 'results' / 'p7_llm_cost_estimate.csv').exists()
+
+
+def test_run_submits_h0_h1_probe_and_reports(pilot_env, raw):
+    cfg, sample, tmp_path = pilot_env
+    fill_hand(tmp_path, 10)
+    names = raw['aliases'][raw['aliases']['rule'] == 'name'].drop_duplicates('permno').set_index('permno')['alias']
+    def answer(r):
+        cid = r['custom_id']
+        if cid.endswith('_probe'):
+            return result(cid, json.dumps({'company': names.get(int(cid.split('_')[0]), 'unknown'), 'ticker': 'unknown'}))
+        return result(cid, GOOD)
+    client = SimpleNamespace(messages=SimpleNamespace(batches=FakeBatches(answer)))
+    out = llm_pilot.run(client, cfg, str(tmp_path / 'llm'), str(tmp_path / 'ledger.csv'))
+    sent = [r['custom_id'] for reqs in client.messages.batches.created.values() for r in reqs]
+    assert len(sent) == 40 + 40 + 8 and sum(c.endswith('_probe') for c in sent) == 8
+    assert out['chosen_arm'] == 'H0' and out['hand_labels_valid'] == 10
+    assert out['probe_n'] == 8 and out['probe_share_correct'] == pytest.approx(1.0)
+    assert out['spend_usd'] > 0 and (tmp_path / 'results' / 'p7_llm_pilot.csv').exists()
+    again = llm_pilot.run(client, cfg, str(tmp_path / 'llm'), str(tmp_path / 'ledger.csv'))
+    assert len(client.messages.batches.created) == 3 and again['probe_n'] == 8   # nothing resent

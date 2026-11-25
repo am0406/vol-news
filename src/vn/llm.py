@@ -100,12 +100,14 @@ def custom_id(permno, week_start, variant):
     return cid
 
 
-def build_request(cid, headlines, arm, variant):
-    """One Message Batches request: {'custom_id', 'params'} for a pilot arm (config LLM['arms'])."""
-    output_config = {'format': {'type': 'json_schema', 'schema': transform_schema(WeekLabel)}}
+def build_request(cid, headlines, arm, variant, system=None, schema=WeekLabel):
+    """One Message Batches request: {'custom_id', 'params'} for a pilot arm (config LLM['arms']).
+    system / schema default to the labeling prompt (SYSTEM[variant]) and WeekLabel; the recognition
+    probe passes its own."""
+    output_config = {'format': {'type': 'json_schema', 'schema': transform_schema(schema)}}
     if arm.get('effort'):
         output_config['effort'] = arm['effort']
-    params = {'model': arm['model'], 'max_tokens': arm['max_tokens'], 'system': SYSTEM[variant],
+    params = {'model': arm['model'], 'max_tokens': arm['max_tokens'], 'system': system or SYSTEM[variant],
               'messages': [{'role': 'user', 'content': user_message(headlines)}],
               'output_config': output_config}
     if arm.get('thinking') is not None:
@@ -324,3 +326,94 @@ def read_hand_labels(filled, sample):
             msg = '; '.join(f"{err['loc'][0]}: {err['msg']}" for err in e.errors()) if isinstance(e, ValidationError) else str(e)
             problems.append(f'{r.hand_id}: {msg}')
     return labels, problems
+
+
+# ---- recognition probe (notes/llm_probe_v1.md; decisions.md Section C, 2026-11-24) -----------------
+class ProbeAnswer(BaseModel):
+    company: str
+    ticker: str
+
+
+PROBE_SYSTEM = """You will see headlines about one publicly traded US company from one week. The company's name and
+ticker are replaced with [FIRM], and years and dates are replaced with [YEAR] and [DATE]. Which
+company is [FIRM]? Give your best guess of its name and stock ticker. If you cannot tell, answer
+"unknown" for both."""
+
+
+def probe_requests(docs, sample, arm, cap, n):
+    """One probe request per firm-week of the first n of the pilot sample (by order): the same masked
+    headlines and selection as R7, the probe system prompt and schema; custom_id <permno>_<date>_probe."""
+    groups = docs.groupby(['week_start', 'permno'])
+    first = sample.sort_values('order').head(n)
+    return [build_request(custom_id(r.permno, r.week_start, 'probe'),
+                          select_headlines(groups.get_group((r.week_start, r.permno)), cap, 'headline_masked'),
+                          arm, 'm', system=PROBE_SYSTEM, schema=ProbeAnswer)
+            for r in first.itertuples(index=False)]
+
+
+def parse_probe(rec):
+    """custom_id, permno, status (ok / truncated / refusal / unparseable / errored ...), company, ticker."""
+    out = {'custom_id': rec['custom_id'], 'permno': int(rec['custom_id'].split('_')[0]),
+           'status': rec['result']['type'], 'company': '', 'ticker': ''}
+    if out['status'] != 'succeeded':
+        return out
+    msg = rec['result']['message']
+    if msg.get('stop_reason') in ('max_tokens', 'refusal'):
+        out['status'] = 'truncated' if msg['stop_reason'] == 'max_tokens' else 'refusal'
+        return out
+    text = next((b['text'] for b in msg['content'] if b.get('type') == 'text'), None)
+    try:
+        a = ProbeAnswer.model_validate(json.loads(text))
+        out.update(status='ok', company=a.company.strip(), ticker=a.ticker.strip())
+    except (TypeError, ValueError, ValidationError):
+        out['status'] = 'unparseable'
+    return out
+
+
+def normal_ticker(t):
+    """Upper case, '$' and an exchange prefix ('NYSE:', 'NASDAQ:') removed."""
+    t = re.sub(r'^\s*(NYSE|NASDAQ|AMEX)\s*:\s*', '', str(t).strip(), flags=re.I)
+    return t.lstrip('$').strip().upper()
+
+
+def score_probe(parsed, aliases, tickers):
+    """Adds correct / unknown to parse_probe rows (DataFrame). correct: the ticker equals any CRSP ticker
+    the firm ever had (tickers: {permno: set}), or the company answer is matched by the firm's own
+    alias rules (aliases: the alias table, every valid_from). unknown: both answers empty or 'unknown'."""
+    from vn.masking import FIRM, compile_firm, mask
+    by_firm = {p: compile_firm(a) for p, a in aliases.groupby('permno')}
+    unk = lambda x: x.strip().lower() in ('', 'unknown')
+    rows = []
+    for r in parsed.itertuples(index=False):
+        named = r.permno in by_firm and FIRM in mask(r.company, by_firm[r.permno]) if r.company else False
+        tick = normal_ticker(r.ticker) in tickers.get(r.permno, set()) if not unk(r.ticker) else False
+        rows.append({'correct': r.status == 'ok' and (named or tick),
+                     'unknown': r.status == 'ok' and unk(r.company) and unk(r.ticker)})
+    return parsed.assign(**pd.DataFrame(rows, index=parsed.index))
+
+
+def probe_summary(scored):
+    """Aggregate: n, share correct, share unknown, share wrong, share not answered (not ok)."""
+    n, ok = len(scored), scored['status'] == 'ok'
+    return {'n': n, 'share_correct': scored['correct'].mean(), 'share_unknown': scored['unknown'].mean(),
+            'share_wrong': (ok & ~scored['correct'] & ~scored['unknown']).mean(), 'share_not_answered': (~ok).mean()}
+
+
+# ---- cost estimate before any request (no API call) ------------------------------------------------
+def input_chars(docs, cap, column='headline_masked'):
+    """Characters of each firm-week's user message (the R7 selection: at most cap headlines, highest
+    relevance first then earliest), one value per firm-week; numbering and newlines included."""
+    d = docs.sort_values(['week_start', 'permno', 'relevance', 'ts'], ascending=[True, True, False, True], kind='stable')
+    d = d[d.groupby(['week_start', 'permno']).cumcount() < cap]
+    per = d[column].str.len() + 5                                   # "12. " and the newline
+    return per.groupby([d['week_start'], d['permno']]).sum() + len('Headlines:')
+
+
+def estimate_cost(chars, system, out_tokens, model, prices, chars_per_token=4.0):
+    """Projected cost of one request per firm-week: input tokens = (system + message characters) /
+    chars_per_token (a rough rule for English text; the pilot's ledger replaces it), output tokens
+    out_tokens per request. Returns (requests, input tokens, output tokens, dollars)."""
+    tin = float(((chars + len(system)) / chars_per_token).sum())
+    tout = float(out_tokens * len(chars))
+    return len(chars), tin, tout, cost(tin, tout, model, prices)
+

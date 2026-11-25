@@ -39,7 +39,7 @@ def test_system_prompt_and_schema_match_the_spec():
 
 def test_requests_follow_each_arm(docs):
     some = docs[docs['week_start'] < docs['week_start'].min() + pd.Timedelta(weeks=2)]
-    assert set(ARMS) == {'H0', 'H1'}                                  # no Sonnet arm (2026-11-24)
+    assert set(ARMS) == {'H0', 'H1', 'P'}            # no Sonnet arm (2026-11-24); P = recognition probe
     for arm in ['H0', 'H1']:
         reqs = llm.requests_for_docs(some, ARMS[arm], 'm', SPEC['llm']['max_headlines'])
         p = reqs[0]['params']
