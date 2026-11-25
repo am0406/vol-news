@@ -1,5 +1,7 @@
 # Overnight summary (Nov 24-25, 2026)
 
+(The previous overnight summary, Nov 24 morning, is in notes/overnight_summary_nov24_morning.md.)
+
 **Bottom line: the full LLM run did NOT start.** One gate failed by a hair: the projected full-run cost
 from the pilot's real tokens is **$35.17**, over the $35 limit. Every other gate passed. As the
 overnight rules say (decisions.md Section C, logged before any pilot result was read), I stopped and
