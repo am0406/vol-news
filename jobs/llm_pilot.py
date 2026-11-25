@@ -267,6 +267,7 @@ def main(argv=None):
         return ready(cfg)
     if a.cmd == 'run':
         import anthropic
+        load_dotenv(os.path.join(ROOT, '.env'))         # before the client is built: it reads ANTHROPIC_API_KEY
         try:
             return run(anthropic.Anthropic(max_retries=0), cfg)     # no automatic retries
         except (llm_label.CostCapExceeded, llm_label.UsageLimitStop) as e:

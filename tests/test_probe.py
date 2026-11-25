@@ -229,3 +229,15 @@ def test_n_hand_zero_reads_no_file(pilot_env):
     _, _, tmp_path = pilot_env
     (tmp_path / 'private' / 'hand_labels.csv').unlink()
     assert llm_pilot.check_hand(str(tmp_path / 'pilot'), str(tmp_path / 'private'), 0) == ({}, [])
+
+
+def test_main_run_loads_env_before_building_the_client(monkeypatch, tmp_path):
+    """The real client reads ANTHROPIC_API_KEY when it is built, so .env must be loaded first."""
+    import anthropic
+    order = []
+    monkeypatch.setattr(llm_pilot, 'load_dotenv', lambda *a, **k: order.append('env'))
+    monkeypatch.setattr(anthropic, 'Anthropic', lambda **k: order.append('client'))
+    monkeypatch.setattr(llm_pilot, 'run', lambda client, cfg: order.append('run'))
+    monkeypatch.setattr(llm_pilot, 'ROOT', str(tmp_path))
+    llm_pilot.main(['run'])
+    assert order[:3] == ['env', 'client', 'run']

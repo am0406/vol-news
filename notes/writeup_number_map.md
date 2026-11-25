@@ -145,10 +145,9 @@ results file, selection, where it is used. Gains are shares of R2's mean squared
 ## Notes
 - No result number is typed into the paper or the slides; a check: every digit outside a macro in
   either .tex file is a design constant above, a section or figure label, or a citation.
-- decisions.md (Section B "News volume", Known limitations) says the no-news share is "13-14% in
-  2018-2021"; p1_panel_overview.csv gives 12-16% by calendar year (2018 15.3%, 2019 15.8%,
-  2020 15.8%, 2021 12.4%). The paper uses the CSV values (\NoNewsLo, \NoNewsHi). For the student
-  to check: the decisions.md wording.
+- The no-news share for 2018-2021 is 12-16% by calendar year (p1_panel_overview.csv: 2018 15.3%,
+  2019 15.8%, 2020 15.8%, 2021 12.4%); decisions.md's earlier "13-14%" was a transcription slip,
+  corrected in Section C on 2026-11-24. The paper uses the CSV values (\NoNewsLo, \NoNewsHi).
 - p6_marker_shares.csv was added for the write-up (jobs/marker_shares.py): the MU / WM / HJ shares had
   been computed ad hoc in Phase 6 and were in no results file. Same measure (vn.diagnose.name_leftovers),
   same values as notes/phase6_summary.md.

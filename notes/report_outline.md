@@ -78,7 +78,7 @@ access)" per the frozen API-fallback rule.
 - Masking was extended after the Phase 6 audit to short and fused company names (Micron, ExxonMobil;
   decisions.md Section C), with results before and after the fix reported (Section 5).
 - From decisions.md "Known limitations": earnings dates as scheduled, weekly volatility from at most 5
-  returns, S&P 500 only, delisting returns ignored, RavenPack coverage shifts (no-news 13-14% in
+  returns, S&P 500 only, delisting returns ignored, RavenPack coverage shifts (no-news 12-16% in
   2018-2021), product names not maskable, LLM pretraining overlap [LLM only].
 - Masking is imperfect: even with names, tickers, years and dates hidden, distinctive events can be
   recognized from headline content. [LLM: recognition probe, share of 200 masked firm-weeks where the
