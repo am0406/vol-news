@@ -6,6 +6,7 @@
   python jobs/llm_pilot.py run           # the pilot: H0, H1 (1,000 firm-weeks) and the probe (200)
   python jobs/llm_pilot.py report        # thinking rule, H0-vs-H1 agreement, probe score, full-run cost
   python jobs/llm_pilot.py spot-check    # 20 random H0 answers outside H001-H100 (also run by `run`)
+  python jobs/llm_pilot.py gate          # the full run's pre-approval gates (Section C overnight rules)
   ready / run / report / check-hand take --n-hand N (default 0: hand labels deferred, Section C
   2026-11-24): use hand labels H001..H<N>. H001-H100 stay reserved: no AI answer for them is shown.
 
@@ -235,6 +236,33 @@ def report(cfg, base=BASE, ledger=llm_label.LEDGER):
     return out
 
 
+def label_spread(parsed):
+    """Degeneracy measures of one arm's pilot labels (ok answers): distinct event types, distinct
+    uncertainty values, and the share of firm-weeks covered by the single most common identical label."""
+    labs = [l for l in parsed['label'] if l is not None]
+    canon = pd.Series([json.dumps({**l, 'events': sorted(l['events'])}, sort_keys=True) for l in labs])
+    return {'n_labels': len(labs), 'event_types': len({e for l in labs for e in l['events']}),
+            'uncertainty_values': len({l['uncertainty'] for l in labs}),
+            'top_label_share': float(canon.value_counts(normalize=True).iloc[0]) if len(canon) else 1.0}
+
+
+def gate(cfg, out, base=BASE):
+    """The pre-approved full run's gates (Section C, 2026-11-24, overnight rules), from the pilot report
+    out and the cached H0 labels. Writes results/p7_llm_gate.csv; returns (all passed, table)."""
+    g, spread = cfg['gate'], label_spread(parsed_run(base, cfg, 'pilot_H0', llm.parse_record))
+    rows = [('H0 truncated + unparseable share', out['h0_bad_share'], '<=', g['max_bad_share']),
+            ('projected full-run cost, $ (pilot tokens, net of reuse)', out['full_run_projected_usd'], '<=', g['max_full_usd']),
+            ('distinct event types in H0 labels', spread['event_types'], '>=', g['min_event_types']),
+            ('distinct uncertainty values in H0 labels', spread['uncertainty_values'], '>=', g['min_uncertainty_values']),
+            ('share of the most common identical H0 label', spread['top_label_share'], '<=', g['max_top_label_share']),
+            ('recognition probe share correct', out['probe_share_correct'], '<=', g['max_probe_share'])]
+    t = pd.DataFrame(rows, columns=['gate', 'value', 'rule', 'limit'])
+    t['pass'] = [v <= lim if r == '<=' else v >= lim for v, r, lim in zip(t['value'], t['rule'], t['limit'])]
+    t.to_csv(os.path.join(RESULTS, 'p7_llm_gate.csv'), index=False)
+    LOG.info('full-run gates:\n' + t.to_string(index=False))
+    return bool(t['pass'].all()), t
+
+
 def hand_comparison(h0, h1, hand, cfg, lab):
     """Everything that needs hand labels: the frozen rule's verdict (it no longer sets the full-run arm),
     the H1 limitation flag and each arm's agreement with the hand labels with bootstrap intervals
@@ -251,7 +279,7 @@ def hand_comparison(h0, h1, hand, cfg, lab):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['sample', 'check-hand', 'ready', 'run', 'report', 'spot-check'])
+    ap.add_argument('cmd', choices=['sample', 'check-hand', 'ready', 'run', 'report', 'spot-check', 'gate'])
     ap.add_argument('--n-hand', type=int, default=SPEC['llm']['pilot']['n_hand_default'],
                     help='hand labels to use: H001..H<n> (0 = none, the default; at most the 100 on the sheet)')
     a = ap.parse_args(argv)
@@ -277,6 +305,8 @@ def main(argv=None):
         return report(cfg)
     if a.cmd == 'spot-check':
         return spot_check(cfg)
+    if a.cmd == 'gate':
+        return gate(cfg, report(cfg))[0]
     return check_hand(PILOT, PRIVATE, a.n_hand)
 
 

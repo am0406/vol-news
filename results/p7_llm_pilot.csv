@@ -1,0 +1,27 @@
+,value
+full_run_arm,H0
+hand_labels_valid,0
+hand_labels,"deferred (Section C, 2026-11-24)"
+h0_n,1000
+h0_truncated,0.0
+h0_unparseable,0.0
+h0_mean_input_tokens,1757.273
+h0_mean_output_tokens,59.996
+h1_n,1000
+h1_truncated,0.0
+h1_unparseable,0.0
+h1_mean_input_tokens,1758.273
+h1_mean_output_tokens,145.859
+h0_bad_share,0.0
+h0_bad_share_over_limit,False
+h0_vs_h1_events_micro_f1,0.8166429362442651
+h0_vs_h1_uncertainty_within1,1.0
+probe_n,200
+probe_share_correct,0.425
+probe_share_unknown,0.345
+probe_share_wrong,0.205
+probe_share_not_answered,0.025
+spend_usd,0.2466728
+full_run_requests,342958
+full_run_reused_from_pilot,1000
+full_run_projected_usd,35.1747060687

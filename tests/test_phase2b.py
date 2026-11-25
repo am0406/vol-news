@@ -322,7 +322,10 @@ def has_key():
     return os.path.exists(p) and re.search(r'^ANTHROPIC_API_KEY=\S+', open(p).read(), re.M) is not None
 
 
-@pytest.mark.skipif(not has_key(), reason='no ANTHROPIC_API_KEY in .env: live smoke test skipped')
+# Spends money (10 real requests, logged in the real ledger), so it never runs by default: opt in with
+#   VN_LIVE_SMOKE=1 .venv/bin/python -m pytest tests/test_phase2b.py -k live_smoke
+@pytest.mark.skipif(os.environ.get('VN_LIVE_SMOKE') != '1' or not has_key(),
+                    reason='live smoke test: set VN_LIVE_SMOKE=1 (and a key in .env) to run; it costs money')
 def test_live_smoke_h0_h1(tmp_path):
     from dotenv import load_dotenv
     import anthropic

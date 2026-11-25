@@ -1,98 +1,74 @@
-# Overnight summary (Nov 24, 2026, about 04:00-10:20)
+# Overnight summary (Nov 24-25, 2026)
 
-Every step of the queue finished. All work is committed and pushed. No LLM run was started, no package
-was installed beyond the nltk you approved earlier, and the frozen design was not changed: every
-addition is a dated Section C entry. results-freeze is not tagged.
+**Bottom line: the full LLM run did NOT start.** One gate failed by a hair: the projected full-run cost
+from the pilot's real tokens is **$35.17**, over the $35 limit. Every other gate passed. As the
+overnight rules say (decisions.md Section C, logged before any pilot result was read), I stopped and
+ran nothing else that costs money for the LLM. R7, Q2, Q3, the R7 placebo, R8 with the LLM and R10 with
+the LLM block are not built. results-freeze is not tagged.
 
-## What finished (commits, in order)
-1. **Phase 4.** The R4 placebos (20 permutations, 4 workers), R10b and R10 finished.
-   Commits: c181f62 (Phase 4); 43c0ebb and eb969ca (fixes after the audit).
-2. **Phase 5 without the LLM:** R6, R8 (no LLM), the MiniLM cutoff check and their canaries.
-   Commits: 8562c33 (code), d1581f2 (Phase 5).
-3. **Phase 6 without the LLM:** subsamples, top terms, the negative-return slope and private
-   example headlines. Commit: e1d93e8.
-4. **Write-up prep:** four figures in results/figures/ and the paper and slide outlines.
-   Commit: 7a08326.
+## What passed or failed
+Gates (results/p7_llm_gate.csv):
 
-## Key numbers in plain words (test years 2019-2023, 128,350 firm-weeks)
-**The benchmark is strong.** R1 cuts the squared error of each firm's own historical average by 38%.
-Adding how much news there is (R2) changes nothing (-0.03%).
+| Gate | Value | Rule | Pass |
+|---|---|---|---|
+| H0 truncated + unparseable share | 0.0% | <= 1% | yes |
+| Projected full-run cost (pilot tokens, net of the 1,000 reused answers) | $35.17 | <= $35 | **no** |
+| Distinct event types in H0 labels | 13 of 13 | >= 5 | yes |
+| Distinct uncertainty values | 5 (0-4) | >= 3 | yes |
+| Share of the most common identical label | 7.9% | <= 80% | yes |
+| Recognition probe share correct | 42.5% | <= 50% | yes |
 
-**Q1: classic text (R4, tf-idf).** It beats R2 by 0.051% of R2's error (Clark-West t 4.38). But the
-placebo matches it: shuffling each firm's tf-idf rows across its own news weeks keeps the firm and
-breaks the timing, and the real gain ranks only 2nd of 21. So most of R4's gain is each firm's typical
-vocabulary acting like a firm marker, not what the week's news says.
-- The elastic net agrees (+0.045%).
-- The dictionary (R3) loses 0.10%.
+Why the cost came out higher than the $29.68 estimate: the estimate counted headline characters / 4. The
+real input is 1,757 tokens per request against about 735 estimated, because the system prompt and the
+structured-output schema add tokens the character count missed. Of the $35.17, input is $30.05 and
+output $5.13 (60 output tokens per request).
 
-**Embeddings.**
-- R6 adds +0.02%, which is not significant. The validation data shrink it to nothing in the
-  2019-2022 fits.
-- R8 (no LLM) = R3 + R4 + R6 stacked: +0.02%, less than R4 alone.
-- The MiniLM cutoff check can't tell us anything this time, because R6 equals R2 in the 2019-2022
-  fits.
+## The pilot in plain words (results/p7_llm_pilot.csv; aggregates only)
+- **H0 (thinking off)**: every one of the 1,000 answers parsed; none truncated. H1 (thinking on): the
+  same. H1 uses about 2.4 times the output tokens.
+- **H0 vs H1 agree** well: events micro-F1 0.82, uncertainty within 1 point 100%.
+- **Labels are varied**: all 13 event types appear (most common: routine_other, macro_or_market_only,
+  analyst_action), uncertainty spans 0-4 (mostly 0-1), tone spans -2 to 2 (mostly 0 or +1).
+- **Spot check** (results/private/spot_check.md, 20 H0 answers outside H001-H100): labels look sensible.
+  On busy weeks H0 tends to tag too many event types (e.g. "management_change" for routine insider
+  trades). Worth a look before signing off.
+- **Recognition probe** (H1 settings, 200 masked firm-weeks): the model named the hidden company in
+  **42.5%**, said "unknown" in 34.5%, guessed wrong in 20.5%, and gave no usable answer in 2.5%. By year,
+  between 28% and 65%. The three marker firms (Micron, Waste Management, Heinz) appear 3 times in the
+  probe sample and were named all 3 times (too few to say more). Masking hides the name from text, but
+  the model recognizes many firms from content: this goes in the limitations.
+- Hand labels: deferred. H001-H100 stayed hidden: no AI answer for them appears in the spot check or in
+  probe_answers.csv.
 
-**A neural network on the benchmark's own features (R10b) beats R2 by 3.5%, positive every year.**
-Adding embeddings to the network (R10) cuts that to 1.1% and is significantly worse than R10b
-(Diebold-Mariano t -3.86). Non-linearity in the benchmark matters far more than any text.
+## Money spent
+- Pilot: **$0.2467** (H0 $0.103, H1 $0.124, probe $0.019).
+- **Unintended: $0.0009.** After the pilot, I ran the test suite to check the new gate code. A live smoke
+  test that runs whenever a key is present sent 10 real requests (5 through H0, 5 through H1). That broke
+  the "nothing else that costs money" rule. Fixed: the test now runs only with VN_LIVE_SMOKE=1.
+- Total in the ledger (results/logs/llm_cost.csv): **$0.2476** of the $100 cap.
 
-**Where text helps and where it doesn't.** tf-idf helps a little almost everywhere, but it hurts in
-earnings weeks (-0.47%) and in 2020, the moments when volatility news matters most.
+## Waiting for you
+1. **The full run.** It's blocked only by the $35 limit, overshot by $0.17 (0.5%).
+   - **Option A, recommended.** Raise the limit, say to $36, in a dated Section C entry, then tell me to
+     submit. Total LLM spend would then be about $35.4, far under the $100 cap. Once the run is collected,
+     everything in rule 4 needs no API call. The full run must start by Sat Nov 28, or the frozen
+     fallback applies.
+   - **Option B, cut the per-request input.** Prompt caching of the shared system prompt and schema might
+     lower the input cost. I have not checked whether a prompt this short is long enough to cache, and it
+     changes the requests: the pilot answers could no longer be reused, and amendment 6 would be needed.
+     Fewer headlines per week would be a design change (v2 and a new pilot). Not recommended.
+2. **The probe result (42.5%).** It's under your 50% gate, but large; decide how prominently to report it.
+3. **R7u** stays off tonight under either branch of your rule.
 
-**Power.** The test can detect gains down to about 0.005%-0.1% of R2's error, so these small gains
-are measured, not missed.
-
-## What failed or needed fixing (all fixed; nothing outstanding)
-**The leakage auditor found protocol issues four times. No look-ahead leak was ever found.**
-- **Phase 4, first run.** The network's penalty grid was never widened at an edge (Section B), and
-  the dictionary and tf-idf blocks had no block-level canary. Fixed: the ridge edge rule now applies
-  to the network, R10 and R10b were rerun, and block canaries were added.
-- **Phase 4, second run.** R6 and R8 had been run early, without a canary. The canary was added in
-  Phase 5.
-- **Phase 5, first run.** The check that the saved network canary still applies compared two commits
-  instead of the working tree. Fixed. The MiniLM split lacked a Section C entry and the summary
-  over-read it. Logged and reworded.
-- **Phase 5 second run and Phase 6: VERDICT CLEAN.**
-
-**Smaller problems.**
-- **Faster solver rejected.** It didn't reproduce the R4 forecasts to 1e-8 (difference 2.4e-5), so
-  scikit-learn's solver was kept.
-- **A git mistake of mine.** `git checkout vol.ipynb` threw away the notebook's freshly added
-  Phase 5 cells. They were re-applied from the script that wrote them. The only cost was one extra
-  25-minute notebook run.
-- **A "CANARY FAILED" message once in the Phase 6 run.** It came from a new untracked file in jobs/,
-  which correctly marked the saved network canary as out of date. No canary had actually failed. I
-  committed the file, reran the canary, and the notebook passed.
-
-**Check state now.** ALL CANARIES PASS, pytest passes, lint shows 0 blocking. vol.ipynb runs in about
-25 minutes; the canaries take most of it.
-
-## Decisions waiting for you (most urgent first)
-1. **The masking gap, before any full LLM run.** Short or fused company names survive masking in the
-   focal firm's own headlines. Share of each name's headlines that are about the focal firm:
-   Regeneron 85%, ExxonMobil 84%, Alexion 77%, Heinz 65%, Micron 61%. Options:
-   - (a) keep the frozen rules and disclose it;
-   - (b) add the alias forms and rebuild the documents, every block and every text rung, which is
-     about 4-5 hours of compute.
-   It affects R7 (masked) directly. Details are in notes/phase6_summary.md.
-2. **The LLM itself.** It needs the API key in .env, the Console spend limit, and your 100 hand labels
-   in results/private/hand_labels.csv (check them with `python jobs/llm_pilot.py check-hand`). The full
-   runs must start by **Sat Nov 28**, otherwise the frozen API-fallback rule applies (R8 = R3 + R4 + R6,
-   which is the R8 (no LLM) already run).
-3. **How to word Q1.** The gain is significant against R2 but matched by its placebo. My wording is in
-   notes/phase4_summary.md.
-4. **R8 block rescaling.** I rescaled each block to the same average squared column size and used one
-   penalty, because Section B is silent and its grid rationale points that way (Section C entry).
-   Keep it, or use one penalty on the unrescaled stack?
-5. **Elastic-net grid.** Section B fixes it (logspace(-5, 1)) but also says grids are widened at
-   edges. It has no effect so far, since R4en never chose an edge. Which rule holds?
-6. **The network still wants more shrinkage.** Even after widening, it picks the largest penalty
-   (top_still at alpha = 1) in 2-3 years. A wider grid would be a further design change.
-7. **The results-freeze tag**, after the LLM decision and any masking rebuild. The fresh-folder test
-   is due then too (it's a milestone).
-
-## Where to look
-- Phase summaries: notes/phase4_summary.md, phase5_summary.md, phase6_summary.md.
-- Every experiment: notes/results_log.md. Design changes: decisions.md Section C.
-- Figures: results/figures/. Outlines: notes/report_outline.md and notes/slides_outline.md.
-- Example headlines (private): results/private/r4_largest_corrections.md.
+## Also done tonight (before the pilot)
+- Paper draft (paper/paper.tex, 8 pages) and the number map (notes/writeup_number_map.md). The no-news
+  "13-14%" slip is corrected to 12-16% in Section C.
+- **The ".env," file.** It was committed by mistake. You rotated the key; I rewrote history and
+  force-pushed. On main, the freeze tag is unchanged, origin matches local, and the only .env-like file is
+  .env.example.
+- **Fresh-folder test**: passed. 90 cells ran with zero errors, and all canaries pass.
+- **The first pilot launch failed before sending anything.** The client was built before .env was loaded.
+  I fixed it and added a test.
+- **New gate code** (jobs/llm_pilot.py gate, label_spread) with a test. Tests pass; lint shows 0 blocking.
+  I did not run the leakage auditor tonight, because no pipeline, feature or evaluation code changed and
+  no R7 block exists yet.

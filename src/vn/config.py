@@ -165,6 +165,9 @@ LLM = {
     # least h1_margin_pp points of events micro-F1 is reported as a limitation. The full R7 run
     # reuses the pilot's cached H0 answers (jobs/llm_label.py submit --reuse pilot_H0).
     'full_run_arm': 'H0', 'full_run_reuse': ['pilot_H0'],
+    # Gates for the pre-approved full run (Section C, 2026-11-24, overnight rules)
+    'gate': {'max_bad_share': 0.01, 'max_full_usd': 35.0, 'min_event_types': 5, 'min_uncertainty_values': 3,
+             'max_top_label_share': 0.80, 'max_probe_share': 0.50},
     'api_fallback_deadline': '2026-11-28',        # no full run started by then -> R7, R7u not run
 }
 

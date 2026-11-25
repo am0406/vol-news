@@ -1,0 +1,7 @@
+gate,value,rule,limit,pass
+H0 truncated + unparseable share,0.0,<=,0.01,True
+"projected full-run cost, $ (pilot tokens, net of reuse)",35.1747060687,<=,35.0,False
+distinct event types in H0 labels,13.0,>=,5.0,True
+distinct uncertainty values in H0 labels,5.0,>=,3.0,True
+share of the most common identical H0 label,0.079,<=,0.8,True
+recognition probe share correct,0.425,<=,0.5,True

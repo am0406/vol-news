@@ -241,3 +241,18 @@ def test_main_run_loads_env_before_building_the_client(monkeypatch, tmp_path):
     monkeypatch.setattr(llm_pilot, 'ROOT', str(tmp_path))
     llm_pilot.main(['run'])
     assert order[:3] == ['env', 'client', 'run']
+
+
+def test_gate_and_label_spread(pilot_env):
+    """Overnight-rules gates (Section C, 2026-11-24): each rule and its direction."""
+    cfg, _, tmp_path = pilot_env
+    client = SimpleNamespace(messages=SimpleNamespace(batches=FakeBatches(lambda r: result(r['custom_id'], GOOD))))
+    cfg0 = {**cfg, 'pilot': {**cfg['pilot'], 'n_hand': 0}}
+    out = llm_pilot.run(client, cfg0, str(tmp_path / 'llm'), str(tmp_path / 'ledger.csv'))
+    spread = llm_pilot.label_spread(llm_pilot.parsed_run(str(tmp_path / 'llm'), cfg0, 'pilot_H0', llm.parse_record))
+    assert spread == {'n_labels': 40, 'event_types': 1, 'uncertainty_values': 1, 'top_label_share': 1.0}
+    ok, t = llm_pilot.gate(cfg0, out, str(tmp_path / 'llm'))
+    assert not ok and list(t['pass']) == [True, True, False, False, False, True]   # one identical label
+    ok, t = llm_pilot.gate(cfg0, {**out, 'full_run_projected_usd': 35.01}, str(tmp_path / 'llm'))
+    assert not t.set_index('gate')['pass'].iloc[1]                        # $35.01 > $35 fails
+    assert (tmp_path / 'results' / 'p7_llm_gate.csv').exists()
