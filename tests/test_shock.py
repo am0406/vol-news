@@ -36,3 +36,17 @@ def test_shock_metrics_report_cw_and_dm():
     assert r10['n'] == 60 and r10['n_weeks'] == 30 and np.isfinite(r10['cw_t'])
     assert r10['dm_test'] == 'DM vs R10b' and np.isfinite(r10['dm_t'])
     assert (out.loc[out['rung'] == 'R2', 'gain_vs_r2'] == 0).all()
+
+
+def test_shock_placebo_ranks_the_real_rung():
+    """A real rung halfway from R2 to y beats placebos that are R2 plus noise, on every subset."""
+    from vn.report import shock_placebo, shock_placebo_rank
+    p = panel(3)
+    rng = np.random.default_rng(4)
+    t = pd.DataFrame({'y': p['y'], 'R0': -4.0, 'R2': p['y'] + rng.normal(0, 0.5, len(p))}, index=p.index)
+    t['R4'] = 0.5 * t['R2'] + 0.5 * t['y']
+    perms = {k: pd.DataFrame({'yhat': t['R2'] + rng.normal(0, 0.05, len(p))}, index=p.index) for k in (1, 2, 3)}
+    sp = shock_placebo(t, shock_masks(p, SPEC['shock_weeks']), perms, 'R4')
+    assert len(sp) == 2 * 4 and set(sp['perm']) == {0, 1, 2, 3}
+    rank = shock_placebo_rank(sp)
+    assert (rank['rank_gain'] == 1).all() and (rank['rank_cw_t'] == 1).all() and (rank['n_placebos'] == 3).all()

@@ -252,6 +252,33 @@ def shock_metrics(table, masks, rungs, text_rungs, dm_pairs):
     return pd.DataFrame(rows)
 
 
+def shock_placebo(table, masks, perm_forecasts, rung):
+    """EXPLORATORY: each placebo permutation's gain vs R2 and Clark-West t on each shock subset, on the
+    evaluation table's rows (table: evaluate's table, with y, R0, R2 and the real rung), plus the real
+    rung's own row (perm 0)."""
+    t = table[['y', 'R0', 'R2', rung]].rename(columns={rung: 'P'})
+    rows = []
+    for k, f in [(0, None), *perm_forecasts.items()]:
+        tk = t if f is None else t.assign(P=f['yhat'].reindex(t.index).to_numpy())
+        m = shock_metrics(tk, masks, ['R2', 'P'], ['P'], [])
+        rows.append(m[m['rung'] == 'P'].assign(perm=k)[['subsample', 'perm', 'n', 'gain_vs_r2', 'cw_t']])
+    return pd.concat(rows, ignore_index=True)
+
+
+def shock_placebo_rank(placebo):
+    """Per shock subset: where the real rung (perm 0) ranks among the 1 + n permutations on gain and on
+    the Clark-West t (rank 1 = largest), and the placebos' mean and max."""
+    rows = []
+    for name, g in placebo.groupby('subsample', sort=False):
+        real, perms = g[g['perm'] == 0].iloc[0], g[g['perm'] != 0]
+        rows.append({'subsample': name, 'n_placebos': len(perms), 'real_gain': real['gain_vs_r2'],
+                     'rank_gain': int(1 + (perms['gain_vs_r2'] > real['gain_vs_r2']).sum()),
+                     'placebo_gain_mean': perms['gain_vs_r2'].mean(), 'placebo_gain_max': perms['gain_vs_r2'].max(),
+                     'real_cw_t': real['cw_t'], 'rank_cw_t': int(1 + (perms['cw_t'] > real['cw_t']).sum()),
+                     'placebo_cw_t_max': perms['cw_t'].max()})
+    return pd.DataFrame(rows).set_index('subsample')
+
+
 def shock_power_columns(metrics, curves, min_gain):
     """Adds the recalibrated power check to shock_metrics output: per subset, the test's size (null
     rows) and the smallest gain detected 80% of the time for each signal (min_gain: the

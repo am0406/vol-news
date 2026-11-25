@@ -113,6 +113,16 @@ def load_placebo(data_dir, rung, folder='placebo'):
     return out
 
 
+def load_placebo_forecasts(data_dir, rung, folder='placebo'):
+    """{k: forecasts indexed (week_start, permno)} of every saved permutation of jobs/placebo.py."""
+    d = os.path.join(data_dir, 'interim', folder, rung)
+    ks = sorted(int(f.split('_')[1]) for f in os.listdir(d) if f.endswith('_forecasts.parquet'))
+    out = {k: pd.read_parquet(os.path.join(d, f'perm_{k}_forecasts.parquet')).set_index(['week_start', 'permno']).sort_index()
+           for k in ks}
+    print(f'placebo forecasts {rung}: {len(out)} permutations')
+    return out
+
+
 def nn_canary_status(data_dir, repo_dir):
     """The saved network canary (jobs/nn_canary.py) and whether it still applies: True when it passed,
     ran on a clean tree, and the files under src/, checks/ and jobs/ NOW (working tree, untracked files
