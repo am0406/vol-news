@@ -118,3 +118,9 @@ Projected H0 full-run cost, net of the reused pilot answers: $29.68 (upper bound
 Checks: pytest 152 passed, 1 skipped; lint 0 blocking. The first audit found that a plain `submit`
 without `--reuse` would resend the pilot answers; fixed (reuse is now the default for a full H0 run,
 and reused ids are always skipped). Re-audit: **VERDICT: CLEAN**.
+
+## Fresh-folder test (Nov 24, 22:53-23:27)
+Run on commit c3657d5's vol.ipynb, src/ and checks/ (unchanged in 2aa0e20) in .fresh/20261124-225335 with a
+symlink to data/: 90 cells, **zero errors**, 2,028 seconds; ALL CANARIES PASS. (In a fresh folder the
+network-canary staleness check looks at the copied src/ only, so it cannot flag repo changes there; the
+main notebook's check is the one that counts.)
