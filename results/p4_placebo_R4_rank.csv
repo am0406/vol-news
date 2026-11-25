@@ -1,10 +1,10 @@
 ,value
 n_placebos,20.0
-real_gain,0.0005081309363137443
-rank_gain,2.0
-share_placebo_gain_ge_real,0.05
-placebo_gain_mean,-5.492909272424392e-05
-placebo_gain_max,0.0005395349800799
-real_cw_t,4.379494804607471
+real_gain,0.00039270371394728443
+rank_gain,1.0
+share_placebo_gain_ge_real,0.0
+placebo_gain_mean,-0.0001252556031803403
+placebo_gain_max,0.0002668906081835
+real_cw_t,4.2039897083643725
 rank_cw_t,3.0
-placebo_cw_t_max,5.584724267717112
+placebo_cw_t_max,5.958216934384992

@@ -1,55 +1,109 @@
-# Phase 6 summary (parts that need no LLM): subsamples and interpretation
+# Phase 6 summary (parts that need no LLM): subsamples, interpretation, masking fix, shock weeks
 
-Date: 2026-11-24. results-freeze is NOT tagged (it waits for the LLM decision). Pre-specified subsamples
-only (decisions.md); no Tier 3 rung beyond the promoted R10 / R10b.
+Date: 2026-11-24 (updated after the masking fix). results-freeze is NOT tagged (it waits for the LLM
+decision). Pre-specified subsamples only (decisions.md); the shock weeks are an exploratory addition,
+logged in Section C before anything was computed.
 
-## Pre-specified subsamples (results/p6_subsamples.csv; gain vs R2, Clark-West t vs R2 for text rungs)
-- R4 (tf-idf): positive in news weeks (+0.056%, CW t 4.27), other weeks (+0.110%, t 4.84), every size
-  third (+0.037% to +0.066%, t 3.3-3.7), excluding 2020 (+0.106%, t 4.38) and 2022 (+0.018%); negative
-  in earnings weeks (-0.469%, t -0.13) and in 2020 (-0.116%). Text helps least exactly when volatility
-  news matters most (earnings weeks, 2020).
-- R6 (embeddings): small everywhere; its best are earnings weeks (+0.057%, t 2.16) and small firms
-  (+0.074%, t 2.07); about zero otherwise.
-- R3 (dictionary): negative or zero in every subsample (t -2.13 in 2020).
-- R8 (no LLM): below R4 in most subsamples; -0.332% in earnings weeks.
-- No-news weeks: every residual text rung equals R2 by construction (gain 0).
-- R10b (network, no text) beats R2 in every subsample, most in earnings weeks (+12.5%); R10 (plus
-  embeddings) is below R10b in every subsample.
-- R1 vs R2 (news volume): R2 is better in news weeks and large firms but worse in no-news weeks
-  (R1 +0.94% there): the no_news / news_rel terms do not travel well across years.
+## The masking fix (decisions.md Section C, 2026-11-24; student option b)
+The first Phase 6 run found focal-firm names that the frozen alias rules missed. Two derived alias
+kinds were added (vn.masking.derived_aliases), and documents, the lm / tfidf / emb blocks, R3, R4,
+R4en, R6, R8 (no LLM), R10 and the 20 R4 placebos were rebuilt:
+- fused or hyphenated forms of multi-word names (ExxonMobil, Wal-Mart, Bristol-Myers): 1,450;
+- single name words that mark the firm in the 2010-2018 documents (Micron, Regeneron, Verizon,
+  Disney), or rare names first used after 2018 (Truist): 222.
+Leftovers (results/p6_masking_fix_leftovers.csv): the firm's own headlines that still hold a derived
+word fall from 595,340 to 1,557 (the remainder are weeks before the name's valid_from). The five
+flagged names now have 0 own-firm leftovers (Regeneron, ExxonMobil, Alexion, Heinz, Micron; before
+58%-85% of their leftover headlines were the firm's own). The panel is unchanged (bit for bit), so R1,
+R2 and R10b are untouched; 10.3% of masked headlines changed.
 
-## Interpretation
-- Top 20 tf-idf terms of the last refit (test year 2023 fit; p6_top_terms_R4_last_fit.csv; stemmed).
-  Higher volatility: "resum trade" / "xfirmx resum" / "resumpt" (trading resumes after a halt), "target
-  cut", "upsid", "maintain", "cfra", "quot", "ffo", "steel"; lower: "hot stock", "announc investig",
-  "store sale", "acquisit", "buyout", "merger", "propos sale", "sale compani", "xfirmx cut".
-  Several top terms are company or source names (micron, alexion, regeneron, lyondellbasel,
-  exxonmobil, heinz, natl semiconductor, wm; marketwatch, barron): other firms named in a headline, or
-  masking leftovers. Either way they act as firm or source markers, which fits the placebo result
-  (tf-idf's gain is mostly firm vocabulary).
-- Slope on a negative weekly return (ret_w + ret_w_neg; p6_negative_return_slope.csv): about -0.93 in
-  the 2019-2022 fits (R1 and R2 alike) and -1.54 in the 2023 fit, whose training window first includes
-  the 2020 crash weeks: a 1% weekly loss raises next week's log volatility by about 0.009 before 2023 and
-  0.015 after. The slope on positive returns (ret_w alone) shrinks from about -1.9 to -1.1.
-- Headlines behind the 20 largest R4 text corrections: results/private/r4_largest_corrections.md
-  (firm-level text: private).
+Before vs after (pooled gain vs R2, % of R2's MSE; Clark-West t; results/p6_masking_fix_rungs.csv):
+
+| Rung | Before | After | CW t before | CW t after |
+|---|---|---|---|---|
+| R3 dictionary | -0.100% | -0.098% | -1.66 | -1.64 |
+| R4 tf-idf (Q1) | +0.051% | +0.039% | 4.38 | 4.20 |
+| R4 elastic net | +0.045% | +0.042% | 4.64 | 4.51 |
+| R6 embeddings | +0.020% | +0.017% | 1.15 | 1.04 |
+| R8 (no LLM) | +0.018% | +0.013% | 3.00 | 2.90 |
+| R10 network + embeddings | +1.13% | +1.35% | 7.92 | 8.87 |
+
+R4 placebo (20 permutations): before, the real gain ranked 2nd of 21 (placebo mean -0.005%, max
++0.054%); after, it ranks 1st of 21 (placebo mean -0.013%, max +0.027%: no placebo gains as much).
+Its CW t ranks 3rd of 21 both times (placebo t's 1.39-5.96 after). So the leftover names were part of
+what the placebos picked up as a firm marker; with them masked, the placebo gains fall and the real
+gain sits above all of them, though it is smaller.
+
+**Q1 wording needs your second look:** the wording you approved was written for the pre-fix numbers
+("placebo-matched: mostly firm vocabulary"). Proposed update: "tf-idf beats R2 by 0.039% of R2's error
+(CW t 4.20). The gain beats all 20 within-firm placebos (permutation p = 1/21, about 0.05), but its
+Clark-West t ranks only 3rd of 21, and it is negative in 2020 and in earnings weeks: a small gain, part
+of it from what the week's news says, much of it from each firm's usual vocabulary."
+
+R10 vs R10b: R10 (+1.35%) is still significantly worse than R10b (+3.52%): DM t -3.55 (before -3.86).
+The network's top-edge years are reported as they are (no further widening, your decision).
+
+## Pre-specified subsamples (results/p6_subsamples.csv; after the fix)
+- R4: positive in news weeks (+0.044%, CW t 4.13), other weeks (+0.093%, t 4.61), every size third
+  (+0.023% to +0.050%, t 3.1-3.8) and excluding 2020 (+0.097%, t 4.13); 2022 +0.021% (t 1.27);
+  negative in earnings weeks (-0.431%, t 0.37) and in 2020 (-0.135%). Text helps least exactly when
+  volatility news matters most.
+- R6: small everywhere; best in small firms (+0.073%) and earnings weeks (+0.057%).
+- R3: negative or zero in every subsample. R8 (no LLM): below R4 in most subsamples.
+- No-news weeks: every residual text rung equals R2 by construction.
+- R10b beats R2 in every subsample (most in earnings weeks, +12.5%); R10 is below R10b in every one.
+
+## Interpretation (after the fix)
+- Top tf-idf terms of the last refit (2023 fit; p6_top_terms_R4_last_fit.csv; stemmed). Higher
+  volatility: trading resumptions ("resum trade", "xfirmx resum", "resumpt"), "target cut", "maintain",
+  "cfra", "steel", "ffo", "xfirmx upsid"; lower: "hot stock", "announc investig", "store sale",
+  "acquisit", "buyout", "merger", "xfirmx deal", "propos sale". The company names micron, alexion,
+  regeneron, exxonmobil, heinz and lyondellbasel are gone from the list. Still there: the sources
+  marketwatch and barron; "natl semiconductor" (mostly other firms' headlines: 9% own-firm); and three
+  focal-firm markers outside the fix's scope (next section).
+- Slope on a negative weekly return (ret_w + ret_w_neg; p6_negative_return_slope.csv; unchanged, R1 and
+  R2 do not use the documents): about -0.93 in the 2019-2022 fits and -1.54 in the 2023 fit, whose
+  training window first includes the 2020 crash weeks.
+- Headlines behind the 20 largest R4 text corrections: results/private/r4_largest_corrections.md.
+
+## EXPLORATORY: shock weeks (post hoc; Section C, 2026-11-24; results/p6_shock_weeks.csv)
+Decided after seeing the main results, so not a headline result. Shock weeks use only information
+known at W, ranked within week W's panel firms: (a) the prior week's return in the bottom 5% (6,197
+test firm-weeks); (b) its absolute value in the top 5% (6,455). Saved forecasts, no refitting.
+
+| Rung | (a) gain vs R2 | (a) t | (b) gain vs R2 | (b) t |
+|---|---|---|---|---|
+| R3 | +0.02% | 0.67 | -0.12% | -0.65 |
+| R4 | +0.48% | 4.06 | +0.51% | 3.57 |
+| R4 elastic net | +0.50% | 4.41 | +0.57% | 3.80 |
+| R6 | -0.05% | -0.14 | -0.03% | -0.09 |
+| R8 (no LLM) | +0.10% | 2.30 | +0.20% | 2.13 |
+| R10b (no CW: no text) | +4.71% | - | +7.40% | - |
+| R10 (CW vs R2; DM vs R10b) | +2.59% | 5.29; DM -1.62 | +5.16% | 7.65; DM -1.55 |
+
+(R1 vs R2: +0.14% and -0.19%.) Power recalibrated to each subset (R2's 2017-2018 errors on the same
+shock rows): size 0.062 and 0.056; 80%-power gain about 0.09%-0.17% of R2's MSE. Plain reading: after
+a large prior-week move, tf-idf's gain is about ten times its full-sample gain and well above what the
+test can detect, while embeddings and the dictionary add nothing; R10 is again below R10b, but not
+significantly within these small subsets. Caveats: post hoc, no placebo for these subsets, and two
+overlapping definitions of one idea.
 
 ## Checks
-Canaries: ALL CANARIES PASS (network canary rerun on commit 7ff20c6; code unchanged since). audit_prep:
-no mechanical findings, 0 of 27 numbers untraced. Leakage auditor: **VERDICT: CLEAN**. Its checks:
-the coefficients are paired with the right terms (jobs/walk_text.py and the notebook load the same
-term list in the same order), and whether the company-name terms are the focal firm's own names (next
-paragraph).
+Canaries: ALL CANARIES PASS (every block and rung at 2020-06-01 and 2022-03-07; the network canary
+reran on commit f77efb9, max change 0). Tests: all pass. Lint: 0 blocking. Leakage auditor: **VERDICT: CLEAN**
+(derived aliases chosen on 2010-2018 documents only, each keeps its source name's valid_from; the shock
+weeks use ret_w only; the shock power check calibrates on 2017-2018 errors). Its two output checks,
+run afterwards: aliases_derived.csv holds 1,450 fused and 222 short rows, none dated before its source
+name; all 1,557 remaining own-firm leftovers fall in weeks up to the name's valid_from.
 
 ## For the student
-- MASKING GAP (decision needed): most occurrences of five top company-name terms sit in the focal
-  firm's own documents: regeneron 85% of 4,007 headlines, exxonmobil 84% of 4,895, alexion 77% of
-  1,510, heinz 65% of 2,624, micron 61% of 5,927. The alias rules miss short and fused forms ("Micron"
-  for Micron Technology, "ExxonMobil" for Exxon Mobil). So some focal-firm names reach the text models
-  (tf-idf can partly identify the firm, which fits the placebo result), and they would reach the LLM's
-  masked run (R7) too. Options: (a) keep the frozen masking and disclose it as a limitation; (b) add
-  alias forms (e.g. the first word of a multi-word name when it is distinctive, and fused forms) and
-  rebuild documents, blocks and every text rung, before any LLM full run. (lyondellbasel, natl
-  semiconductor and wm matched nothing in this count because the stemmed term differs from the raw
-  text; not evidence either way.)
+- Q1 wording: please confirm the updated wording above (the numbers changed after the fix).
+- Remaining focal-firm markers outside the fix's scope: two-letter tickers left bare by the frozen
+  short-ticker rule (MU for Micron: 90% of its leftover headlines are Micron's own; WM for Waste
+  Management: 76%) and initials (HJ for H.J. Heinz: 92%). All three are in R4's top terms. Options:
+  keep the frozen ticker rule and disclose it, or extend masking again (bare two-letter tickers of
+  the focal firm, case-sensitive, and initials) with another full rebuild (about 6 hours). Not done:
+  it changes a frozen rule.
+- Hand labels: the blind sheet was redrawn from the fixed documents (same 1,000 firm-weeks, same
+  first 100). Please label from the new results/private/hand_label_sheet.md.
 - results-freeze tag waits for your LLM decision.

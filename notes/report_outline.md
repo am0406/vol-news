@@ -9,8 +9,9 @@ access)" per the frozen API-fallback rule.
   strong benchmark (past volatility, size, industry, VIX, earnings timing) and beyond how much news there
   is?
 - Answer in one paragraph: the benchmark already cuts the squared forecast error of each firm's
-  historical average by 38% out of sample (R2_OOS 0.383); every text representation adds at most about 0.05% of the
-  benchmark's mean squared error, and the best of them (tf-idf) is matched by its own placebo. [LLM: Q2,
+  historical average by 38% out of sample (R2_OOS 0.383); every text representation adds at most about 0.04% of the
+  benchmark's mean squared error; the best of them (tf-idf) beats all 20 of its placebos but is small and
+  fails exactly in earnings weeks and 2020 [Q1 wording to be confirmed by the student]. [LLM: Q2,
   Q3 sentence.] A flexible network on the benchmark's own features gains far more (3.5%) than any text.
 - Contribution: one ladder from word counts to sentence embeddings [and LLM reading], every rung on top
   of the same benchmark, the same walk-forward and the same tests, with placebos and a look-ahead canary.
@@ -40,26 +41,30 @@ access)" per the frozen API-fallback rule.
 - Table 1: R2_OOS and gain vs R2, pooled and by test year, every rung (results/metrics.csv,
   p4_text_metrics.csv). Figure 1: gain by rung (results/figures/gain_by_rung.png).
 - Benchmark: R1 0.3829; news volume adds nothing (R2 vs R1 -0.03%).
-- Q1 (tf-idf): +0.051%, CW t 4.38, but ranks 2nd of 21 against its placebo (Figure 3,
-  placebo_R4.png): mostly firm-specific vocabulary acting as a firm effect.
-- Dictionary R3: -0.10%; embeddings R6: +0.02% (n.s.; maximum shrinkage in 2019-2022); R8 (no LLM): +0.02%.
+- Q1 (tf-idf): +0.039%, CW t 4.20; ranks 1st of 21 against its placebo on gain, 3rd on CW t (Figure 3,
+  placebo_R4.png). Before the masking fix: +0.051%, rank 2nd of 21 (leftover company names acted as
+  firm markers).
+- Dictionary R3: -0.10%; embeddings R6: +0.017% (n.s.; maximum shrinkage in 2019-2022); R8 (no LLM): +0.013%.
 - [LLM: Q2 R7 vs R2, Q3 R7 vs R4 (Diebold-Mariano), R7u vs R7 look-ahead diagnostic, R7 placebo.]
-- Network: R10b +3.52% over R2 (no text), R10 +1.13% (embeddings hurt: DM t -3.86 vs R10b).
+- Network: R10b +3.52% over R2 (no text), R10 +1.35% (embeddings hurt: DM t -3.55 vs R10b).
 - Figure 2: gain by test year (gain_by_year.png); 2020 is the year text hurts most.
 - Power: the test detects gains of about 0.005% of R2's MSE (firm-specific signal) to 0.1% (partly
   market-wide), so the small text gains are measured, not missed.
 
 ## 5. Robustness and interpretation (1.5 pages)
-- Pre-specified subsamples (p6_subsamples.csv): tf-idf's gain is positive in news weeks (+0.056%),
-  other weeks (+0.110%), every size third and excluding 2020 (+0.106%), but negative in earnings weeks
-  (-0.469%) and 2020 (-0.116%): text helps least when volatility news matters most. No-news weeks equal
+- Pre-specified subsamples (p6_subsamples.csv): tf-idf's gain is positive in news weeks (+0.044%),
+  other weeks (+0.093%), every size third and excluding 2020 (+0.097%), but negative in earnings weeks
+  (-0.431%) and 2020 (-0.135%): text helps least when volatility news matters most. No-news weeks equal
   R2 by construction. R10b beats R2 in every subsample (+12.5% in earnings weeks).
-- Elastic net for R4 (+0.045%).
+- Elastic net for R4 (+0.042%; never an edge alpha).
+- Masking fix (Section C): before vs after table (p6_masking_fix_rungs.csv); leftover own-firm name
+  headlines 595,340 -> 1,557.
+- EXPLORATORY (post hoc) shock weeks (p6_shock_weeks.csv): after a bottom-5% or top-5%-absolute prior-week
+  return, tf-idf gains +0.48% / +0.51% (t 4.06 / 3.57), embeddings nothing; labelled exploratory.
 - Top tf-idf terms of the last refit (Figure 4, top_terms_R4_last_fit.png): trading resumptions and
-  target cuts raise predicted volatility; deals, "hot stock" and store sales lower it. Several top terms
-  are company names that masking missed in short or fused forms (Micron, ExxonMobil, Regeneron:
-  61%-85% of their headlines are about the focal firm), which fits the placebo reading.
-  [Decision pending: keep and disclose, or extend masking and rebuild.]
+  target cuts raise predicted volatility; deals, "hot stock" and store sales lower it. After the masking
+  fix the focal-firm names are gone; left are sources (MarketWatch, Barron's), two bare two-letter tickers
+  (MU, WM) and initials (HJ) outside the frozen ticker rule [student decision pending].
 - Slope on negative weekly returns by test year (p6_negative_return_slope.csv): the leverage effect,
   and the 2020 crash weeks entering the training window.
 - MiniLM cutoff check: uninformative here (R6 = R2 in the 2019-2022 fits).

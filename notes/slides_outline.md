@@ -15,15 +15,15 @@ Numbers are aggregates from results/*.csv; [LLM] = placeholder, filled only if t
    change 0), within-firm placebos, power check, leakage auditor.
 6. **The benchmark is strong** - R1 R2_OOS 0.383 vs the firm-mean forecast; news volume adds nothing
    (-0.03%).
-7. **Q1: classic text** - tf-idf +0.051% (CW t 4.38) but placebo rank 2 of 21 (figure placebo_R4.png):
-   mostly firm vocabulary, not the week's news. Dictionary -0.10%.
-8. **Embeddings and stacking** - MiniLM +0.02% (n.s.), R8 (no LLM) +0.02%; figure gain_by_rung.png.
+7. **Q1: classic text** - tf-idf +0.039% (CW t 4.20); beats all 20 placebos on gain, 3rd on CW t
+   (figure placebo_R4.png); before the masking fix +0.051%, rank 2 of 21. Dictionary -0.10%.
+8. **Embeddings and stacking** - MiniLM +0.017% (n.s.), R8 (no LLM) +0.013%; figure gain_by_rung.png.
    [LLM: Q2 R7 vs R2; Q3 R7 vs R4; R7u masking diagnostic.]
 9. **What does help: non-linearity** - network on the benchmark alone +3.52%; adding embeddings to it
-   hurts (+1.13%, DM t -3.86).
+   hurts (+1.35%, DM t -3.55).
 10. **Robustness** - by year (gain_by_year.png; 2020 hurts), subsamples (tf-idf negative in earnings
-    weeks -0.47%, positive elsewhere), top tf-idf terms (top_terms_R4_last_fit.png: resumptions and
-    target cuts up; deals down; some leftover firm names), power: detectable gains about 0.005%-0.1%.
+    weeks -0.43%, positive elsewhere), exploratory shock weeks (tf-idf +0.5% after big moves), top tf-idf terms (top_terms_R4_last_fit.png: resumptions and
+    target cuts up; deals down), masking fix before/after, power: detectable gains about 0.005%-0.1%.
 11. **Takeaways and limitations** - small, placebo-matched text gains; benchmark non-linearity matters
     more; limits: 5-return weekly volatility, S&P 500 only, coverage shifts, [LLM: closed-model
     reproducibility].

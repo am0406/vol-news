@@ -1,5 +1,8 @@
 # Phase 4 summary: R3 (dictionary), R4 (tf-idf ridge, elastic net), placebo, Q1; plus R10 / R10b
 
+Note (later on 2026-11-24): the text-rung numbers below are from before the masking fix (decisions.md
+Section C). The rerun numbers, and both side by side, are in notes/phase6_summary.md.
+
 Date: 2026-11-24. Same walk_forward and evaluate as R1 / R2; test years 2019-2023, 128,350 firm-weeks.
 
 ## Q1: does classic text (R4, tf-idf) add to news volume (R2)?
