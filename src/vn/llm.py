@@ -10,8 +10,9 @@
 - Thinking and effort per pilot arm (config LLM['arms']): H0 sends thinking disabled; H1 and S send
   no thinking field (adaptive by default). Pilot arms H0 and H1 only (no Sonnet since 2026-11-24).
 """
-import json, re
+import hashlib, json, re
 from typing import Literal, get_args
+import numpy as np
 import pandas as pd
 from anthropic import transform_schema
 from pydantic import BaseModel, ValidationError
@@ -115,6 +116,12 @@ def build_request(cid, headlines, arm, variant, system=None, schema=WeekLabel):
     return {'custom_id': cid, 'params': params}
 
 
+def request_sha(req):
+    """Fingerprint of a whole request (custom_id, model, every parameter and the headlines): two
+    requests with the same fingerprint would get the same answer, so a cached answer can be reused."""
+    return hashlib.sha256(json.dumps(req, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
 def requests_for_docs(docs, arm, variant, cap):
     """One request per firm-week in docs (long table from build_docs). Variant m uses
     headline_masked, u headline_u (names shown, years and dates masked); selection and order are
@@ -214,6 +221,32 @@ def choose_thinking_arm(h0, h1, hand, rule):
         reasons.append(f'H0 {100 * bad0:.1f}% truncated or unparseable')
     return ('H1' if reasons else 'H0'), {'h0_bad_share': bad0, 'gain_pp': gain, 'reasons': reasons,
                                          'agree_h0': g0, 'agree_h1': g1}
+
+
+def _within1(a, b, keys):
+    return sum(abs(a[k]['uncertainty'] - b[k]['uncertainty']) <= 1 for k in keys) / max(len(keys), 1)
+
+
+CI_METRICS = {'events_micro_f1': micro_f1, 'uncertainty_within1': _within1}
+
+
+def agreement_ci(h0, h1, hand, n_boot, seed, level=0.95):
+    """Agreement of H0 and H1 with the hand labels, with percentile bootstrap intervals (Section C,
+    2026-11-24): resample the hand-labelled firm-weeks with replacement n_boot times (seed fixed).
+    H0 and H1 rows use the firm-weeks that arm answered; the H1 - H0 row (points) uses those both
+    answered, resampled in pairs. h0, h1, hand: {firm-week key: label}. Returns a DataFrame."""
+    rng, rows = np.random.default_rng(seed), []
+    sets = {'H0': (h0, None), 'H1': (h1, None), 'H1 - H0': (h1, h0)}
+    for name, (a, b) in sets.items():
+        keys = sorted(set(hand) & set(a) & (set(b) if b is not None else set(a)))
+        draws = rng.integers(0, len(keys), size=(n_boot, len(keys))) if keys else np.zeros((0, 0), int)
+        for metric, f in CI_METRICS.items():
+            stat = (lambda ks: 100 * (f(a, hand, ks) - f(b, hand, ks))) if b is not None else (lambda ks: f(a, hand, ks))
+            boot = [stat([keys[i] for i in d]) for d in draws]
+            lo, hi = np.quantile(boot, [(1 - level) / 2, (1 + level) / 2]) if boot else (np.nan, np.nan)
+            rows.append({'arm': name, 'metric': metric, 'n': len(keys), 'estimate': stat(keys) if keys else np.nan,
+                         'ci_lo': lo, 'ci_hi': hi, 'units': 'points' if b is not None else 'share'})
+    return pd.DataFrame(rows)
 
 
 # ---- label block for the full runs (llm_prompt_v1.md amendment 2) ----------------------------------

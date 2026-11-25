@@ -1,6 +1,7 @@
 """Resumable LLM labeling through the Message Batches API (notes/llm_prompt_v1.md), under a cost cap.
 
   python jobs/llm_label.py submit  --run m --arm H0 --variant m [--docs data/clean/docs.parquet] [--limit N]
+                                   [--reuse pilot_H0]   # default for a full H0 / m run (config full_run_reuse)
   python jobs/llm_label.py poll    --run m
   python jobs/llm_label.py collect --run m
   python jobs/llm_label.py summary --run m --arm H0
@@ -11,6 +12,9 @@ data/llm/v1/<run>/state.json (every submitted batch: custom_ids, arm, variant, p
 whether it was collected). A request is never resent if a final result is cached (ok, truncated,
 refusal, unparseable) or its batch is still in flight; errored / expired / canceled results are resent
 on the next submit. The state file is written after every batch is created.
+Reuse (Section C, 2026-11-24): with --reuse, a request whose identical request (same fingerprint,
+llm.request_sha, stored per batch in state.json) already has a final answer in another run is not
+sent; state['reused'] records where it lives and run_records() reads it from there.
 At most 100,000 requests and 200 MB per batch, and at most 200,000 requests queued.
 
 Cost cap (decisions.md "LLM design": $100 over the pilot and every full run):
@@ -159,12 +163,38 @@ def api(fn, *args, **kwargs):
 
 
 # ---- submit / poll / collect -----------------------------------------------------------------------
-def submit(client, requests, rdir, cfg, arm_name, variant, ledger_path=LEDGER):
-    """Create batches for every request not cached and not in flight, each checked against the cap
-    first; returns the number of requests sent. base for the in-flight check: the parent of rdir."""
+def reusable(reuse_dirs, requests, arm_name, variant, model):
+    """{custom_id: source run} for requests that another run (e.g. pilot_H0) already sent with the
+    same arm, variant and model and an identical request (llm.request_sha), and that have a final
+    cached answer there. Never resend a cached request (CLAUDE.md, Section C 2026-11-24)."""
+    want, out = {r['custom_id']: llm.request_sha(r) for r in requests}, {}
+    for src in reuse_dirs:
+        done = done_ids(src)
+        for b in load_state(src)['batches']:
+            if (b['arm'], b['variant'], b['model']) != (arm_name, variant, model) or 'request_sha' not in b:
+                continue
+            for cid, sha in zip(b['custom_ids'], b['request_sha']):
+                if cid in done and want.get(cid) == sha:
+                    out.setdefault(cid, os.path.basename(src))
+    return out
+
+
+def submit(client, requests, rdir, cfg, arm_name, variant, ledger_path=LEDGER, reuse=()):
+    """Create batches for every request not cached, not in flight and not reusable from the runs in
+    reuse (sibling run folders), each checked against the cap first; returns the number of requests
+    sent. Reused ids are recorded in state['reused'] so run_records() reads them from their source."""
     arm, base, state = cfg['arms'][arm_name], os.path.dirname(rdir), load_state(rdir)
     skip = done_ids(rdir) | {c for b in in_flight(state) for c in b['custom_ids']}
-    todo = [r for r in requests if r['custom_id'] not in skip]
+    todo = [r for r in requests if r['custom_id'] not in skip | set(state.get('reused', {}))]   # reused earlier
+    if reuse:
+        srcs = [os.path.join(base, s) for s in reuse]
+        if missing := [s for s in srcs if not os.path.isdir(s)]:
+            raise FileNotFoundError(f'reuse run(s) not found: {missing}')
+        found = reusable(srcs, todo, arm_name, variant, arm['model'])
+        state['reused'] = {**state.get('reused', {}), **found}
+        save_state(rdir, state)
+        todo = [r for r in todo if r['custom_id'] not in state['reused']]
+        LOG.info(f'{len(found):,} requests reused from {", ".join(reuse)} (identical request, final answer cached)')
     queued, sent = sum(len(b['custom_ids']) for b in in_flight(state)), 0
     LOG.info(f'{len(requests):,} requests: {len(requests) - len(todo):,} cached or in flight, {len(todo):,} to send')
     for part in chunks(todo, cfg['max_batch_requests'], cfg['max_batch_bytes']):
@@ -174,6 +204,7 @@ def submit(client, requests, rdir, cfg, arm_name, variant, ledger_path=LEDGER):
         proj = check_cap(len(part), arm_name, arm, cfg, ledger_path, base)
         batch = api(client.messages.batches.create, requests=part)
         state['batches'].append({'id': batch.id, 'custom_ids': [r['custom_id'] for r in part],
+                                 'request_sha': [llm.request_sha(r) for r in part],
                                  'arm': arm_name, 'variant': variant, 'model': arm['model'],
                                  'projected_usd': proj, 'status': batch.processing_status, 'collected': False})
         save_state(rdir, state)
@@ -236,9 +267,22 @@ def best_records(rdir):
     return best
 
 
+def run_records(rdir):
+    """best_records(rdir) plus the answers this run reused from other runs (state['reused']), read
+    from their source run folder. Use this, not best_records, to build a label block."""
+    best, reused = best_records(rdir), load_state(rdir).get('reused', {})
+    for src in sorted(set(reused.values())):
+        theirs = best_records(os.path.join(os.path.dirname(rdir), src))
+        for cid in (c for c, s in reused.items() if s == src):
+            if cid not in best or best[cid]['result']['type'] in llm.RETRY:
+                best[cid] = theirs[cid]
+    return best
+
+
 def summary(rdir, model, prices):
-    """Status counts, tokens and cost over the best cached result per custom_id."""
-    parsed = pd.DataFrame([llm.parse_record(r) for r in best_records(rdir).values()])
+    """Status counts, tokens and cost over the best cached result per custom_id (reused ones included;
+    their cost was paid in the source run)."""
+    parsed = pd.DataFrame([llm.parse_record(r) for r in run_records(rdir).values()])
     if parsed.empty:
         return {'n': 0}
     tin, tout = int(parsed['input_tokens'].sum()), int(parsed['output_tokens'].sum())
@@ -281,6 +325,9 @@ def main(argv=None):
     ap.add_argument('--run'), ap.add_argument('--arm', default='H0'), ap.add_argument('--variant', default='m')
     ap.add_argument('--docs', default=os.path.join(ROOT, 'data', 'clean', 'docs.parquet'))
     ap.add_argument('--limit', type=int)
+    ap.add_argument('--reuse', nargs='*', default=None,
+                    help="sibling runs whose identical cached answers are reused; default config full_run_reuse "
+                         "(pilot_H0) for the full-run arm, variant m; pass --reuse with no name to turn it off")
     ap.add_argument('--base', default=os.path.join(ROOT, 'data', 'llm'))
     a = ap.parse_args(argv)
     os.makedirs(os.path.join(ROOT, 'results', 'logs'), exist_ok=True)
@@ -296,6 +343,19 @@ def main(argv=None):
         sys.exit(2)
 
 
+def default_reuse(a, cfg):
+    """Runs to reuse answers from: --reuse if given; otherwise config full_run_reuse (pilot_H0) when
+    this is a full run (not a pilot_* run) with the full-run arm and variant m and those run folders
+    exist, so a plain submit never resends the pilot's cached answers."""
+    if a.reuse is not None:
+        return a.reuse
+    full = not a.run.startswith('pilot') and a.arm == cfg['full_run_arm'] and a.variant == 'm'
+    found = [r for r in cfg['full_run_reuse'] if r != a.run and os.path.isdir(os.path.join(a.base, cfg['version'], r))]
+    if full and len(found) < len(cfg['full_run_reuse']):
+        LOG.warning(f'no cached run to reuse among {cfg["full_run_reuse"]} (has the pilot run?)')
+    return found if full else []
+
+
 def run_command(a, client, cfg):
     if a.cmd == 'smoke':
         return smoke(client, SPEC, a.base, LEDGER)
@@ -303,7 +363,7 @@ def run_command(a, client, cfg):
     if a.cmd == 'submit':
         docs = pd.read_parquet(a.docs)
         reqs = llm.requests_for_docs(docs, cfg['arms'][a.arm], a.variant, cfg['max_headlines'])
-        return submit(client, reqs[:a.limit] if a.limit else reqs, rdir, cfg, a.arm, a.variant, LEDGER)
+        return submit(client, reqs[:a.limit] if a.limit else reqs, rdir, cfg, a.arm, a.variant, LEDGER, default_reuse(a, cfg))
     if a.cmd == 'poll':
         return poll(client, rdir)
     if a.cmd == 'collect':

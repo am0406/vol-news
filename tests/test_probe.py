@@ -141,8 +141,59 @@ def test_run_submits_h0_h1_probe_and_reports(pilot_env, raw):
     out = llm_pilot.run(client, cfg, str(tmp_path / 'llm'), str(tmp_path / 'ledger.csv'))
     sent = [r['custom_id'] for reqs in client.messages.batches.created.values() for r in reqs]
     assert len(sent) == 40 + 40 + 8 and sum(c.endswith('_probe') for c in sent) == 8
-    assert out['chosen_arm'] == 'H0' and out['hand_labels_valid'] == 10
+    assert out['full_run_arm'] == 'H0' and out['rule_would_choose'] == 'H0' and out['hand_labels_valid'] == 10
+    assert not out['h1_beats_h0_by_margin_micro_f1'] and out['full_run_reused_from_pilot'] == 40
+    ci = pd.read_csv(tmp_path / 'results' / 'p7_llm_pilot_agreement.csv')
+    assert set(ci['arm']) == {'H0', 'H1', 'H1 - H0'} and (ci['n'] == 10).all()
     assert out['probe_n'] == 8 and out['probe_share_correct'] == pytest.approx(1.0)
     assert out['spend_usd'] > 0 and (tmp_path / 'results' / 'p7_llm_pilot.csv').exists()
     again = llm_pilot.run(client, cfg, str(tmp_path / 'llm'), str(tmp_path / 'ledger.csv'))
     assert len(client.messages.batches.created) == 3 and again['probe_n'] == 8   # nothing resent
+
+
+def test_n_hand_option_uses_only_the_first_labels(pilot_env):
+    cfg, _, tmp_path = pilot_env
+    fill_hand(tmp_path, 6)                                               # H001..H006 filled, rest missing
+    assert len(llm_pilot.check_hand(str(tmp_path / 'pilot'), str(tmp_path / 'private'), 6)[0]) == 6
+    assert llm_pilot.ready({**cfg, 'pilot': {**cfg['pilot'], 'n_hand': 6}})
+    assert not llm_pilot.ready(cfg)                                      # 10 needed by default
+
+
+def test_full_run_reuses_the_pilot_answers(pilot_env, docs):
+    cfg, sample, tmp_path = pilot_env
+    fill_hand(tmp_path, 10)
+    client = SimpleNamespace(messages=SimpleNamespace(batches=FakeBatches(lambda r: result(r['custom_id'], GOOD))))
+    llm_pilot.run(client, cfg, str(tmp_path / 'llm'), str(tmp_path / 'ledger.csv'))
+    pilot_keys = sample[['week_start', 'permno']]
+    full_docs = docs.merge(pd.concat([pilot_keys, docs[['week_start', 'permno']].drop_duplicates().head(15)]).drop_duplicates())
+    reqs = llm.requests_for_docs(full_docs, cfg['arms']['H0'], 'm', cfg['max_headlines'])
+    rdir = llm_label.run_dir(str(tmp_path / 'llm'), cfg['version'], 'full_m')
+    before = len(client.messages.batches.created)
+    sent = llm_label.submit(client, reqs, rdir, cfg, 'H0', 'm', str(tmp_path / 'ledger.csv'), reuse=['pilot_H0'])
+    new = [r['custom_id'] for b in list(client.messages.batches.created)[before:] for r in client.messages.batches.created[b]]
+    pilot_ids = {llm.custom_id(r.permno, r.week_start, 'm') for r in pilot_keys.itertuples()}
+    assert sent == len(reqs) - 40 and not set(new) & pilot_ids             # pilot answers never resent
+    llm_label.collect(client, rdir, cfg, str(tmp_path / 'ledger.csv'))
+    assert set(llm_label.run_records(rdir)) == {r['custom_id'] for r in reqs}
+    again = len(client.messages.batches.created)                          # a later plain submit (no reuse
+    assert llm_label.submit(client, reqs, rdir, cfg, 'H0', 'm', str(tmp_path / 'ledger.csv')) == 0   # argument) resends nothing
+    assert len(client.messages.batches.created) == again
+    args = lambda run, arm='H0', variant='m', reuse=None: SimpleNamespace(run=run, arm=arm, variant=variant, reuse=reuse,
+                                                                          base=str(tmp_path / 'llm'))
+    assert llm_label.default_reuse(args('m'), cfg) == ['pilot_H0'] and llm_label.default_reuse(args('pilot_H0'), cfg) == []
+    assert llm_label.default_reuse(args('u', variant='u'), cfg) == [] and llm_label.default_reuse(args('m', reuse=[]), cfg) == []
+    # a different arm (or a changed request) is not reused
+    assert llm_label.reusable([os.path.join(os.path.dirname(rdir), 'pilot_H0')], reqs, 'H1', 'm', 'claude-haiku-5-5') == {}
+    changed = [{**r, 'params': {**r['params'], 'max_tokens': 999}} for r in reqs]
+    assert llm_label.reusable([os.path.join(os.path.dirname(rdir), 'pilot_H0')], changed, 'H0', 'm', 'claude-haiku-5-5') == {}
+
+
+def test_agreement_ci():
+    hand = {f'k{i}': {'events': ['labor'] if i % 2 else [], 'uncertainty': 1} for i in range(40)}
+    same = {k: dict(v) for k, v in hand.items()}
+    off = {k: {'events': ['labor'], 'uncertainty': 4} for k in hand}
+    ci = llm.agreement_ci(off, same, hand, 200, SPEC['seed']).set_index(['arm', 'metric'])
+    assert ci.loc[('H1', 'events_micro_f1'), 'estimate'] == 1.0 and ci.loc[('H1', 'events_micro_f1'), 'ci_lo'] == 1.0
+    assert ci.loc[('H0', 'uncertainty_within1'), 'estimate'] == 0.0
+    d = ci.loc[('H1 - H0', 'events_micro_f1')]
+    assert d['ci_lo'] <= d['estimate'] <= d['ci_hi'] and d['estimate'] == pytest.approx(100 * (1 - 2 * 20 / (2 * 20 + 20)))

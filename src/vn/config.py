@@ -153,7 +153,15 @@ LLM = {
     # (the pilot's), or before any pilot data, the prior below (output at max_tokens: an upper bound).
     'cost_cap_usd': 100.0, 'prior_input_tokens': 2_500,
     'pilot': {'n': 1000, 'n_hand': 100, 'years': (2010, 2018),
-              'h1_margin_pp': 5.0, 'h0_max_bad_share': 0.01},
+              'h1_margin_pp': 5.0, 'h0_max_bad_share': 0.01,
+              # agreement with the hand labels: 95% percentile bootstrap over the hand-labelled
+              # firm-weeks (Section C, 2026-11-24)
+              'n_boot': 2000, 'ci_level': 0.95},
+    # Full runs use H0 whatever the pilot rule says (Section C, 2026-11-24): the H1 full run's upper
+    # bound ($100.41) is over the $100 cap. The pilot still reports the rule; H1 beating H0 by at
+    # least h1_margin_pp points of events micro-F1 is reported as a limitation. The full R7 run
+    # reuses the pilot's cached H0 answers (jobs/llm_label.py submit --reuse pilot_H0).
+    'full_run_arm': 'H0', 'full_run_reuse': ['pilot_H0'],
     'api_fallback_deadline': '2026-11-28',        # no full run started by then -> R7, R7u not run
 }
 

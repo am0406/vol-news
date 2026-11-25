@@ -101,3 +101,20 @@ The fake-client test runs this end to end.
 - notes/llm_probe_v1.md: the probe. decisions.md Section C: every change today.
 - slides/slides.pdf and slides/slides.tex; results/figures/; notes/report_outline.md and
   notes/slides_outline.md.
+
+## Update (Nov 24, evening): pilot decisions logged and built (no API calls)
+Section C entries (before any LLM result), amendment 4 in notes/llm_prompt_v1.md:
+1. The full runs use H0. The pilot still runs H1 and reports the rule's verdict. If H1 beats H0 by 5+
+   points of events micro-F1 against the hand labels, that is reported as a limitation.
+2. All 100 hand labels are kept. Each arm's agreement with them (events micro-F1, uncertainty within 1)
+   and H1 minus H0 are reported with 95% bootstrap intervals (results/p7_llm_pilot_agreement.csv).
+   `ready` / `run` / `report` / `check-hand` accept `--n-hand N`.
+3. The probe keeps H1's settings.
+4. The full R7 run reuses the pilot's cached H0 answers by default (identical requests only; checked:
+   all 1,000 pilot requests match the full-run requests). The R7 block and forecasts join the canary
+   once they exist.
+
+Projected H0 full-run cost, net of the reused pilot answers: $29.68 (upper bound).
+Checks: pytest 152 passed, 1 skipped; lint 0 blocking. The first audit found that a plain `submit`
+without `--reuse` would resend the pilot answers; fixed (reuse is now the default for a full H0 run,
+and reused ids are always skipped). Re-audit: **VERDICT: CLEAN**.

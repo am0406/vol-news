@@ -65,6 +65,15 @@ Decided by the student (decisions.md Section C, 2026-11-24):
   results/private/hand_label_sheet.md). H0-vs-H1 agreement is reported as a secondary check, in place
   of Haiku-Sonnet agreement.
 
+## Amendment 4, 2026-11-24 (before any labeling; model, prompt and schema unchanged, so this stays v1)
+Decided by the student (decisions.md Section C, 2026-11-24):
+- The full runs use H0 whatever the pilot rule says: the H1 full run's upper bound ($100.41) is over the
+  $100 cap. The pilot still runs H1 and reports the rule's verdict; H1 beating H0 by 5 or more points of
+  events micro-F1 against the hand labels is reported as a limitation.
+- All 100 hand labels are kept; agreement with them is reported with 95% bootstrap intervals.
+- The recognition probe keeps H1's settings (an upper bound on recognition).
+- The full R7 run reuses the pilot's cached H0 answers (identical requests only) and never resends them.
+
 ## Features (R7 and R7u)
 13 event dummies, uncertainty, tone, abs(tone), material, pending. Weeks without news: zeros plus
 no_news.
