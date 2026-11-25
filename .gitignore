@@ -4,7 +4,7 @@ reference/
 results/private/
 *.zip
 # secrets
-.env
+.env*
 # environment and caches
 .venv/
 __pycache__/
@@ -24,3 +24,6 @@ slides/*.nav
 slides/*.out
 slides/*.snm
 slides/*.toc
+paper/*.aux
+paper/*.log
+paper/*.out

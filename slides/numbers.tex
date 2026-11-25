@@ -57,7 +57,78 @@
 \newcommand{\MDGCommonHi}{0.11\%}
 \newcommand{\NegSlopeEarly}{$-$0.93}
 \newcommand{\NegSlopeLast}{$-$1.54}
+\newcommand{\ScorecardRows}{R1 benchmark (OLS) & 0.3829 & +0.031\% & -- \\
+R2 = R1 + news volume & 0.3828 & -- & -- \\
+R3 dictionary (LM) & 0.3822 & $-$0.098\% & $-$1.64 \\
+R4 tf-idf, ridge & 0.3830 & +0.039\% & 4.20 \\
+R4 tf-idf, elastic net & 0.3830 & +0.042\% & 4.51 \\
+R6 MiniLM embeddings & 0.3829 & +0.017\% & 1.04 \\
+R8 (no LLM): R3 + R4 + R6 & 0.3828 & +0.013\% & 2.90 \\
+R10b network, no text & 0.4045 & +3.52\% & -- \\
+R10 network + embeddings & 0.3911 & +1.35\% & 8.87 \\}
+\newcommand{\ByYearRows}{R2: R$^2_{OOS}$ & 0.188 & 0.606 & 0.158 & 0.403 & 0.171 & 0.383 \\ \midrule
+R1 benchmark (OLS) & +0.475\% & $-$0.246\% & +0.244\% & $-$0.310\% & +0.033\% & +0.031\% \\
+R3 dictionary (LM) & $-$0.057\% & $-$0.348\% & 0.000\% & 0.000\% & 0.000\% & $-$0.098\% \\
+R4 tf-idf, ridge & +0.126\% & $-$0.135\% & +0.024\% & +0.021\% & +0.205\% & +0.039\% \\
+R4 tf-idf, elastic net & +0.099\% & $-$0.116\% & +0.046\% & +0.007\% & +0.212\% & +0.042\% \\
+R6 MiniLM embeddings & 0.000\% & 0.000\% & 0.000\% & 0.000\% & +0.086\% & +0.017\% \\
+R8 (no LLM): R3 + R4 + R6 & +0.028\% & $-$0.170\% & +0.030\% & +0.021\% & +0.210\% & +0.013\% \\
+R10b network, no text & +4.03\% & +4.93\% & +2.74\% & +3.22\% & +2.24\% & +3.52\% \\
+R10 network + embeddings & +1.15\% & $-$0.26\% & $-$0.55\% & +3.02\% & +3.95\% & +1.35\% \\}
+\newcommand{\SubsampleRows}{earnings weeks & 9,871 & $-$0.431\% & 0.37 & +0.057\% & $-$0.308\% & +12.51\% \\
+other weeks & 118,479 & +0.093\% & 4.61 & +0.012\% & +0.050\% & +2.50\% \\
+news weeks & 115,808 & +0.044\% & 4.13 & +0.019\% & +0.015\% & +3.39\% \\
+no-news weeks & 12,542 & 0.000\% & -- & 0.000\% & 0.000\% & +4.69\% \\
+small third & 42,697 & +0.050\% & 3.76 & +0.073\% & +0.053\% & +4.77\% \\
+middle third & 42,799 & +0.045\% & 3.11 & +0.001\% & +0.024\% & +3.85\% \\
+large third & 42,854 & +0.023\% & 3.25 & $-$0.024\% & $-$0.038\% & +1.92\% \\
+excluding 2020 & 102,684 & +0.097\% & 4.13 & +0.023\% & +0.075\% & +3.05\% \\
+2020 & 25,666 & $-$0.135\% & 1.59 & 0.000\% & $-$0.170\% & +4.93\% \\
+2022 & 25,656 & +0.021\% & 1.27 & 0.000\% & +0.021\% & +3.22\% \\}
+\newcommand{\ROneOOSFour}{0.3829}
+\newcommand{\NNewsFirmWeeks}{342,958}
+\newcommand{\NoNewsLo}{12\%}
+\newcommand{\NoNewsHi}{16\%}
+\newcommand{\NoNewsLate}{3\%}
+\newcommand{\SampleFirst}{2010}
+\newcommand{\SampleLast}{2023}
+\newcommand{\RfourNews}{+0.044\%}
+\newcommand{\RfourOther}{+0.093\%}
+\newcommand{\RfourSmall}{+0.050\%}
+\newcommand{\RfourMid}{+0.045\%}
+\newcommand{\RfourLarge}{+0.023\%}
+\newcommand{\RtenBSubMin}{+1.9\%}
+\newcommand{\NTestYears}{5}
+\newcommand{\EnetEdges}{0}
+\newcommand{\RsixTopEdge}{4}
+\newcommand{\PlaceboCWTMax}{5.96}
+\newcommand{\ShockPlaceboMaxA}{$-$0.23\%}
+\newcommand{\ShockPlaceboMeanA}{$-$0.45\%}
+\newcommand{\ShockPlaceboMaxB}{+0.46\%}
+\newcommand{\ShockPlaceboMeanB}{+0.16\%}
+\newcommand{\ShockPlaceboMaxTB}{3.12}
+\newcommand{\DelistWeeks}{140}
+\newcommand{\MarkerMU}{90\%}
+\newcommand{\MarkerWM}{76\%}
+\newcommand{\MarkerHJ}{92\%}
+\newcommand{\RfourENGainPre}{+0.045\%}
+\newcommand{\RtenGainPre}{+1.13\%}
+\newcommand{\RsixGainPre}{+0.020\%}
+\newcommand{\PlaceboRankTPre}{3}
 \newcommand{\RsevenGain}{\textbf{[LLM]}}
 \newcommand{\RsevenT}{\textbf{[LLM]}}
 \newcommand{\RsevenUGain}{\textbf{[LLM]}}
 \newcommand{\ProbeShare}{\textbf{[LLM]}}
+\newcommand{\RsevenOOS}{\textbf{[LLM]}}
+\newcommand{\RsevenVsRfourDM}{\textbf{[LLM]}}
+\newcommand{\RsevenUVsRsevenDM}{\textbf{[LLM]}}
+\newcommand{\RsevenPlaceboRank}{\textbf{[LLM]}}
+\newcommand{\RsevenUT}{\textbf{[LLM]}}
+\newcommand{\PlaceboRankGainOrd}{1st}
+\newcommand{\PlaceboRankTOrd}{3rd}
+\newcommand{\PlaceboRankGainPreOrd}{2nd}
+\newcommand{\ShockPlaceboRankGainAOrd}{1st}
+\newcommand{\ShockPlaceboRankTAOrd}{1st}
+\newcommand{\ShockPlaceboRankGainBOrd}{1st}
+\newcommand{\ShockPlaceboRankTBOrd}{1st}
+\newcommand{\PlaceboRankTPreOrd}{3rd}

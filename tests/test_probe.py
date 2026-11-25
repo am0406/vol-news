@@ -197,3 +197,35 @@ def test_agreement_ci():
     assert ci.loc[('H0', 'uncertainty_within1'), 'estimate'] == 0.0
     d = ci.loc[('H1 - H0', 'events_micro_f1')]
     assert d['ci_lo'] <= d['estimate'] <= d['ci_hi'] and d['estimate'] == pytest.approx(100 * (1 - 2 * 20 / (2 * 20 + 20)))
+
+
+def test_run_without_hand_labels_then_label_later(pilot_env):
+    """Section C 2026-11-24: n_hand 0 runs; H001..H<n> stay hidden; labels added later need no API call."""
+    cfg, sample, tmp_path = pilot_env
+    cfg0 = {**cfg, 'pilot': {**cfg['pilot'], 'n_hand': 0}}
+    client = SimpleNamespace(messages=SimpleNamespace(batches=FakeBatches(lambda r: result(r['custom_id'], GOOD))))
+    out = llm_pilot.run(client, cfg0, str(tmp_path / 'llm'), str(tmp_path / 'ledger.csv'))
+    assert out['hand_labels'].startswith('deferred') and out['hand_labels_valid'] == 0 and 'rule_would_choose' not in out
+    assert out['h0_n'] == 40 and out['h0_truncated'] == 0 and 'h0_vs_h1_events_micro_f1' in out and out['probe_n'] == 8
+    assert not (tmp_path / 'results' / 'p7_llm_pilot_agreement.csv').exists()
+    reserved = llm_pilot.reserved_keys(sample)                            # the first 10 here (n_hand 10)
+    assert len(reserved) == 10
+    spot = (tmp_path / 'private' / 'spot_check.md').read_text()
+    assert spot.count('## S') == 20 and 'H0 answer' in spot
+    shown = llm_pilot.spot_check(cfg0, str(tmp_path / 'llm'))
+    assert len(shown) == 20 and not set(shown) & reserved
+    probe = pd.read_csv(tmp_path / 'private' / 'probe_answers.csv')
+    assert probe.empty                                                    # probe = first 8: all reserved
+    before = len(client.messages.batches.created)
+    fill_hand(tmp_path, 10)
+    later = llm_pilot.report(cfg, str(tmp_path / 'llm'), str(tmp_path / 'ledger.csv'))
+    assert len(client.messages.batches.created) == before                 # no API call
+    assert later['hand_labels_valid'] == 10 and later['rule_would_choose'] == 'H0'
+    assert (tmp_path / 'results' / 'p7_llm_pilot_agreement.csv').exists()
+    assert llm_pilot.ready(cfg0)                                          # ready with no hand labels
+
+
+def test_n_hand_zero_reads_no_file(pilot_env):
+    _, _, tmp_path = pilot_env
+    (tmp_path / 'private' / 'hand_labels.csv').unlink()
+    assert llm_pilot.check_hand(str(tmp_path / 'pilot'), str(tmp_path / 'private'), 0) == ({}, [])

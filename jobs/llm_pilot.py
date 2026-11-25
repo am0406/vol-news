@@ -5,7 +5,9 @@
   python jobs/llm_pilot.py ready         # no API call: key set? files? hand labels? projected cost
   python jobs/llm_pilot.py run           # the pilot: H0, H1 (1,000 firm-weeks) and the probe (200)
   python jobs/llm_pilot.py report        # thinking rule, H0-vs-H1 agreement, probe score, full-run cost
-  ready / run / report / check-hand take --n-hand N (default 100): use hand labels H001..H<N> only
+  python jobs/llm_pilot.py spot-check    # 20 random H0 answers outside H001-H100 (also run by `run`)
+  ready / run / report / check-hand take --n-hand N (default 0: hand labels deferred, Section C
+  2026-11-24): use hand labels H001..H<N>. H001-H100 stay reserved: no AI answer for them is shown.
 
 sample (seed 35137; reruns give the same draw):
   data/llm/v1/pilot/sample.csv         order, week_start, permno, hand_id (first 100)
@@ -15,25 +17,26 @@ sample (seed 35137; reruns give the same draw):
   results/private/hand_labels.csv      blank template; never overwritten once any label is filled in
 The sheet shows no firm identifier, no date and no model output, so the hand labels stay blind; it is
 written before any pilot request is sent.
-ready / run / report (the pilot, once the key is in .env and the 100 hand labels are complete):
+ready / run / report (the pilot, once the key is in .env; hand labels are optional since 2026-11-24):
   ready    prints whether ANTHROPIC_API_KEY is set (never its value), the pilot files, the hand-label
            check, and the projected cost of the pilot and of the full runs from the current headline
            counts (results/p7_llm_cost_estimate.csv). Sends nothing.
-  run      refuses unless the key is set and all 100 hand labels are valid; then submits runs pilot_H0,
+  run      refuses unless the key is set (and, with --n-hand N > 0, N valid hand labels); then submits runs pilot_H0,
            pilot_H1 (docs_1000, variant m) and pilot_probe (notes/llm_probe_v1.md) through
            jobs/llm_label.py (cache, $100 cap, usage-limit stop), waits for the batches, collects
-           them and writes the report. Rerunning resends nothing already cached.
-  report   the full runs use H0 whatever the rule says (Section C, 2026-11-24): the report gives the
-           rule's verdict, whether H1 beats H0 by 5+ points of events micro-F1 (then a limitation),
-           each arm's agreement with the hand labels with 95% bootstrap intervals
-           (results/p7_llm_pilot_agreement.csv), H0-vs-H1 agreement, the probe's share correct, spend
-           so far and the projected H0 full-run cost from the pilot's tokens, net of the pilot's H0
-           answers the full run reuses (results/p7_llm_pilot.csv; probe answers in
-           results/private/probe_answers.csv). The full runs need the student's sign-off: nothing
+           them, writes the report and the spot check. Rerunning resends nothing already cached.
+  report   from the cache, no API call. The full runs use H0 (Section C, 2026-11-24). Always: each
+           arm's truncated / unparseable shares and tokens, H0-vs-H1 agreement, the probe's share
+           correct, spend so far and the projected H0 full-run cost from the pilot's tokens, net of the
+           pilot's H0 answers the full run reuses (results/p7_llm_pilot.csv; probe answers outside
+           H001-H100 in results/private/probe_answers.csv). With hand labels (--n-hand N > 0): also
+           the rule's verdict, whether H1 beats H0 by 5+ points of events micro-F1 (then a
+           limitation) and each arm's agreement with the hand labels with 95% bootstrap intervals
+           (results/p7_llm_pilot_agreement.csv). The full runs need the student's sign-off: nothing
            here starts them.
 Logs to results/logs/llm_pilot.log.
 """
-import argparse, logging, os, sys, warnings
+import argparse, json, logging, os, sys, warnings
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'src'))
 import pandas as pd
@@ -83,9 +86,12 @@ def write_template(sample, n_hand, path):
 
 
 def check_hand(pilot_dir, private_dir, n_hand=None):
-    """Validate the filled CSV against the schema for H001..H<n_hand> (default: the config's 100;
-    rows after n_hand are ignored); log counts and every problem."""
-    n_hand = n_hand or SPEC['llm']['pilot']['n_hand']
+    """Validate the filled CSV against the schema for H001..H<n_hand> (None: the sheet's 100; 0: no
+    hand labels, nothing read; rows after n_hand are ignored); log counts and every problem."""
+    n_hand = SPEC['llm']['pilot']['n_hand'] if n_hand is None else n_hand
+    if n_hand == 0:
+        LOG.info('hand labels: none used (deferred, Section C 2026-11-24)')
+        return {}, []
     sample = pd.read_csv(os.path.join(pilot_dir, 'sample.csv'), parse_dates=['week_start'])
     sample = sample[sample['order'] <= n_hand]
     filled = pd.read_csv(os.path.join(private_dir, 'hand_labels.csv'), dtype=str)
@@ -130,7 +136,7 @@ def ready(cfg):
     """Readiness check; sends nothing. Returns True if `run` would start."""
     key = key_is_set()
     files = {f: os.path.exists(os.path.join(PILOT, f)) for f in ['sample.csv', 'docs_1000.parquet']}
-    hand = os.path.exists(os.path.join(PRIVATE, 'hand_labels.csv'))
+    hand = cfg['pilot']['n_hand'] == 0 or os.path.exists(os.path.join(PRIVATE, 'hand_labels.csv'))
     labels = check_hand(PILOT, PRIVATE, cfg['pilot']['n_hand'])[0] if hand and all(files.values()) else {}
     est = cost_table(pd.read_parquet(DOCS), pd.read_parquet(os.path.join(PILOT, 'docs_1000.parquet')), cfg)
     est.to_csv(os.path.join(RESULTS, 'p7_llm_cost_estimate.csv'), index=False)
@@ -156,7 +162,37 @@ def run(client, cfg, base=BASE, ledger=llm_label.LEDGER, wait=True):
         if wait and not llm_label.wait_until_ended(client, rdir, every=60, timeout=24 * 3600):
             raise SystemExit(f'{run_name}: batches not ended after 24 hours; rerun `run` later (nothing is resent)')
         llm_label.collect(client, rdir, cfg, ledger)
-    return report(cfg, base, ledger)
+    out = report(cfg, base, ledger)
+    spot_check(cfg, base)
+    return out
+
+
+def reserved_keys(sample):
+    """Firm-week keys (permno_YYYYMMDD) of H001..H100, reserved for blind hand labels: no AI answer
+    for them is ever shown (Section C, 2026-11-24)."""
+    res = sample[sample['order'] <= SPEC['llm']['pilot']['n_hand']]
+    return {f'{int(r.permno)}_{pd.Timestamp(r.week_start):%Y%m%d}' for r in res.itertuples()}
+
+
+def spot_check(cfg, base=BASE):
+    """results/private/spot_check.md: spot_n random H0 answers (seed 35137) from pilot firm-weeks outside
+    H001..H100, each after the exact masked user message the model saw. No firm identifier or date."""
+    docs, sample = pd.read_parquet(os.path.join(PILOT, 'docs_1000.parquet')), load_sample()
+    h0 = parsed_run(base, cfg, 'pilot_H0', llm.parse_record)
+    h0['key'] = h0['custom_id'].str.rsplit('_', n=1).str[0]
+    pool = h0[~h0['key'].isin(reserved_keys(sample))].sort_values('key')
+    pick = pool.sample(min(cfg['pilot']['spot_n'], len(pool)), random_state=SPEC['seed'])
+    groups, parts = docs.groupby(['week_start', 'permno']), [llm.SPOT_HEAD]
+    for i, r in enumerate(pick.itertuples(), 1):
+        permno, week = r.key.split('_')
+        doc = groups.get_group((pd.Timestamp(week), int(permno)))
+        msg = llm.user_message(llm.select_headlines(doc, cfg['max_headlines'], 'headline_masked'))
+        answer = json.dumps(r.label, indent=1) if r.label is not None else '(no label)'
+        parts.append(f'## S{i:02d} (status: {r.status})\n```\n{msg}\n```\nH0 answer:\n```json\n{answer}\n```\n')
+    with open(os.path.join(PRIVATE, 'spot_check.md'), 'w') as f:
+        f.write('\n'.join(parts))
+    LOG.info(f'spot check: {len(pick)} H0 answers outside H001-H{SPEC["llm"]["pilot"]["n_hand"]:03d} -> results/private/spot_check.md')
+    return pick['key'].tolist()
 
 
 def parsed_run(base, cfg, run_name, parse):
@@ -168,30 +204,27 @@ def report(cfg, base=BASE, ledger=llm_label.LEDGER):
     """Pilot report from the cache (no API call): rule, agreement, probe, spend, projected full run."""
     h0, h1 = parsed_run(base, cfg, 'pilot_H0', llm.parse_record), parsed_run(base, cfg, 'pilot_H1', llm.parse_record)
     hand, problems = check_hand(PILOT, PRIVATE, cfg['pilot']['n_hand'])
-    rule_arm, ev = llm.choose_thinking_arm(h0, h1, hand, cfg['pilot'])
     lab = lambda p: {k.rsplit('_', 1)[0]: v for k, v in zip(p['custom_id'], p['label']) if v is not None}
     a01 = llm.agreement(lab(h0), lab(h1))
-    ci = llm.agreement_ci(lab(h0), lab(h1), hand, cfg['pilot']['n_boot'], SPEC['seed'], cfg['pilot']['ci_level'])
-    ci.to_csv(os.path.join(RESULTS, 'p7_llm_pilot_agreement.csv'), index=False)
+    q0, q1 = llm.arm_quality(h0), llm.arm_quality(h1)
+    human = hand_comparison(h0, h1, hand, cfg, lab) if hand else {'hand_labels': 'deferred (Section C, 2026-11-24)'}
     aliases = pd.concat([pd.read_csv(os.path.join(ROOT, 'data', 'interim', f), parse_dates=['valid_from'])
                          for f in ['aliases.csv', 'aliases_derived.csv']], ignore_index=True)
     info = pd.read_parquet(os.path.join(ROOT, 'data', 'clean', 'info.parquet'), columns=['permno', 'ticker']).dropna()
     tickers = info.assign(ticker=info['ticker'].str.upper()).groupby('permno')['ticker'].apply(set).to_dict()
     probe = llm.score_probe(parsed_run(base, cfg, 'pilot_probe', llm.parse_probe), aliases, tickers)
-    probe.to_csv(os.path.join(PRIVATE, 'probe_answers.csv'), index=False)
+    reserved = reserved_keys(load_sample())                       # H001-H100: never shown (Section C, 2026-11-24)
+    probe[~probe['custom_id'].str.rsplit('_', n=1).str[0].isin(reserved)].to_csv(os.path.join(PRIVATE, 'probe_answers.csv'), index=False)
     led = llm_label.read_ledger(ledger)
     arm = cfg['full_run_arm']                                    # H0, fixed (Section C, 2026-11-24)
     n_full = int(pd.read_parquet(DOCS, columns=['week_start', 'permno']).drop_duplicates().shape[0])
     n_reused = len(llm_label.done_ids(llm_label.run_dir(base, cfg['version'], f'pilot_{arm}')))
     full = llm_label.projected_cost(n_full - n_reused, arm, cfg['arms'][arm], cfg, led)
-    f1_gain = ev['gain_pp']['events_micro_f1']
-    out = {'full_run_arm': arm, 'rule_would_choose': rule_arm, 'rule_reasons': '; '.join(ev['reasons']) or 'none',
-           'h1_beats_h0_by_margin_micro_f1': bool(f1_gain >= cfg['pilot']['h1_margin_pp'] - 1e-9),
-           'hand_labels_valid': len(hand), 'h0_bad_share': ev['h0_bad_share'],
-           'h0_bad_share_over_limit': bool(ev['h0_bad_share'] > cfg['pilot']['h0_max_bad_share']),
-           **{f'h1_minus_h0_pp_{k}': v for k, v in ev['gain_pp'].items()},
-           **{f'{r.arm.replace(" - ", "_minus_")}_{r.metric}_{c}': getattr(r, c)
-              for r in ci.itertuples() for c in ['estimate', 'ci_lo', 'ci_hi']},
+    bad0 = q0['truncated'] + q0['unparseable']
+    out = {'full_run_arm': arm, 'hand_labels_valid': len(hand), **human,
+           **{f'{a}_{k}': q[k] for a, q in [('h0', q0), ('h1', q1)]
+              for k in ['n', 'truncated', 'unparseable', 'mean_input_tokens', 'mean_output_tokens']},
+           'h0_bad_share': bad0, 'h0_bad_share_over_limit': bool(bad0 > cfg['pilot']['h0_max_bad_share']),
            'h0_vs_h1_events_micro_f1': a01['events_micro_f1'], 'h0_vs_h1_uncertainty_within1': a01['uncertainty_within1'],
            **{f'probe_{k}': v for k, v in llm.probe_summary(probe).items()},
            'spend_usd': float(led['cost_usd'].sum()), 'full_run_requests': n_full,
@@ -202,14 +235,28 @@ def report(cfg, base=BASE, ledger=llm_label.LEDGER):
     return out
 
 
+def hand_comparison(h0, h1, hand, cfg, lab):
+    """Everything that needs hand labels: the frozen rule's verdict (it no longer sets the full-run arm),
+    the H1 limitation flag and each arm's agreement with the hand labels with bootstrap intervals
+    (results/p7_llm_pilot_agreement.csv). From the cache only."""
+    rule_arm, ev = llm.choose_thinking_arm(h0, h1, hand, cfg['pilot'])
+    ci = llm.agreement_ci(lab(h0), lab(h1), hand, cfg['pilot']['n_boot'], SPEC['seed'], cfg['pilot']['ci_level'])
+    ci.to_csv(os.path.join(RESULTS, 'p7_llm_pilot_agreement.csv'), index=False)
+    return {'rule_would_choose': rule_arm, 'rule_reasons': '; '.join(ev['reasons']) or 'none',
+            'h1_beats_h0_by_margin_micro_f1': bool(ev['gain_pp']['events_micro_f1'] >= cfg['pilot']['h1_margin_pp'] - 1e-9),
+            **{f'h1_minus_h0_pp_{k}': v for k, v in ev['gain_pp'].items()},
+            **{f'{r.arm.replace(" - ", "_minus_")}_{r.metric}_{c}': getattr(r, c)
+               for r in ci.itertuples() for c in ['estimate', 'ci_lo', 'ci_hi']}}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['sample', 'check-hand', 'ready', 'run', 'report'])
-    ap.add_argument('--n-hand', type=int, default=SPEC['llm']['pilot']['n_hand'],
-                    help='hand labels to use: H001..H<n> (at most the 100 on the sheet)')
+    ap.add_argument('cmd', choices=['sample', 'check-hand', 'ready', 'run', 'report', 'spot-check'])
+    ap.add_argument('--n-hand', type=int, default=SPEC['llm']['pilot']['n_hand_default'],
+                    help='hand labels to use: H001..H<n> (0 = none, the default; at most the 100 on the sheet)')
     a = ap.parse_args(argv)
-    if not 1 <= a.n_hand <= SPEC['llm']['pilot']['n_hand']:
-        ap.error(f'--n-hand must be between 1 and {SPEC["llm"]["pilot"]["n_hand"]}')
+    if not 0 <= a.n_hand <= SPEC['llm']['pilot']['n_hand']:
+        ap.error(f'--n-hand must be between 0 and {SPEC["llm"]["pilot"]["n_hand"]}')
     cfg = {**SPEC['llm'], 'pilot': {**SPEC['llm']['pilot'], 'n_hand': a.n_hand}}
     os.makedirs(os.path.join(ROOT, 'results', 'logs'), exist_ok=True)
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(message)s', handlers=[
@@ -227,6 +274,8 @@ def main(argv=None):
             sys.exit(2)
     if a.cmd == 'report':
         return report(cfg)
+    if a.cmd == 'spot-check':
+        return spot_check(cfg)
     return check_hand(PILOT, PRIVATE, a.n_hand)
 
 

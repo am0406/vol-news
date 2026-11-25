@@ -317,6 +317,14 @@ def hand_sheet(docs, sample, n_hand, cap):
     return '\n'.join(parts)
 
 
+SPOT_HEAD = """# Spot check of the pilot's H0 answers (Section C, 2026-11-24)
+
+20 random pilot firm-weeks (seed 35137) OUTSIDE H001-H100, which stay reserved for blind hand labels.
+Each block: the exact user message the model saw (variant m: names, tickers, years and dates masked;
+at most 40 headlines), then the H0 answer. No firm identifier or date. Private: never commit.
+"""
+
+
 def _whole(text):
     """A whole number from a CSV cell ('2' or '2.0'); anything else (e.g. '1.5') is an error."""
     x = float(text)

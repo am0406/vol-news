@@ -22,9 +22,9 @@ def csv(name, **kw):
 def num(x, d=3, sign=False):
     """Formatted number for LaTeX text: a real minus sign, optional plus sign."""
     s = f'{abs(x):,.{d}f}'
-    if x < 0 and float(s.replace(',', '')) != 0:
-        return '$-$' + s
-    return ('+' if sign else '') + s
+    if float(s.replace(',', '')) == 0:
+        return s                                                     # rounds to zero: no sign
+    return ('$-$' if x < 0 else '+' if sign else '') + s
 
 
 def pct(x, d=3, sign=True):
@@ -106,13 +106,113 @@ def macros():
     r2 = neg[neg['rung'] == 'R2'].set_index('test_year')['negative_return_slope']
     out['NegSlopeEarly'] = num(r2.loc[r2.index < r2.index.max()].mean(), 2)
     out['NegSlopeLast'] = num(r2.iloc[-1], 2)
-    for k in ['RsevenGain', 'RsevenT', 'RsevenUGain', 'ProbeShare']:
+    out.update(paper_macros(g, cw))
+    for k in ['RsevenGain', 'RsevenT', 'RsevenUGain', 'ProbeShare', 'RsevenOOS', 'RsevenVsRfourDM',
+              'RsevenUVsRsevenDM', 'RsevenPlaceboRank', 'RsevenUT']:
         out[k] = r'\textbf{[LLM]}'
     return out
 
 
+LABELS = {'R1': 'R1 benchmark (OLS)', 'R2': 'R2 = R1 + news volume', 'R3': 'R3 dictionary (LM)',
+          'R4': 'R4 tf-idf, ridge', 'R4en': 'R4 tf-idf, elastic net', 'R6': 'R6 MiniLM embeddings',
+          'R8noLLM': 'R8 (no LLM): R3 + R4 + R6', 'R10b': 'R10b network, no text',
+          'R10': 'R10 network + embeddings'}
+
+
+def gain_digits(rung):
+    return 2 if rung in ('R10', 'R10b') else 3
+
+
+def scorecard_rows(g, cw):
+    """Table rows: rung, R2_OOS, gain vs R2 (% of R2's MSE), Clark-West t vs R2 (-- if not nested)."""
+    rows = []
+    for r, lab in LABELS.items():
+        t = num(cw[r], 2) if r in cw.index else '--'
+        gain = '--' if r == 'R2' else pct(g.loc[r, 'gain_vs_r2'], gain_digits(r))
+        rows.append(f"{lab} & {num(g.loc[r, 'r2_oos'], 4)} & {gain} & {t} \\\\")
+    return '\n'.join(rows)
+
+
+def by_year_rows():
+    """Table rows: R2's R2_OOS by test year, then every rung's gain vs R2 by test year and pooled."""
+    m = csv('metrics', dtype={'period': str})
+    years = sorted(p for p in m['period'].unique() if p != 'pooled') + ['pooled']
+    oos = m[m['rung'] == 'R2'].set_index('period')['r2_oos']
+    rows = ['R2: R$^2_{OOS}$ & ' + ' & '.join(num(oos[y], 3) for y in years) + ' \\\\ \\midrule']
+    gain = m.set_index(['rung', 'period'])['gain_vs_r2']
+    for r, lab in LABELS.items():
+        if r != 'R2':
+            rows.append(lab + ' & ' + ' & '.join(pct(gain[(r, y)], gain_digits(r)) for y in years) + ' \\\\')
+    return '\n'.join(rows)
+
+
+def subsample_rows():
+    """Table rows: pre-specified subsample, n, gain vs R2 of R4 (with its CW t), R6, R8 (no LLM), R10b."""
+    sub = csv('p6_subsamples').set_index(['subsample', 'rung'])
+    rows = []
+    for name in dict.fromkeys(sub.index.get_level_values(0)):
+        r4 = sub.loc[(name, 'R4')]
+        t = '--' if pd.isna(r4['cw_t']) else num(r4['cw_t'], 2)
+        cells = [f"{int(r4['n']):,}", pct(r4['gain_vs_r2']), t] + [pct(sub.loc[(name, r), 'gain_vs_r2'], gain_digits(r))
+                                                                  for r in ['R6', 'R8noLLM', 'R10b']]
+        rows.append(name + ' & ' + ' & '.join(cells) + ' \\\\')
+    return '\n'.join(rows)
+
+
+def paper_macros(g, cw):
+    """Numbers the paper uses beyond the slides (all from results/*.csv)."""
+    out = {'ScorecardRows': scorecard_rows(g, cw), 'ByYearRows': by_year_rows(), 'SubsampleRows': subsample_rows()}
+    out['ROneOOSFour'] = num(g.loc['R1', 'r2_oos'], 4)
+    est = csv('p7_llm_cost_estimate')
+    out['NNewsFirmWeeks'] = f"{int(est['requests'].max()):,}"
+    ov = csv('p1_panel_overview').set_index('year')
+    mid = ov.loc[2018:2021, 'no_news_share']
+    out['NoNewsLo'], out['NoNewsHi'] = num(100 * mid.min(), 0) + r'\%', num(100 * mid.max(), 0) + r'\%'
+    out['NoNewsLate'] = num(100 * ov.loc[2022:2023, 'no_news_share'].max(), 0) + r'\%'
+    out['SampleFirst'], out['SampleLast'] = str(ov.index.min()), str(ov.index.max())
+    sub = csv('p6_subsamples').set_index(['subsample', 'rung'])['gain_vs_r2']
+    for key, name in [('News', 'news weeks'), ('Other', 'other weeks'), ('Small', 'small third'),
+                      ('Mid', 'middle third'), ('Large', 'large third')]:
+        out[f'Rfour{key}'] = pct(sub[(name, 'R4')])
+    out['RtenBSubMin'] = pct(sub[sub.index.get_level_values(1) == 'R10b'].min(), 1)
+    tl = csv('tuning_log')
+    out['NTestYears'] = str(tl.loc[tl['rung'] == 'R4', 'test_year'].nunique())
+    out['EnetEdges'] = str(int((tl.loc[tl['rung'] == 'R4en', 'at_grid_edge'] != 'no').sum()))
+    out['RsixTopEdge'] = str(int((tl.loc[tl['rung'] == 'R6', 'at_grid_edge'] == 'top').sum()))
+    rank = csv('p4_placebo_R4_rank', index_col=0)['value']
+    out['PlaceboCWTMax'] = num(rank['placebo_cw_t_max'], 2)
+    spr = csv('p6_shock_weeks_placebo_rank', index_col=0)
+    for key, name in zip(['A', 'B'], spr.index):
+        out[f'ShockPlaceboMax{key}'] = pct(spr.loc[name, 'placebo_gain_max'], 2)
+        out[f'ShockPlaceboMean{key}'] = pct(spr.loc[name, 'placebo_gain_mean'], 2)
+    out['ShockPlaceboMaxTB'] = num(spr.iloc[1]['placebo_cw_t_max'], 2)
+    out['DelistWeeks'] = f"{int(csv('p1_price_checks')['last_trading_week'].sum()):,}"
+    mk = csv('p6_marker_shares').set_index('marker')['own_share']
+    for k in ['MU', 'WM', 'HJ']:
+        out[f'Marker{k}'] = num(100 * mk[k], 0) + r'\%'
+    fix = csv('p6_masking_fix_rungs', index_col=0)
+    out['RfourENGainPre'] = pct(fix.loc['R4en', 'gain_vs_r2_before'])
+    out['RtenGainPre'] = pct(fix.loc['R10', 'gain_vs_r2_before'], 2)
+    out['RsixGainPre'] = pct(fix.loc['R6', 'gain_vs_r2_before'])
+    out['PlaceboRankTPre'] = f'{int(fix.loc["R4", "placebo_rank_cw_t_before"])}'
+    return out
+
+
+def ordinal(k):
+    k = int(k)
+    return f"{k}{'th' if 10 <= k % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(k % 10, 'th')}"
+
+
+def add_ordinals(m):
+    """For every rank macro (name contains 'Rank', value a whole number), a twin ending in Ord: 1 -> 1st."""
+    for k, v in list(m.items()):
+        if 'Rank' in k and v.isdigit():
+            m[k + 'Ord'] = ordinal(v)
+    return m
+
+
 def main():
-    m = macros()
+    m = add_ordinals(macros())
     lines = ['% Generated by slides/make_numbers.py from results/*.csv (aggregates only). Do not edit.']
     lines += [f'\\newcommand{{\\{k}}}{{{v}}}' for k, v in m.items()]
     with open(OUT, 'w') as f:

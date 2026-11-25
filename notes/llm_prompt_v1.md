@@ -74,6 +74,13 @@ Decided by the student (decisions.md Section C, 2026-11-24):
 - The recognition probe keeps H1's settings (an upper bound on recognition).
 - The full R7 run reuses the pilot's cached H0 answers (identical requests only) and never resends them.
 
+## Amendment 5, 2026-11-24 (before any labeling; model, prompt and schema unchanged, so this stays v1)
+Decided by the student (decisions.md Section C, 2026-11-24): hand labels are deferred, not required
+before the pilot. The pilot report keeps H0-vs-H1 agreement, truncated / unparseable shares and the
+recognition probe, and adds the hand-label comparisons only once labels exist (from the cache, no new
+API call). H001-H100 stay reserved: no AI answer for those firm-weeks is shown anywhere. A spot check of
+20 random H0 answers outside H001-H100 goes to results/private/spot_check.md.
+
 ## Features (R7 and R7u)
 13 event dummies, uncertainty, tone, abs(tone), material, pending. Weeks without news: zeros plus
 no_news.

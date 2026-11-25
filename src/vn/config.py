@@ -156,7 +156,10 @@ LLM = {
               'h1_margin_pp': 5.0, 'h0_max_bad_share': 0.01,
               # agreement with the hand labels: 95% percentile bootstrap over the hand-labelled
               # firm-weeks (Section C, 2026-11-24)
-              'n_boot': 2000, 'ci_level': 0.95},
+              'n_boot': 2000, 'ci_level': 0.95,
+              # hand labels deferred (Section C, 2026-11-24): none needed before the pilot; H001..H<n_hand>
+              # stay reserved (no AI answer for them is shown); the spot check draws spot_n others
+              'n_hand_default': 0, 'spot_n': 20},
     # Full runs use H0 whatever the pilot rule says (Section C, 2026-11-24): the H1 full run's upper
     # bound ($100.41) is over the $100 cap. The pilot still reports the rule; H1 beating H0 by at
     # least h1_margin_pp points of events micro-F1 is reported as a limitation. The full R7 run
