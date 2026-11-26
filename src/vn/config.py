@@ -20,6 +20,14 @@ FF12 = [f'ff12_{k}' for k in range(1, 12)]           # 11 dummies; industry 12 i
 R1_COLS = ['rv_w', 'rv_m', 'rv_y', 'ret_w', 'ret_w_neg', 'log_mcap', 'log_turn_w', 'log_turn_m', *FF12,
            'log_vix', 'earn_next', 'earn_last']
 R2_COLS = R1_COLS + ['news_rel', 'no_news']     # news_rel: log1p(n_headlines) minus the week's cross-firm mean
+HAR_COLS = ['rv_w', 'rv_m', 'rv_y']                  # HAR (Corsi 2009): daily, weekly, monthly -> here week, month, year
+
+# GARCH(1,1) benchmark (vn.garch; Section C, 2026-11-25): zero mean, normal errors, fit on percent returns
+# through Dec 31 of Y-1 for rows in year Y; at least min_obs returns, else the median of the pool;
+# recursion started at the mean squared return of the first backcast_n returns (arch's backcast length).
+GARCH = {'min_obs': 500, 'scale': 100.0, 'backcast_n': 75}
+# Diebold-Mariano pairs for the benchmark rows (non-nested; HAR is nested in R1: descriptive)
+BENCH_DM_PAIRS = [('R1', 'GARCH'), ('R1', 'GARCHcal'), ('R1', 'HAR')]
 
 # Ridge penalty grid (decisions.md: "Ridge penalty grid"): alpha = c * mean(diag(X'X)),
 # c = 10**k for k = log10_lo..log10_hi; one widening of widen_decades at an edge.
@@ -61,6 +69,20 @@ RUNGS = {
     'R6':  {'base': R2_COLS, 'block': 'emb', 'scale': True},
     'R7':  {'base': R2_COLS, 'block': 'llm_m', 'scale': True},
     'R7u': {'base': R2_COLS, 'block': 'llm_u', 'scale': True},
+    # With the LLM (2026-11-24 overnight rules, step 4): R8 = R3 + R4 + R6 + R7 stacked as R8noLLM; R10llm =
+    # the R10 network on R2 + the embedding and LLM blocks (decisions.md "Tier 3 neural network": "plus the
+    # embedding and LLM blocks"); R10 (embeddings only) stays as run.
+    'R8':  {'base': R2_COLS, 'block': ('lm', 'tfidf', 'emb', 'llm_m'),
+            'scale': {'lm': True, 'tfidf': False, 'emb': True, 'llm_m': True}},
+    'R10llm': {'base': R2_COLS, 'block': ('emb', 'llm_m'), 'scale': {'emb': True, 'llm_m': True}, 'model': 'mlp'},
+    # Established volatility benchmarks (TA request, Section C 2026-11-25; reported in results/p8_*, the
+    # headline specifications unchanged). HAR (Corsi 2009); GARCH calibrated = OLS of y on the GARCH(1,1)
+    # forecast (vn.garch); R2g = R2 + the GARCH forecast; R4g / R7g = R4 / R7 on that base.
+    'HAR': {'base': HAR_COLS, 'block': None},
+    'GARCHcal': {'base': ['garch'], 'block': None},
+    'R2g': {'base': R2_COLS + ['garch'], 'block': None},
+    'R4g': {'base': R2_COLS + ['garch'], 'block': 'tfidf', 'scale': False},
+    'R7g': {'base': R2_COLS + ['garch'], 'block': 'llm_m', 'scale': True},
     # R8 (R3 + R4 + R6 + R7; R3 + R4 + R6 under the API fallback) and the Tier 3 rungs (R5, R9) are
     # added in Phases 5-6; R10 / R10b after Phase 4.
 }
@@ -133,7 +155,11 @@ MASK = {'short_ticker_len': 2, 'year_range': (1990, 2039),
 # ---- LLM labels (notes/llm_prompt_v1.md with its 2026-11-23 and 2026-11-24 amendments; "LLM design",
 # "API fallback"). No Sonnet arm: removed 2026-11-24 (decisions.md Section C). ----
 LLM = {
-    'version': 'v1', 'max_headlines': 40,
+    # Prompt v2 since 2026-11-25 (Section C; notes/llm_prompt_v2.md). The pilot sample stays in v1's folder;
+    # v2 reran H0 only (pilot_runs); H1 and the probe keep their v1 answers (carried_runs); prev_version is
+    # the version the v2 pilot is compared with (H0 agreement) and whose spot check the new one avoids.
+    'version': 'v2', 'sample_version': 'v1', 'prev_version': 'v1', 'pilot_runs': ['pilot_H0'],
+    'carried_runs': {'pilot_H1': 'v1', 'pilot_probe': 'v1'}, 'max_headlines': 40,
     'arms': {   # thinking None = send no thinking field (the model's default, adaptive)
         'H0': {'model': 'claude-haiku-5-5', 'max_tokens': 200, 'thinking': {'type': 'disabled'},
                'effort': 'low'},
@@ -166,7 +192,8 @@ LLM = {
     # reuses the pilot's cached H0 answers (jobs/llm_label.py submit --reuse pilot_H0).
     'full_run_arm': 'H0', 'full_run_reuse': ['pilot_H0'],
     # Gates for the pre-approved full run (Section C, 2026-11-24, overnight rules)
-    'gate': {'max_bad_share': 0.01, 'max_full_usd': 35.0, 'min_event_types': 5, 'min_uncertainty_values': 3,
+    # max_full_usd raised from 35 to 38 on 2026-11-25 (Section C)
+    'gate': {'max_bad_share': 0.01, 'max_full_usd': 38.0, 'min_event_types': 5, 'min_uncertainty_values': 3,
              'max_top_label_share': 0.80, 'max_probe_share': 0.50},
     'api_fallback_deadline': '2026-11-28',        # no full run started by then -> R7, R7u not run
 }
@@ -187,4 +214,5 @@ SPEC = {
     'prices_first': PRICES_FIRST, 'share_codes': SHARE_CODES, 'target': TARGET,
     'rv_windows': RV_WINDOWS, 'turnover': TURNOVER, 'earn': EARN, 'news_filters': NEWS_FILTERS,
     'mask': MASK, 'llm': LLM, 'embed': EMBED, 'link_window': LINK_WINDOW, 'pull': PULL,
+    'garch': GARCH, 'bench_dm_pairs': BENCH_DM_PAIRS,
 }

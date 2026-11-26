@@ -95,7 +95,8 @@ class FakeBatches:
 def pilot_env(raw, docs, tmp_path, monkeypatch):
     """A small pilot (40 firm-weeks, 10 hand labels, probe of 8) in tmp_path; key reported as set."""
     cfg = {**SPEC['llm'], 'pilot': {**SPEC['llm']['pilot'], 'n': 40, 'n_hand': 10, 'years': (2010, 2023)},
-           'probe': {'n': 8, 'arm': 'P'}}
+           'probe': {'n': 8, 'arm': 'P'},   # the v1 pilot: every run, nothing carried (test_prompt_v2_pilot: v2)
+           'version': 'v1', 'pilot_runs': ['pilot_H0', 'pilot_H1', 'pilot_probe'], 'carried_runs': {}, 'prev_version': None}
     spec = {**SPEC, 'llm': cfg}
     for name, sub in [('PILOT', 'pilot'), ('PRIVATE', 'private'), ('RESULTS', 'results'), ('BASE', 'llm')]:
         os.makedirs(tmp_path / sub, exist_ok=True)
@@ -253,6 +254,68 @@ def test_gate_and_label_spread(pilot_env):
     assert spread == {'n_labels': 40, 'event_types': 1, 'uncertainty_values': 1, 'top_label_share': 1.0}
     ok, t = llm_pilot.gate(cfg0, out, str(tmp_path / 'llm'))
     assert not ok and list(t['pass']) == [True, True, False, False, False, True]   # one identical label
-    ok, t = llm_pilot.gate(cfg0, {**out, 'full_run_projected_usd': 35.01}, str(tmp_path / 'llm'))
-    assert not t.set_index('gate')['pass'].iloc[1]                        # $35.01 > $35 fails
+    ok, t = llm_pilot.gate(cfg0, {**out, 'full_run_projected_usd': 38.01}, str(tmp_path / 'llm'))
+    assert not t.set_index('gate')['pass'].iloc[1]                        # $38.01 > $38 fails (gate since 2026-11-25)
+    ok, t = llm_pilot.gate(cfg0, {**out, 'full_run_projected_usd': 37.99}, str(tmp_path / 'llm'))
+    assert t.set_index('gate')['pass'].iloc[1]
     assert (tmp_path / 'results' / 'p7_llm_gate.csv').exists()
+
+
+def test_prompt_v2_pilot(pilot_env):
+    """Section C 2026-11-25: v2 reruns H0 only on the same firm-weeks; H1 and the probe keep their v1
+    answers; v2-vs-v1 agreement is reported; the new spot check avoids H001..H<n> and the v1 spot check;
+    the full-run projection uses v2 tokens only; the full run reuses the v2 pilot answers."""
+    cfg, sample, tmp_path = pilot_env
+    base, ledger = str(tmp_path / 'llm'), str(tmp_path / 'ledger.csv')
+    cfg1 = {**cfg, 'pilot': {**cfg['pilot'], 'n_hand': 0}}
+    client = SimpleNamespace(messages=SimpleNamespace(batches=FakeBatches(lambda r: result(r['custom_id'], GOOD))))
+    llm_pilot.run(client, cfg1, base, ledger)
+    v1_spot = set(llm_pilot.spot_check(cfg1, base))
+    other = json.dumps({'events': ['routine_other'], 'uncertainty': 1, 'tone': 0, 'material': 1, 'pending': False})
+    def answer2(r):
+        rec = result(r['custom_id'], other)
+        rec['result']['message']['usage'] = {'input_tokens': 500, 'output_tokens': 50}
+        return rec
+    client2 = SimpleNamespace(messages=SimpleNamespace(batches=FakeBatches(answer2)))
+    cfg2 = {**cfg1, 'version': 'v2', 'pilot_runs': ['pilot_H0'], 'carried_runs': {'pilot_H1': 'v1', 'pilot_probe': 'v1'},
+            'prev_version': 'v1'}
+    out = llm_pilot.run(client2, cfg2, base, ledger)
+    sent = [r for reqs in client2.messages.batches.created.values() for r in reqs]
+    assert len(sent) == 40 and all(r['custom_id'].endswith('_m') for r in sent)        # H0 only, no H1, no probe
+    assert all(r['params']['system'] == llm.SYSTEM_M for r in sent) and 'Clarifications' in llm.SYSTEM_M
+    assert out['prompt_version'] == 'v2' and out['h1_and_probe_from'] == 'v1' and out['probe_n'] == 8
+    assert out['h0_vs_v1_h0_events_micro_f1'] == 0.0 and out['h0_share_routine_other'] == 1.0
+    assert out['v1_h0_share_routine_other'] == 0.0
+    v2_spot = set(llm_pilot.spot_check(cfg2, base))
+    assert len(v2_spot) == 40 - 10 - 20 and not v2_spot & v1_spot             # 40 weeks: 10 reserved, 20 seen in v1; and not v2_spot & llm_pilot.reserved_keys(sample)
+    assert (tmp_path / 'private' / 'spot_check_v2.md').exists()
+    led = llm_label.read_ledger(ledger)
+    assert set(led['version']) == {'v1', 'v2'}
+    assert llm_label.mean_tokens(led, 'H0', cfg2['arms']['H0'], cfg2) == (500, 50)     # v2 rows only
+    full = llm.requests_for_docs(pd.read_parquet(tmp_path / 'pilot' / 'docs_1000.parquet'), cfg2['arms']['H0'], 'm', 40)
+    found = llm_label.reusable([llm_label.run_dir(base, 'v2', 'pilot_H0')], full, 'H0', 'm', 'claude-haiku-5-5')
+    assert len(found) == 40
+    old = [{**r, 'params': {**r['params'], 'system': llm.SYSTEM_M_V1}} for r in full]     # a v1-prompt request
+    assert llm_label.reusable([llm_label.run_dir(base, 'v2', 'pilot_H0')], old, 'H0', 'm', 'claude-haiku-5-5') == {}
+
+
+def test_old_ledger_gets_a_version_column(tmp_path):
+    path = tmp_path / 'ledger.csv'
+    pd.DataFrame([{'batch_id': 'b0', 'run': 'pilot_H0', 'arm': 'H0', 'variant': 'm', 'model': 'm', 'requests': 2,
+                   'input_tokens': 10, 'output_tokens': 2, 'cost_usd': 0.1}]).to_csv(path, index=False)
+    assert list(llm_label.read_ledger(path)['version']) == ['v1']
+    llm_label.append_ledger(str(path), {'batch_id': 'b1', 'run': 'pilot_H0', 'arm': 'H0', 'variant': 'm', 'model': 'm',
+                                        'requests': 2, 'input_tokens': 10, 'output_tokens': 2, 'cost_usd': 0.1, 'version': 'v2'})
+    assert list(pd.read_csv(path)['version']) == ['v1', 'v2']
+
+
+def test_waves_respect_the_queue_limit(pilot_env, docs):
+    """A full run larger than the queue limit goes in waves: submit, collect, submit the rest."""
+    cfg, _, tmp_path = pilot_env
+    client = SimpleNamespace(messages=SimpleNamespace(batches=FakeBatches(lambda r: result(r['custom_id'], GOOD))))
+    reqs = llm.requests_for_docs(docs, cfg['arms']['H0'], 'm', 40)[:25]
+    small = {**cfg, 'max_queued': 10, 'max_batch_requests': 10}
+    rdir = llm_label.run_dir(str(tmp_path / 'llm'), cfg['version'], 'full_m')
+    n = llm_label.waves(client, reqs, rdir, small, 'H0', 'm', str(tmp_path / 'ledger.csv'), every=0)
+    assert n == 3 and len(llm_label.run_records(rdir)) == 25 and len(client.messages.batches.created) == 3
+    assert llm_label.waves(client, reqs, rdir, small, 'H0', 'm', str(tmp_path / 'ledger.csv'), every=0) == 0

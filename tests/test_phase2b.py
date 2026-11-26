@@ -26,9 +26,11 @@ def docs():
 
 # ---- prompts and requests ----------------------------------------------------------------------------
 def test_system_prompt_and_schema_match_the_spec():
-    spec = open(os.path.join(ROOT, 'notes', 'llm_prompt_v1.md')).read()
-    block = spec.split('## System prompt\n```\n', 1)[1].split('\n```', 1)[0]
-    assert llm.SYSTEM_M == block
+    prompt = lambda v: open(os.path.join(ROOT, 'notes', f'llm_prompt_{v}.md')).read().split(
+        '## System prompt\n```\n', 1)[1].split('\n```', 1)[0]
+    assert llm.SYSTEM_M_V1 == prompt('v1')            # v1 kept verbatim for the record
+    assert llm.SYSTEM_M == prompt('v2')               # the prompt in use (Section C, 2026-11-25)
+    spec = open(os.path.join(ROOT, 'notes', 'llm_prompt_v2.md')).read()
     assert llm.SYSTEM_M.count(llm.MASK_SENTENCE) == 1
     assert llm.SYSTEM['u'] != llm.SYSTEM_M and llm.SYSTEM['u'].replace(llm.UNMASK_SENTENCE, llm.MASK_SENTENCE) == llm.SYSTEM_M
     events = re.search(r'Event = Literal\[(.*?)\]', spec, re.S).group(1)
@@ -161,7 +163,7 @@ def job_setup(docs, tmp_path, answer, n=30, **cfg_over):
     keys = docs[['week_start', 'permno']].drop_duplicates().head(n)
     reqs = llm.requests_for_docs(docs.merge(keys), ARMS['H0'], 'm', 40)
     cfg = {**SPEC['llm'], 'max_batch_requests': 12, **cfg_over}
-    rdir = llm_label.run_dir(str(tmp_path), 'v1', 'run_h0')
+    rdir = llm_label.run_dir(str(tmp_path), SPEC['llm']['version'], 'run_h0')   # ledger rows carry the folder's version
     return reqs, fake_client(answer), cfg, rdir, str(tmp_path / 'llm_cost.csv')
 
 

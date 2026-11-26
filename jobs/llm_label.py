@@ -1,14 +1,15 @@
-"""Resumable LLM labeling through the Message Batches API (notes/llm_prompt_v1.md), under a cost cap.
+"""Resumable LLM labeling through the Message Batches API (notes/llm_prompt_v2.md), under a cost cap.
 
   python jobs/llm_label.py submit  --run m --arm H0 --variant m [--docs data/clean/docs.parquet] [--limit N]
                                    [--reuse pilot_H0]   # default for a full H0 / m run (config full_run_reuse)
+  python jobs/llm_label.py waves   --run m --arm H0 --variant m   # submit, wait, collect, repeat until all cached
   python jobs/llm_label.py poll    --run m
   python jobs/llm_label.py collect --run m
   python jobs/llm_label.py summary --run m --arm H0
   python jobs/llm_label.py smoke   # 5 synthetic firm-weeks through H0 and H1 (needs ANTHROPIC_API_KEY)
 
-Cache: data/llm/v1/<run>/batch_<id>.jsonl (one JSON result per line, keyed by custom_id) and
-data/llm/v1/<run>/state.json (every submitted batch: custom_ids, arm, variant, projected cost,
+Cache: data/llm/<version>/<run>/batch_<id>.jsonl (one JSON result per line, keyed by custom_id) and
+data/llm/<version>/<run>/state.json (every submitted batch: custom_ids, arm, variant, projected cost,
 whether it was collected). A request is never resent if a final result is cached (ok, truncated,
 refusal, unparseable) or its batch is still in flight; errored / expired / canceled results are resent
 on the next submit. The state file is written after every batch is created.
@@ -45,7 +46,7 @@ from vn.synth import make_synthetic_raw
 LOG = logging.getLogger('llm_label')
 LEDGER = os.path.join(ROOT, 'results', 'logs', 'llm_cost.csv')
 LEDGER_COLS = ['batch_id', 'run', 'arm', 'variant', 'model', 'requests', 'input_tokens',
-               'output_tokens', 'cost_usd']
+               'output_tokens', 'cost_usd', 'version']     # version added 2026-11-25 (earlier rows: v1)
 USAGE_LIMIT = 'reached your specified API usage limits'
 
 
@@ -107,19 +108,27 @@ def chunks(requests, max_n, max_bytes):
 
 # ---- cost ledger and projection ------------------------------------------------------------------
 def read_ledger(path):
-    return pd.read_csv(path) if os.path.exists(path) else pd.DataFrame(columns=LEDGER_COLS)
+    """The ledger; rows written before the version column existed (2026-11-25) are all prompt v1."""
+    if not os.path.exists(path):
+        return pd.DataFrame(columns=LEDGER_COLS)
+    led = pd.read_csv(path)
+    return led.assign(version=led['version'].fillna('v1')) if 'version' in led else led.assign(version='v1')
 
 
 def append_ledger(path, row):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     new = not os.path.exists(path)
+    if not new and 'version' not in pd.read_csv(path, nrows=0).columns:   # old file: add the column once
+        read_ledger(path)[LEDGER_COLS].to_csv(path, index=False)
     pd.DataFrame([row], columns=LEDGER_COLS).to_csv(path, mode='a', header=new, index=False)
 
 
 def mean_tokens(ledger, arm_name, arm, cfg):
-    """Mean (input, output) tokens per request of this arm in the ledger (the pilot's); before any
-    data, the config prior with output at max_tokens (an upper bound)."""
-    rows = ledger[ledger['arm'] == arm_name]
+    """Mean (input, output) tokens per request of this arm in the ledger rows of the current prompt
+    version (the pilot's; smoke runs on synthetic text left out); before any such data, the config prior
+    with output at max_tokens (an upper bound)."""
+    rows = ledger[(ledger['arm'] == arm_name) & ~ledger['run'].astype(str).str.startswith('smoke')]
+    rows = rows[rows['version'] == cfg['version']] if 'version' in rows else rows
     if len(rows) and rows['requests'].sum() > 0:
         n = rows['requests'].sum()
         return rows['input_tokens'].sum() / n, rows['output_tokens'].sum() / n
@@ -247,7 +256,8 @@ def collect(client, rdir, cfg, ledger_path=LEDGER):
         append_ledger(ledger_path, {'batch_id': b['id'], 'run': os.path.basename(rdir), 'arm': b['arm'],
                                     'variant': b['variant'], 'model': b['model'], 'requests': len(results),
                                     'input_tokens': tin, 'output_tokens': tout,
-                                    'cost_usd': llm.cost(tin, tout, b['model'], cfg['batch_price'])})
+                                    'cost_usd': llm.cost(tin, tout, b['model'], cfg['batch_price']),
+                                    'version': os.path.basename(os.path.dirname(rdir))})
         b['collected'], b['status'] = True, 'ended'
         save_state(rdir, state)
         n += len(results)
@@ -292,6 +302,25 @@ def summary(rdir, model, prices):
             'cost_usd': llm.cost(tin, tout, model, prices)}
 
 
+def waves(client, requests, rdir, cfg, arm_name, variant, ledger_path=LEDGER, reuse=(), every=60, timeout=24 * 3600,
+          max_waves=6):
+    """Full run under the queue limit: submit what fits, wait for those batches, collect, and repeat until
+    nothing is left to send and nothing is in flight (each submit checks the cost cap; errored or expired
+    answers are resent on the next pass). Returns the number of waves."""
+    n = 0
+    while True:
+        sent = submit(client, requests, rdir, cfg, arm_name, variant, ledger_path, reuse)
+        if not sent and not in_flight(load_state(rdir)):
+            LOG.info(f'waves: done after {n} wave(s); nothing left to send')
+            return n
+        if n == max_waves:
+            raise SystemExit(f'waves: still requests to send after {max_waves} waves (errors?): check the log')
+        n += 1
+        if not wait_until_ended(client, rdir, every=every, timeout=timeout):
+            raise SystemExit('waves: batches not ended in time; rerun `waves` later (nothing is resent)')
+        collect(client, rdir, cfg, ledger_path)
+
+
 def wait_until_ended(client, rdir, every=20, timeout=3600):
     start = time.time()
     while time.time() - start < timeout:
@@ -321,7 +350,7 @@ def smoke(client, spec, base, ledger_path=LEDGER):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument('cmd', choices=['submit', 'poll', 'collect', 'summary', 'smoke'])
+    ap.add_argument('cmd', choices=['submit', 'waves', 'poll', 'collect', 'summary', 'smoke'])
     ap.add_argument('--run'), ap.add_argument('--arm', default='H0'), ap.add_argument('--variant', default='m')
     ap.add_argument('--docs', default=os.path.join(ROOT, 'data', 'clean', 'docs.parquet'))
     ap.add_argument('--limit', type=int)
@@ -364,6 +393,10 @@ def run_command(a, client, cfg):
         docs = pd.read_parquet(a.docs)
         reqs = llm.requests_for_docs(docs, cfg['arms'][a.arm], a.variant, cfg['max_headlines'])
         return submit(client, reqs[:a.limit] if a.limit else reqs, rdir, cfg, a.arm, a.variant, LEDGER, default_reuse(a, cfg))
+    if a.cmd == 'waves':
+        docs = pd.read_parquet(a.docs)
+        reqs = llm.requests_for_docs(docs, cfg['arms'][a.arm], a.variant, cfg['max_headlines'])
+        return waves(client, reqs[:a.limit] if a.limit else reqs, rdir, cfg, a.arm, a.variant, LEDGER, default_reuse(a, cfg))
     if a.cmd == 'poll':
         return poll(client, rdir)
     if a.cmd == 'collect':

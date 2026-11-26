@@ -51,7 +51,7 @@ import llm_label
 
 LOG = logging.getLogger('llm_pilot')
 DOCS = os.path.join(ROOT, 'data', 'clean', 'docs.parquet')
-PILOT = os.path.join(ROOT, 'data', 'llm', SPEC['llm']['version'], 'pilot')
+PILOT = os.path.join(ROOT, 'data', 'llm', SPEC['llm']['sample_version'], 'pilot')   # the v1 draw, kept for v2
 PRIVATE = os.path.join(ROOT, 'results', 'private')
 RESULTS = os.path.join(ROOT, 'results')
 BASE = os.path.join(ROOT, 'data', 'llm')
@@ -129,6 +129,12 @@ def cost_table(docs, pilot_docs, cfg):
     return pd.DataFrame(rows)
 
 
+def pilot_dir(base, cfg, run_name, version=None):
+    """Cache folder of a pilot run: the given version, else the version its answers come from (H1 and the
+    probe keep their v1 answers under prompt v2, config carried_runs), else the current version."""
+    return llm_label.run_dir(base, version or cfg.get('carried_runs', {}).get(run_name, cfg['version']), run_name)
+
+
 def load_sample():
     return pd.read_csv(os.path.join(PILOT, 'sample.csv'), parse_dates=['week_start'])
 
@@ -149,12 +155,16 @@ def ready(cfg):
 
 
 def run(client, cfg, base=BASE, ledger=llm_label.LEDGER, wait=True):
-    """The pilot: submit H0, H1 and the probe, wait, collect, report. Refuses if ready() fails."""
+    """The pilot: submit the runs in config pilot_runs (v1: H0, H1 and the probe; v2: H0 only), wait,
+    collect, report. Refuses if ready() fails."""
     if not ready(cfg):
         raise SystemExit('pilot not started: fix the items above first')
     docs, sample = pd.read_parquet(os.path.join(PILOT, 'docs_1000.parquet')), load_sample()
-    jobs = {run_name: llm.requests_for_docs(docs, cfg['arms'][arm], 'm', cfg['max_headlines']) for run_name, arm in RUNS.items()}
-    jobs['pilot_probe'] = llm.probe_requests(docs, sample, cfg['arms'][cfg['probe']['arm']], cfg['max_headlines'], cfg['probe']['n'])
+    todo = cfg.get('pilot_runs', [*RUNS, 'pilot_probe'])
+    jobs = {run_name: llm.requests_for_docs(docs, cfg['arms'][arm], 'm', cfg['max_headlines'])
+            for run_name, arm in RUNS.items() if run_name in todo}
+    if 'pilot_probe' in todo:
+        jobs['pilot_probe'] = llm.probe_requests(docs, sample, cfg['arms'][cfg['probe']['arm']], cfg['max_headlines'], cfg['probe']['n'])
     arms = {**RUNS, 'pilot_probe': cfg['probe']['arm']}
     for run_name, reqs in jobs.items():
         llm_label.submit(client, reqs, llm_label.run_dir(base, cfg['version'], run_name), cfg, arms[run_name], 'm', ledger)
@@ -175,14 +185,22 @@ def reserved_keys(sample):
     return {f'{int(r.permno)}_{pd.Timestamp(r.week_start):%Y%m%d}' for r in res.itertuples()}
 
 
+def spot_pick(h0, sample, n, exclude=()):
+    """n random answers (seed 35137) among the pilot firm-weeks outside H001..H100 and outside exclude."""
+    h0 = h0.assign(key=h0['custom_id'].str.rsplit('_', n=1).str[0])
+    pool = h0[~h0['key'].isin(reserved_keys(sample) | set(exclude))].sort_values('key')
+    return pool.sample(min(n, len(pool)), random_state=SPEC['seed'])
+
+
 def spot_check(cfg, base=BASE):
-    """results/private/spot_check.md: spot_n random H0 answers (seed 35137) from pilot firm-weeks outside
-    H001..H100, each after the exact masked user message the model saw. No firm identifier or date."""
-    docs, sample = pd.read_parquet(os.path.join(PILOT, 'docs_1000.parquet')), load_sample()
-    h0 = parsed_run(base, cfg, 'pilot_H0', llm.parse_record)
-    h0['key'] = h0['custom_id'].str.rsplit('_', n=1).str[0]
-    pool = h0[~h0['key'].isin(reserved_keys(sample))].sort_values('key')
-    pick = pool.sample(min(cfg['pilot']['spot_n'], len(pool)), random_state=SPEC['seed'])
+    """results/private/spot_check.md (v1) or spot_check_<version>.md: spot_n random H0 answers (seed
+    35137) from pilot firm-weeks outside H001..H100, each after the exact masked user message the model
+    saw. No firm identifier or date. Under a later prompt version the firm-weeks of the previous
+    version's spot check are excluded too, so the new check is on unseen weeks (Section C, 2026-11-25)."""
+    docs, sample, n = pd.read_parquet(os.path.join(PILOT, 'docs_1000.parquet')), load_sample(), cfg['pilot']['spot_n']
+    prev = cfg.get('prev_version')
+    seen = set(spot_pick(parsed_run(base, cfg, 'pilot_H0', llm.parse_record, prev), sample, n)['key']) if prev else set()
+    pick = spot_pick(parsed_run(base, cfg, 'pilot_H0', llm.parse_record), sample, n, seen)
     groups, parts = docs.groupby(['week_start', 'permno']), [llm.SPOT_HEAD]
     for i, r in enumerate(pick.itertuples(), 1):
         permno, week = r.key.split('_')
@@ -190,14 +208,16 @@ def spot_check(cfg, base=BASE):
         msg = llm.user_message(llm.select_headlines(doc, cfg['max_headlines'], 'headline_masked'))
         answer = json.dumps(r.label, indent=1) if r.label is not None else '(no label)'
         parts.append(f'## S{i:02d} (status: {r.status})\n```\n{msg}\n```\nH0 answer:\n```json\n{answer}\n```\n')
-    with open(os.path.join(PRIVATE, 'spot_check.md'), 'w') as f:
+    name = 'spot_check.md' if cfg['version'] == 'v1' else f'spot_check_{cfg["version"]}.md'
+    with open(os.path.join(PRIVATE, name), 'w') as f:
         f.write('\n'.join(parts))
-    LOG.info(f'spot check: {len(pick)} H0 answers outside H001-H{SPEC["llm"]["pilot"]["n_hand"]:03d} -> results/private/spot_check.md')
+    LOG.info(f'spot check ({cfg["version"]}): {len(pick)} H0 answers outside H001-H{SPEC["llm"]["pilot"]["n_hand"]:03d}'
+             f'{" and the previous spot check" if seen else ""} -> results/private/{name}')
     return pick['key'].tolist()
 
 
-def parsed_run(base, cfg, run_name, parse):
-    recs = llm_label.best_records(llm_label.run_dir(base, cfg['version'], run_name)).values()
+def parsed_run(base, cfg, run_name, parse, version=None):
+    recs = llm_label.best_records(pilot_dir(base, cfg, run_name, version)).values()
     return pd.DataFrame([parse(r) for r in recs])
 
 
@@ -207,6 +227,8 @@ def report(cfg, base=BASE, ledger=llm_label.LEDGER):
     hand, problems = check_hand(PILOT, PRIVATE, cfg['pilot']['n_hand'])
     lab = lambda p: {k.rsplit('_', 1)[0]: v for k, v in zip(p['custom_id'], p['label']) if v is not None}
     a01 = llm.agreement(lab(h0), lab(h1))
+    prev = cfg.get('prev_version')                               # v2: how much did the clarifications change H0?
+    a_prev = llm.agreement(lab(h0), lab(parsed_run(base, cfg, 'pilot_H0', llm.parse_record, prev))) if prev else {}
     q0, q1 = llm.arm_quality(h0), llm.arm_quality(h1)
     human = hand_comparison(h0, h1, hand, cfg, lab) if hand else {'hand_labels': 'deferred (Section C, 2026-11-24)'}
     aliases = pd.concat([pd.read_csv(os.path.join(ROOT, 'data', 'interim', f), parse_dates=['valid_from'])
@@ -222,11 +244,17 @@ def report(cfg, base=BASE, ledger=llm_label.LEDGER):
     n_reused = len(llm_label.done_ids(llm_label.run_dir(base, cfg['version'], f'pilot_{arm}')))
     full = llm_label.projected_cost(n_full - n_reused, arm, cfg['arms'][arm], cfg, led)
     bad0 = q0['truncated'] + q0['unparseable']
-    out = {'full_run_arm': arm, 'hand_labels_valid': len(hand), **human,
+    out = {'prompt_version': cfg['version'], 'h1_and_probe_from': cfg.get('carried_runs', {}).get('pilot_H1', cfg['version']),
+           'full_run_arm': arm, 'hand_labels_valid': len(hand), **human,
            **{f'{a}_{k}': q[k] for a, q in [('h0', q0), ('h1', q1)]
               for k in ['n', 'truncated', 'unparseable', 'mean_input_tokens', 'mean_output_tokens']},
            'h0_bad_share': bad0, 'h0_bad_share_over_limit': bool(bad0 > cfg['pilot']['h0_max_bad_share']),
            'h0_vs_h1_events_micro_f1': a01['events_micro_f1'], 'h0_vs_h1_uncertainty_within1': a01['uncertainty_within1'],
+           **({f'h0_vs_{prev}_h0_events_micro_f1': a_prev['events_micro_f1'],
+               f'h0_vs_{prev}_h0_uncertainty_within1': a_prev['uncertainty_within1']} if prev else {}),
+           **{f'h0_share_{e}': event_share(h0, e) for e in CHANGED_EVENTS},
+           **({f'{prev}_h0_share_{e}': event_share(parsed_run(base, cfg, 'pilot_H0', llm.parse_record, prev), e)
+               for e in CHANGED_EVENTS} if prev else {}),
            **{f'probe_{k}': v for k, v in llm.probe_summary(probe).items()},
            'spend_usd': float(led['cost_usd'].sum()), 'full_run_requests': n_full,
            'full_run_reused_from_pilot': n_reused, 'full_run_projected_usd': full}
@@ -234,6 +262,15 @@ def report(cfg, base=BASE, ledger=llm_label.LEDGER):
     LOG.info('pilot report:\n' + pd.Series(out).to_string())
     LOG.info('Full runs need the student\'s sign-off (CLAUDE.md); nothing was started.')
     return out
+
+
+CHANGED_EVENTS = ['management_change', 'routine_other']        # the events prompt v2's clarifications touch
+
+
+def event_share(parsed, event):
+    """Share of an arm's parsed labels that tag `event`."""
+    labs = [l for l in parsed['label'] if l is not None]
+    return sum(event in l['events'] for l in labs) / max(len(labs), 1)
 
 
 def label_spread(parsed):

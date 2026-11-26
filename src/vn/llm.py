@@ -1,5 +1,5 @@
-"""LLM labels: prompts, requests, parsing and features, exactly as notes/llm_prompt_v1.md (with its
-2026-11-23 amendment) says. Pure functions; jobs/llm_label.py does the API calls and the caching.
+"""LLM labels: prompts, requests, parsing and features, exactly as notes/llm_prompt_v2.md says (v1 with
+its amendments, plus two clarifications in the system prompt; decisions.md Section C, 2026-11-25). Pure functions; jobs/llm_label.py does the API calls and the caching.
 
 - One request per firm-week with news; custom_id f"{permno}_{week_start:%Y%m%d}_{variant}".
 - Input: the week's deduplicated headlines (variant m: headline_masked, firm + years/dates masked;
@@ -32,7 +32,8 @@ class WeekLabel(BaseModel):
     pending: bool
 
 
-SYSTEM_M = """You label business news for an academic study. You will see every headline about one company
+# Prompt v1 (notes/llm_prompt_v1.md), verbatim.
+SYSTEM_M_V1 = """You label business news for an academic study. You will see every headline about one company
 from one week. The company's name and ticker are replaced with [FIRM]. Describe only what the
 headlines themselves say. Do not use outside knowledge about what happened later, and do not
 predict stock prices or volatility.
@@ -69,6 +70,16 @@ Example 2
 Headlines: [FIRM] faces DOJ antitrust probe || [FIRM] CFO to step down, search under way
 Label: {"events": ["regulatory_government", "management_change"], "uncertainty": 3, "tone": -2,
         "material": 2, "pending": true}"""
+# Prompt v2 (Section C, 2026-11-25): v1 plus two clarifications after the event list, written from
+# the v1 pilot's spot check (2010-2018 firm-weeks only). SYSTEM_M_V1 is kept for the record.
+V2_CLARIFICATIONS = """
+Clarifications:
+  Insider share purchases or sales and other routine filings are routine_other, not
+  management_change, unless an executive actually joins or leaves.
+  "Files 8K" alerts: classify them by what the headline says the filing is about (for example
+  "Files 8K - Changes Exec Mgmt" is management_change); if it says nothing more, routine_other."""
+EVENTS_END = "  routine_other: anything else routine"
+SYSTEM_M = SYSTEM_M_V1.replace(EVENTS_END, EVENTS_END + V2_CLARIFICATIONS, 1)
 MASK_SENTENCE = "The company's name and ticker are replaced with [FIRM]."
 UNMASK_SENTENCE = "The headlines show the company's real name; [FIRM] below refers to that company."
 SYSTEM = {'m': SYSTEM_M, 'u': SYSTEM_M.replace(MASK_SENTENCE, UNMASK_SENTENCE)}
