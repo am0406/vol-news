@@ -63,18 +63,24 @@ R3 dictionary (LM) & 0.3822 & $-$0.098\% & $-$1.64 \\
 R4 tf-idf, ridge & 0.3830 & +0.039\% & 4.20 \\
 R4 tf-idf, elastic net & 0.3830 & +0.042\% & 4.51 \\
 R6 MiniLM embeddings & 0.3829 & +0.017\% & 1.04 \\
+R7 LLM labels, names hidden & 0.3828 & +0.002\% & 0.58 \\
 R8 (no LLM): R3 + R4 + R6 & 0.3828 & +0.013\% & 2.90 \\
+R8: R3 + R4 + R6 + R7 & 0.3828 & +0.011\% & 2.85 \\
 R10b network, no text & 0.4045 & +3.52\% & -- \\
-R10 network + embeddings & 0.3911 & +1.35\% & 8.87 \\}
+R10 network + embeddings & 0.3911 & +1.35\% & 8.87 \\
+R10 network + embeddings + LLM & 0.3930 & +1.67\% & 9.66 \\}
 \newcommand{\ByYearRows}{R2: R$^2_{OOS}$ & 0.188 & 0.606 & 0.158 & 0.403 & 0.171 & 0.383 \\ \midrule
 R1 benchmark (OLS) & +0.475\% & $-$0.246\% & +0.244\% & $-$0.310\% & +0.033\% & +0.031\% \\
 R3 dictionary (LM) & $-$0.057\% & $-$0.348\% & 0.000\% & 0.000\% & 0.000\% & $-$0.098\% \\
 R4 tf-idf, ridge & +0.126\% & $-$0.135\% & +0.024\% & +0.021\% & +0.205\% & +0.039\% \\
 R4 tf-idf, elastic net & +0.099\% & $-$0.116\% & +0.046\% & +0.007\% & +0.212\% & +0.042\% \\
 R6 MiniLM embeddings & 0.000\% & 0.000\% & 0.000\% & 0.000\% & +0.086\% & +0.017\% \\
+R7 LLM labels, names hidden & $-$0.001\% & 0.000\% & 0.000\% & 0.000\% & +0.009\% & +0.002\% \\
 R8 (no LLM): R3 + R4 + R6 & +0.028\% & $-$0.170\% & +0.030\% & +0.021\% & +0.210\% & +0.013\% \\
+R8: R3 + R4 + R6 + R7 & +0.028\% & $-$0.182\% & +0.029\% & +0.021\% & +0.214\% & +0.011\% \\
 R10b network, no text & +4.03\% & +4.93\% & +2.74\% & +3.22\% & +2.24\% & +3.52\% \\
-R10 network + embeddings & +1.15\% & $-$0.26\% & $-$0.55\% & +3.02\% & +3.95\% & +1.35\% \\}
+R10 network + embeddings & +1.15\% & $-$0.26\% & $-$0.55\% & +3.02\% & +3.95\% & +1.35\% \\
+R10 network + embeddings + LLM & +1.98\% & $-$0.53\% & +0.60\% & +3.51\% & +3.59\% & +1.67\% \\}
 \newcommand{\SubsampleRows}{earnings weeks & 9,871 & $-$0.431\% & 0.37 & +0.057\% & $-$0.308\% & +12.51\% \\
 other weeks & 118,479 & +0.093\% & 4.61 & +0.012\% & +0.050\% & +2.50\% \\
 news weeks & 115,808 & +0.044\% & 4.13 & +0.019\% & +0.015\% & +3.39\% \\
@@ -85,6 +91,32 @@ large third & 42,854 & +0.023\% & 3.25 & $-$0.024\% & $-$0.038\% & +1.92\% \\
 excluding 2020 & 102,684 & +0.097\% & 4.13 & +0.023\% & +0.075\% & +3.05\% \\
 2020 & 25,666 & $-$0.135\% & 1.59 & 0.000\% & $-$0.170\% & +4.93\% \\
 2022 & 25,656 & +0.021\% & 1.27 & 0.000\% & +0.021\% & +3.22\% \\}
+\newcommand{\BenchRows}{HAR (Corsi 2009) & 0.2921 & $-$14.69\% & $-$3.68$^\dagger$ \\
+GARCH(1,1), raw & 0.1529 & $-$37.25\% & $-$9.44$^\dagger$ \\
+GARCH(1,1), calibrated & 0.2395 & $-$23.21\% & $-$4.51$^\dagger$ \\
+R2 + GARCH & 0.3851 & +0.38\% & 1.36 \\
+R4 on R2 + GARCH & 0.3849 & +0.35\% & 2.28$^\ddagger$ \\}
+\newcommand{\BenchN}{128,350}
+\newcommand{\HarOOS}{0.292}
+\newcommand{\HarGain}{$-$14.69\%}
+\newcommand{\HarT}{$-$3.68}
+\newcommand{\GarchOOS}{0.153}
+\newcommand{\GarchGain}{$-$37.25\%}
+\newcommand{\GarchT}{$-$9.44}
+\newcommand{\GarchCalOOS}{0.240}
+\newcommand{\GarchCalGain}{$-$23.21\%}
+\newcommand{\GarchCalT}{$-$4.51}
+\newcommand{\RtwoGOOS}{0.385}
+\newcommand{\RtwoGGain}{+0.38\%}
+\newcommand{\RtwoGT}{1.36}
+\newcommand{\RfourGOOS}{0.385}
+\newcommand{\RfourGGain}{+0.35\%}
+\newcommand{\RfourGT}{2.28}
+\newcommand{\RfourGGainVsRtwoG}{$-$0.029\%}
+\newcommand{\GarchCalSlopeLo}{0.86}
+\newcommand{\GarchCalSlopeHi}{0.93}
+\newcommand{\GarchMedianShortMax}{18}
+\newcommand{\GarchPersistMed}{0.980}
 \newcommand{\ROneOOSFour}{0.3829}
 \newcommand{\NNewsFirmWeeks}{342,958}
 \newcommand{\NoNewsLo}{12\%}
@@ -115,15 +147,30 @@ excluding 2020 & 102,684 & +0.097\% & 4.13 & +0.023\% & +0.075\% & +3.05\% \\
 \newcommand{\RtenGainPre}{+1.13\%}
 \newcommand{\RsixGainPre}{+0.020\%}
 \newcommand{\PlaceboRankTPre}{3}
-\newcommand{\RsevenGain}{\textbf{[LLM]}}
-\newcommand{\RsevenT}{\textbf{[LLM]}}
-\newcommand{\RsevenUGain}{\textbf{[LLM]}}
-\newcommand{\ProbeShare}{\textbf{[LLM]}}
-\newcommand{\RsevenOOS}{\textbf{[LLM]}}
-\newcommand{\RsevenVsRfourDM}{\textbf{[LLM]}}
-\newcommand{\RsevenUVsRsevenDM}{\textbf{[LLM]}}
-\newcommand{\RsevenPlaceboRank}{\textbf{[LLM]}}
-\newcommand{\RsevenUT}{\textbf{[LLM]}}
+\newcommand{\ProbeN}{200}
+\newcommand{\ProbeShare}{42.5\%}
+\newcommand{\ProbeUnknown}{34.5\%}
+\newcommand{\ProbeWrong}{20.5\%}
+\newcommand{\RsevenGain}{+0.002\%}
+\newcommand{\RsevenT}{0.58}
+\newcommand{\RsevenP}{0.28}
+\newcommand{\RsevenOOS}{0.3828}
+\newcommand{\RsevenVsRfourDM}{$-$0.45}
+\newcommand{\ReightGain}{+0.011\%}
+\newcommand{\ReightT}{2.85}
+\newcommand{\RtenLLMGain}{+1.67\%}
+\newcommand{\RtenLLMVsRtenBDM}{$-$3.30}
+\newcommand{\RtenLLMVsRtenDM}{0.90}
+\newcommand{\RsevenPlaceboRank}{15}
+\newcommand{\RsevenPlaceboRankT}{20}
+\newcommand{\RsevenMaxShrink}{0}
+\newcommand{\LlmMissing}{29}
+\newcommand{\LlmFirmWeeks}{342,958}
+\newcommand{\LlmSpend}{\$37.38}
+\newcommand{\LlmFullSpend}{\$37.02}
+\newcommand{\RsevenUGain}{not run}
+\newcommand{\RsevenUT}{not run}
+\newcommand{\RsevenUVsRsevenDM}{not run}
 \newcommand{\PlaceboRankGainOrd}{1st}
 \newcommand{\PlaceboRankTOrd}{3rd}
 \newcommand{\PlaceboRankGainPreOrd}{2nd}
@@ -132,3 +179,5 @@ excluding 2020 & 102,684 & +0.097\% & 4.13 & +0.023\% & +0.075\% & +3.05\% \\
 \newcommand{\ShockPlaceboRankGainBOrd}{1st}
 \newcommand{\ShockPlaceboRankTBOrd}{1st}
 \newcommand{\PlaceboRankTPreOrd}{3rd}
+\newcommand{\RsevenPlaceboRankOrd}{15th}
+\newcommand{\RsevenPlaceboRankTOrd}{20th}

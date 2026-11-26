@@ -107,20 +107,52 @@ def macros():
     out['NegSlopeEarly'] = num(r2.loc[r2.index < r2.index.max()].mean(), 2)
     out['NegSlopeLast'] = num(r2.iloc[-1], 2)
     out.update(paper_macros(g, cw))
-    for k in ['RsevenGain', 'RsevenT', 'RsevenUGain', 'ProbeShare', 'RsevenOOS', 'RsevenVsRfourDM',
-              'RsevenUVsRsevenDM', 'RsevenPlaceboRank', 'RsevenUT']:
-        out[k] = r'\textbf{[LLM]}'
+    pilot = csv('p7_llm_pilot', index_col=0)['value']          # the probe (v1 pilot; it stands under prompt v2)
+    out['ProbeN'] = str(int(float(pilot['probe_n'])))
+    for k, n in [('probe_share_correct', 'ProbeShare'), ('probe_share_unknown', 'ProbeUnknown'),
+                 ('probe_share_wrong', 'ProbeWrong')]:
+        out[n] = num(100 * float(pilot[k]), 1) + r'\%'
+    out.update(llm_macros(g, cw))
+    return out
+
+
+def llm_macros(g, cw):
+    """R7 (prompt v2, H0, names hidden), R8 and R10llm (results/metrics.csv, significance.csv, p7_*).
+    R7u is not run (2026-11-24 rule: R7 shows no gain, or the student decides), so its macros say so."""
+    out, sig = {}, csv('significance')
+    out['RsevenGain'], out['RsevenT'] = pct(g.loc['R7', 'gain_vs_r2'], 3), num(cw['R7'], 2)
+    out['RsevenP'] = num(sig.query("test == 'CW vs R2' and rung == 'R7'")['p'].iloc[0], 2)
+    out['RsevenOOS'] = num(g.loc['R7', 'r2_oos'], 4)
+    out['RsevenVsRfourDM'] = num(sig.query("test == 'DM vs R4' and rung == 'R7'")['t'].iloc[0], 2)
+    out['ReightGain'], out['ReightT'] = pct(g.loc['R8', 'gain_vs_r2'], 3), num(cw['R8'], 2)
+    out['RtenLLMGain'] = pct(g.loc['R10llm', 'gain_vs_r2'], 2)
+    t = csv('p7_llm_tests')
+    out['RtenLLMVsRtenBDM'] = num(t.query("test == 'DM vs R10b' and rung == 'R10llm'")['t'].iloc[0], 2)
+    out['RtenLLMVsRtenDM'] = num(t.query("test == 'DM vs R10' and rung == 'R10llm'")['t'].iloc[0], 2)
+    rank = csv('p7_placebo_R7_rank', index_col=0)['value']
+    out['RsevenPlaceboRank'], out['RsevenPlaceboRankT'] = f'{int(rank["rank_gain"])}', f'{int(rank["rank_cw_t"])}'
+    tl = csv('tuning_log')
+    out['RsevenMaxShrink'] = str(int((tl.loc[tl['rung'] == 'R7', 'max_shrinkage'] == 'True').sum()))
+    miss = csv('p7_llm_missing_m', index_col=0)
+    out['LlmMissing'] = f"{int(miss['llm_missing'].sum()):,}"
+    out['LlmFirmWeeks'] = f"{int(miss['firm_weeks'].sum()):,}"
+    led = csv('logs/llm_cost')
+    out['LlmSpend'] = '\\$' + num(led['cost_usd'].sum(), 2)
+    out['LlmFullSpend'] = '\\$' + num(led.loc[(led['run'] == 'm') & (led['version'] == 'v2'), 'cost_usd'].sum(), 2)
+    for k in ['RsevenUGain', 'RsevenUT', 'RsevenUVsRsevenDM']:
+        out[k] = 'not run'
     return out
 
 
 LABELS = {'R1': 'R1 benchmark (OLS)', 'R2': 'R2 = R1 + news volume', 'R3': 'R3 dictionary (LM)',
           'R4': 'R4 tf-idf, ridge', 'R4en': 'R4 tf-idf, elastic net', 'R6': 'R6 MiniLM embeddings',
-          'R8noLLM': 'R8 (no LLM): R3 + R4 + R6', 'R10b': 'R10b network, no text',
-          'R10': 'R10 network + embeddings'}
+          'R7': 'R7 LLM labels, names hidden', 'R8noLLM': 'R8 (no LLM): R3 + R4 + R6',
+          'R8': 'R8: R3 + R4 + R6 + R7', 'R10b': 'R10b network, no text',
+          'R10': 'R10 network + embeddings', 'R10llm': 'R10 network + embeddings + LLM'}
 
 
 def gain_digits(rung):
-    return 2 if rung in ('R10', 'R10b') else 3
+    return 2 if rung in ('R10', 'R10b', 'R10llm') else 3
 
 
 def scorecard_rows(g, cw):
@@ -159,9 +191,45 @@ def subsample_rows():
     return '\n'.join(rows)
 
 
+BENCH_LABELS = {'HAR': 'HAR (Corsi 2009)', 'GARCH': 'GARCH(1,1), raw', 'GARCHcal': 'GARCH(1,1), calibrated',
+                'R2g': 'R2 + GARCH', 'R4g': 'R4 on R2 + GARCH'}
+BENCH_MARK = {'DM vs R1': r'$^\dagger$', 'CW vs R2': '', 'CW vs R2g': r'$^\ddagger$'}
+BENCH_NAMES = {'HAR': 'Har', 'GARCH': 'Garch', 'GARCHcal': 'GarchCal', 'R2g': 'RtwoG', 'R4g': 'RfourG'}
+
+
+def bench_rows():
+    """Scorecard rows for the established benchmarks (results/p8_benchmarks.csv; Section C, 2026-11-25):
+    R2_OOS, gain vs R2, and the test statistic, marked by test (dagger: Diebold-Mariano vs R1, two-sided;
+    double dagger: Clark-West vs R2 + GARCH; none: Clark-West vs R2)."""
+    b = csv('p8_benchmarks').set_index('rung')
+    rows = []
+    for r, lab in BENCH_LABELS.items():
+        t = '--' if pd.isna(b.loc[r, 't']) else num(b.loc[r, 't'], 2) + BENCH_MARK[b.loc[r, 'test']]
+        rows.append(f"{lab} & {num(b.loc[r, 'r2_oos'], 4)} & {pct(b.loc[r, 'gain_vs_r2'], 2)} & {t} \\\\")
+    return '\n'.join(rows)
+
+
+def bench_macros():
+    """One macro per benchmark number used in the text (results/p8_*.csv)."""
+    b, out = csv('p8_benchmarks').set_index('rung'), {}
+    out['BenchN'] = f"{int(b['n'].iloc[0]):,}"
+    for r, n in BENCH_NAMES.items():
+        out[f'{n}OOS'] = num(b.loc[r, 'r2_oos'], 3)
+        out[f'{n}Gain'] = pct(b.loc[r, 'gain_vs_r2'], 2)
+        out[f'{n}T'] = num(b.loc[r, 't'], 2)
+    out['RfourGGainVsRtwoG'] = pct(b.loc['R4g', 'gain_vs_r2g'], 3)
+    cal = csv('p8_garch_calibration', index_col=0)
+    out['GarchCalSlopeLo'], out['GarchCalSlopeHi'] = num(cal['garch'].min(), 2), num(cal['garch'].max(), 2)
+    par = csv('p8_garch_params', index_col=0)
+    out['GarchMedianShortMax'] = str(int(par['n_median_short'].max()))
+    out['GarchPersistMed'] = num((par['median_alpha'] + par['median_beta']).dropna().median(), 3)
+    return out
+
+
 def paper_macros(g, cw):
     """Numbers the paper uses beyond the slides (all from results/*.csv)."""
-    out = {'ScorecardRows': scorecard_rows(g, cw), 'ByYearRows': by_year_rows(), 'SubsampleRows': subsample_rows()}
+    out = {'ScorecardRows': scorecard_rows(g, cw), 'ByYearRows': by_year_rows(), 'SubsampleRows': subsample_rows(),
+           'BenchRows': bench_rows(), **bench_macros()}
     out['ROneOOSFour'] = num(g.loc['R1', 'r2_oos'], 4)
     est = csv('p7_llm_cost_estimate')
     out['NNewsFirmWeeks'] = f"{int(est['requests'].max()):,}"

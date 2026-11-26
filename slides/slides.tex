@@ -1,5 +1,5 @@
 % 20-minute talk, 11 slides. Every number comes from numbers.tex (slides/make_numbers.py, built from
-% results/*.csv). LLM slides are placeholders until the LLM runs. Speaker notes are in \note{};
+% results/*.csv). Speaker notes are in \note{};
 % to print them, add \setbeameroption{show notes on second screen=right} below.
 \documentclass[11pt,aspectratio=169]{beamer}
 \usetheme{default}
@@ -62,7 +62,7 @@ names with a token, so a model cannot simply recognize the company.}
 \item R1 benchmark (OLS): HAR volatility, returns, size, turnover, industry, VIX, earnings timing.
 \item R2 = R1 + news volume: the reference for every text rung.
 \item Text rungs on R2's residuals: R3 dictionary, R4 tf-idf, R6 sentence embeddings,
-      \placeholder{R7 LLM labels}, R8 all blocks.
+      R7 LLM labels, R8 all blocks.
 \item Network: R10b (benchmark features only) and R10 (+ embeddings).
 \item Walk-forward: train through $Y-3$, tune on $Y-2..Y-1$, forecast $Y$, no refit.
 \end{itemize}
@@ -87,8 +87,13 @@ The power check says the small gains below are measured, not missed.}
 \begin{itemize}
 \item R1 cuts the squared error of each firm's own historical mean by \ROneCut{} out of sample (R$^2_{OOS}$ \ROneOOS).
 \item Adding news volume (R2) changes nothing: \RTwoVsROne{} vs R1.
+\item Standard models are weaker (R$^2_{OOS}$): HAR \HarOOS, per-firm GARCH(1,1) \GarchOOS{} raw, \GarchCalOOS{} calibrated.
+\item GARCH added to R2: \RtwoGGain{} ($t$ \RtwoGT); tf-idf on that base: \RfourGGainVsRtwoG.
 \end{itemize}
-\note{This is the bar. Everything after this is measured as a share of R2's mean squared error.}
+\note{This is the bar. Everything after this is measured as a share of R2's mean squared error. The HAR and GARCH rows
+were added after the results at the TA's request (Corsi 2009; Bollerslev 1986); they are not headline specifications.
+R1 beats each (Diebold-Mariano). GARCH adds a little to R2 but not significantly, and on that base tf-idf's small gain
+disappears.}
 \end{frame}
 
 % 7 ------------------------------------------------------------------------------------------------
@@ -117,15 +122,16 @@ component is weak; much of the signal reflects each firm's usual vocabulary.}
 \begin{itemize}\small
 \item MiniLM embeddings (R6): \RsixGain{} ($t$ \RsixT, n.s.).
 \item R8 (no LLM): \ReightNoLLMGain{} ($t$ \ReightNoLLMT).
-\item \placeholder{Q2: R7 vs R2: \RsevenGain{} ($t$ \RsevenT)}
-\item \placeholder{Q3: R7 vs R4; R7u diagnostic: \RsevenUGain}
-\item \placeholder{Recognition probe: \ProbeShare{} named correctly}
+\item Q2, LLM labels (R7): \RsevenGain{} ($t$ \RsevenT, n.s.); max shrinkage in \RsevenMaxShrink{} of \NTestYears{} years.
+\item Q3, R7 vs tf-idf: Diebold-Mariano $t$ \RsevenVsRfourDM. R8 with the LLM: \ReightGain.
+\item Probe: the model names the masked firm in \ProbeShare{}; no gain, so R7u not needed.
 \end{itemize}
 \column{0.55\textwidth}
 \includegraphics[width=\linewidth]{gain_by_rung.png}
 \end{columns}
-\note{The text rungs alone, on their own scale (the networks are on the next slide). Embeddings shrink to the benchmark in the 2019--2022 fits. The LLM rows are placeholders: they are
-filled only if the LLM runs; otherwise they read "not run (no API access)".}
+\note{The text rungs alone, on their own scale (the networks are on the next slide). Embeddings shrink to the benchmark in the 2019--2022 fits. claude-haiku-5-5 (prompt v2, thinking off) labelled all \LlmFirmWeeks{} news firm-weeks for \LlmFullSpend; the labels add nothing
+over R2, rank \RsevenPlaceboRankOrd{} of \PlaceboTotal{} against placebos, and do not help the stacked model or the network.
+The names-shown run R7u was pre-registered to run only if R7 gained, so it was not run.}
 \end{frame}
 
 % 9 ------------------------------------------------------------------------------------------------
@@ -166,7 +172,7 @@ weeks were chosen after seeing the main results, so they are exploratory and not
 \item With a strong benchmark, what headlines say adds little; how much news there is adds nothing.
 \item Non-linearity in the benchmark matters far more than any text.
 \item Limits: weekly volatility from at most 5 returns; S\&P 500 only; coverage shifts; masking leaves
-      some markers (two-letter tickers, initials); \placeholder{closed LLM, recognition from content}.
+      some markers (two-letter tickers, initials); closed LLM, which recognizes \ProbeShare{} of masked firms.
 \item Future work: chronologically consistent LLMs trained only on text available at each date.
 \end{itemize}
 \note{Look-ahead from pretraining can only inflate apparent text gains, so it cannot explain the null

@@ -31,12 +31,13 @@ Code, decisions log and every aggregate result: github.com/am0406/vol-news.}}
 \noindent Does what recent news says about a company predict its stock volatility next week, beyond a strong
 benchmark and beyond how much news there is? For point-in-time S\&P~500 members over \SampleFirst--\SampleLast{}, I forecast
 next week's log realized volatility with a ladder of models: a benchmark, the benchmark plus news volume, a dictionary,
-tf-idf, sentence embeddings, \llm{LLM labels} and a neural network. Every rung shares one walk-forward scheme and
+tf-idf, sentence embeddings, LLM labels and a neural network. Every rung shares one walk-forward scheme and
 one set of tests. The benchmark cuts the squared error of each firm's historical mean by \ROneCut{} out of sample;
 news volume adds nothing. tf-idf adds a statistically significant but economically tiny gain over the benchmark with
 news volume (\RfourGain{} of squared error; Clark-West $t$ = \RfourT). Against \PlaceboN{} within-firm placebos it ranks
 \PlaceboRankGainOrd{} of \PlaceboTotal{} on gain but \PlaceboRankTOrd{} on the $t$-statistic, so the evidence for a
-timely-news component is weak. A network on the benchmark's own features gains \RtenBGain, far more than any text.
+timely-news component is weak. Structured labels from a large language model reading the masked headlines add nothing
+(\RsevenGain; $t$ = \RsevenT). A network on the benchmark's own features gains \RtenBGain, far more than any text.
 \end{abstract}
 
 % ================================================================================================
@@ -58,12 +59,14 @@ The answer for Q1 is: \emph{tf-idf adds a statistically significant but economic
 squared error; Clark-West $t$ \RfourT). Against \PlaceboN{} within-firm placebos it ranks \PlaceboRankGainOrd{} of
 \PlaceboTotal{} on gain but \PlaceboRankTOrd{} on the Clark-West $t$, so the evidence for a timely-news component is
 weak; much of the signal reflects each firm's usual vocabulary.} It also turns negative in earnings weeks and in 2020,
-exactly when volatility news matters most. \llm{Q2 and Q3 in one sentence each.} The largest gain in the project comes
+exactly when volatility news matters most. For Q2, LLM labels add nothing over R2 (\RsevenGain{} of squared error;
+Clark-West $t$ \RsevenT): validation chose maximum shrinkage in \RsevenMaxShrink{} of \NTestYears{} years, so R7 equals R2
+there. For Q3, R7 and tf-idf cannot be told apart (Diebold-Mariano $t$ \RsevenVsRfourDM). The largest gain in the project comes
 not from text but from letting the benchmark's own features interact in a neural network (\RtenBGain{} over R2), and
 adding embeddings to that network makes it worse.
 
 The contribution is a careful test rather than a new signal: one ladder from word counts to sentence embeddings
-\llm{and LLM reading}, each rung fit on top of the same benchmark, with the same walk-forward, the same nested-model
+and LLM reading, each rung fit on top of the same benchmark, with the same walk-forward, the same nested-model
 test, a within-firm placebo, a power check and a mechanical look-ahead test.
 
 % ================================================================================================
@@ -106,9 +109,17 @@ valid-from date). Results before and after the fix are both reported.
   $\text{idf} = \log N/(1+\text{df})$) with negations kept and Porter stemming. Vocabulary and idf are fit on 2010--2018
   news weeks only. An elastic-net version is a robustness check.
 \item \textbf{R6}: all-MiniLM-L6-v2 sentence embeddings, averaged over the week's masked headlines.
-\item \textbf{R7 / R7u}: \llm{structured labels from claude-haiku-5-5 (13 event types, uncertainty, tone,
-  materiality) on masked headlines; R7u shows names, as a look-ahead diagnostic, and runs only if R7 gains.}
+\item \textbf{R7 / R7u}: structured labels from claude-haiku-5-5 (Message Batches API, thinking off, prompt v2) on
+  each news firm-week's masked headlines (at most 40): 13 event types, uncertainty, tone, materiality and whether an
+  outcome is pending. \LlmMissing{} of \LlmFirmWeeks{} firm-weeks got no usable answer and are flagged. R7u shows names,
+  as a look-ahead diagnostic, and runs only if R7 gains.
 \item \textbf{R8}: all text blocks stacked in one residual ridge (without the LLM: R3 + R4 + R6).
+\item \textbf{Established benchmarks} (added at the TA's request after the results; not headline specifications):
+  HAR \citep{corsi2009}, OLS on the three realized-volatility terms only; GARCH(1,1) \citep{bollerslev1986} per firm
+  on daily returns, with parameters from returns through the end of the previous year (at least 500 returns, else the
+  median of the previous year's panel firms) and the variance filtered on returns before $W$, forecasting $\tfrac12\log$
+  of the mean $h$-step variance over $W$'s trading days, raw and calibrated by OLS on the training years; and R2 with
+  the GARCH forecast added (R2 + GARCH), with tf-idf on that base.
 \item \textbf{R10b / R10}: a feed-forward network (scikit-learn MLP, 5-seed ensemble) on R2's features, without and with
   the embeddings. R10b is the same-architecture control, so the network's non-linearity is not credited to text.
 \end{itemize}
@@ -153,14 +164,18 @@ every text rung is judged against R2.
 
 \begin{table}[!ht]\centering\small
 \caption{Test years 2019--2023, \NTest{} firm-weeks. Gain vs R2 is the share of R2's mean squared error removed;
-Clark-West $t$ is one-sided against R2 (\,-- : not a nested comparison).}\label{tab:score}
+Clark-West $t$ is one-sided against R2 (\,-- : not a nested comparison). Benchmark panel: $^\dagger$ Diebold-Mariano
+$t$ against R1, two-sided (HAR is nested in R1, so its test is descriptive); $^\ddagger$ Clark-West $t$ against R2 + GARCH;
+no mark: Clark-West $t$ against R2.}\label{tab:score}
 \begin{tabular}{lccc}
 \toprule
 Rung & $R^2_{OOS}$ (vs R0) & Gain vs R2 & Clark-West $t$ \\
 \midrule
 \ScorecardRows
-\llm{R7 LLM labels, masked} & \RsevenOOS & \RsevenGain & \RsevenT \\
-\llm{R7u LLM labels, names shown} & -- & \RsevenUGain & \RsevenUT \\
+R7u LLM labels, names shown & \multicolumn{3}{c}{not run (R7 shows no gain)} \\
+\midrule
+\multicolumn{4}{l}{\emph{Established volatility benchmarks (added after the results, at the TA's request)}} \\
+\BenchRows
 \bottomrule
 \end{tabular}
 \end{table}
@@ -182,6 +197,18 @@ Rung & $R^2_{OOS}$ (vs R0) & Gain vs R2 & Clark-West $t$ \\
 \caption{Pooled gain vs R2. Left: benchmark and text rungs. Right: the networks, on their own scale (their gains dwarf
 the text gains).}\label{fig:rung}
 \end{figure}
+
+\subsection{Established volatility benchmarks}\label{sec:bench}
+At the TA's request, and after the main results, the standard volatility models were added (Table~\ref{tab:score},
+lower panel; same \BenchN{} test firm-weeks). None reaches R1. HAR alone \citep{corsi2009} has an $R^2_{OOS}$ of
+\HarOOS{} (Diebold-Mariano $t$ against R1: \HarT; HAR is nested in R1, so this is descriptive): the other benchmark
+features matter. A per-firm GARCH(1,1) \citep{bollerslev1986} does worse: \GarchOOS{} raw ($t$ = \GarchT) and \GarchCalOOS{}
+once calibrated by OLS on the training years ($t$ = \GarchCalT). The calibration slope is \GarchCalSlopeLo--\GarchCalSlopeHi{}
+by year with a large negative intercept: GARCH forecasts the log of expected variance, while $y$ is the log of realized
+volatility from at most five returns, which is lower on average. Adding the GARCH forecast to R2 gains \RtwoGGain{} of
+R2's squared error, ten times tf-idf's gain, but the Clark-West $t$ is only \RtwoGT. On that stronger base, tf-idf no
+longer gains: R4 on R2 + GARCH is \RfourGGainVsRtwoG{} against R2 + GARCH (Clark-West $t$ = \RfourGT, which adjusts for
+estimation noise and can be positive when the raw gain is slightly negative), with 2020 again the year it loses most.
 
 \subsection{Q1: classic text}
 tf-idf (R4) gains \RfourGain{} of R2's squared error (Clark-West $t$ = \RfourT). The elastic net gives the same
@@ -205,10 +232,16 @@ Sentence embeddings (R6) add \RsixGain{} ($t$ = \RsixT, not significant). The ri
 \RsixTopEdge{} of \NTestYears{} years, so R6 equals R2 there. Stacking all blocks (R8 without the LLM) adds
 \ReightNoLLMGain{} ($t$ = \ReightNoLLMT), less than tf-idf alone.
 
-\llm{Q2: R7 vs R2, gain \RsevenGain, Clark-West $t$ \RsevenT. Q3: R7 vs R4, Diebold-Mariano $t$ \RsevenVsRfourDM. R7
-placebo rank \RsevenPlaceboRank{} of \PlaceboTotal. R7u vs R7 (look-ahead): \RsevenUVsRsevenDM, run only if R7 gains.
-Recognition probe: the model names the hidden company in \ProbeShare{} of 200 masked firm-weeks.} Under the frozen API
-fallback these read ``not run (no API access)'' and R8 = R3 + R4 + R6.
+\paragraph{Q2 and Q3: LLM labels.} claude-haiku-5-5 labelled all \LlmFirmWeeks{} news firm-weeks with names hidden
+(\LlmMissing{} unusable answers, flagged; cost \LlmFullSpend). The 18 label features add \RsevenGain{} of R2's squared error
+(Clark-West $t$ = \RsevenT, $p$ = \RsevenP): the validation step chose maximum shrinkage in \RsevenMaxShrink{} of
+\NTestYears{} years, so R7 equals R2 there. Against \PlaceboN{} within-firm placebos it ranks \RsevenPlaceboRankOrd{} of
+\PlaceboTotal{} on gain. Against tf-idf the Diebold-Mariano $t$ is \RsevenVsRfourDM: no evidence either reading is better.
+Adding the labels to the stacked model (R8: \ReightGain, $t$ = \ReightT) or to the network (\RtenLLMGain{} over R2; against
+R10 with embeddings only, Diebold-Mariano $t$ = \RtenLLMVsRtenDM; against R10b, $t$ = \RtenLLMVsRtenBDM) changes nothing
+that matters. Because R7 shows no gain, the names-shown run (R7u) was not needed under the rule fixed before the run.
+The recognition probe still matters for interpretation: masking did not stop the model from knowing the firm
+(Section~\ref{sec:limits}), so look-ahead from pretraining could only have inflated a gain, and there is none.
 
 \subsection{What does help: non-linearity}
 The network on R2's own features (R10b) gains \RtenBGain{} of R2's squared error, far more than the best text
@@ -273,21 +306,24 @@ may carry timely information; after a large move of either sign, much of it is a
 needs a fresh, pre-specified test.
 
 % ================================================================================================
-\section{Limitations}
+\section{Limitations}\label{sec:limits}
 \begin{itemize}\setlength\itemsep{1pt}
 \item Weekly realized volatility from at most five returns is noisy; the sample is S\&P~500 firms only.
 \item Earnings dates are treated as scheduled. Firm-weeks with fewer than three returns are dropped (the same rows for
   every model). Delisting returns are ignored (\DelistWeeks{} member-weeks hold a firm's last trading day).
 \item RavenPack coverage and its source mix shift over time (Section~\ref{sec:data}).
 \item Masking is imperfect. Product names cannot be masked; MU, WM and HJ remain (Section~\ref{sec:robust}). Even with names, tickers,
-  years and dates hidden, distinctive events can be recognized from headline content. \llm{The recognition probe
-  measures this for the LLM: \ProbeShare.}
+  years and dates hidden, distinctive events can be recognized from headline content. The LLM recognition probe
+  measures this: asked to name the hidden company in \ProbeN{} masked pilot firm-weeks (2010--2018), the model named it
+  correctly in \ProbeShare{} and said ``unknown'' in \ProbeUnknown. Masking hides names from the text, not the firm from
+  the model, so the names-shown check (R7u) is essential if R7 shows any gain.
 \item Look-ahead from pretraining (MiniLM, and the LLM if run) can only inflate apparent text gains, so it cannot
   explain the null text results. The MiniLM before/after-2021 cutoff check is uninformative because R6 equals R2 in the
   2019--2022 fits.
-\item \llm{LLM labels come from a closed API model (claude-haiku-5-5) that can be updated or retired, so they cannot be
-  exactly reproduced; open-weight models would avoid this. The full runs use the thinking-off arm, because the
-  thinking arm's projected cost exceeded the \$100 cap.}
+\item LLM labels come from a closed API model (claude-haiku-5-5) that can be updated or retired, so they cannot be
+  exactly reproduced; open-weight models would avoid this. The full run uses the thinking-off arm, because the thinking
+  arm's projected cost exceeded the \$100 cap, and the prompt was revised once (v2) after a spot check of 2010--2018 pilot
+  answers. Even v2 sometimes tags routine insider trades as management changes. The full run cost \LlmFullSpend.
 \item A leak-free alternative was not used: chronologically consistent language models trained only on text available
   at each date \citep{he2026}. This is natural future work.
 \end{itemize}
@@ -296,14 +332,23 @@ needs a fresh, pre-specified test.
 \section{Conclusion}
 With a strong benchmark, how much news there is adds nothing, and what the headlines say adds little that survives a
 within-firm placebo. tf-idf's gain is significant but tiny, is not distinguishable on the $t$-statistic from text whose
-timing was shuffled, and disappears in earnings weeks and in 2020. \llm{LLM reading: one sentence.} The one large
+timing was shuffled, and disappears in earnings weeks and in 2020. LLM labels add nothing, so the names-shown look-ahead check was not
+needed. The one large
 improvement comes from non-linearity in the benchmark's own features, and text makes the network worse. For
 short-horizon volatility, getting the benchmark right matters more than reading the news.
 
 % ================================================================================================
 \begin{thebibliography}{9}\small
+\bibitem[Bollerslev(1986)]{bollerslev1986}
+Bollerslev, T. (1986). Generalized autoregressive conditional heteroskedasticity. \emph{Journal of Econometrics}
+31(3), 307--327.
+
 \bibitem[Chen et~al.(2024)Chen, Kelly, and Xiu]{chen2024}
 Chen, Y., B.~Kelly, and D.~Xiu (2024). Expected returns and large language models. Working paper.
+
+\bibitem[Corsi(2009)]{corsi2009}
+Corsi, F. (2009). A simple approximate long-memory model of realized volatility. \emph{Journal of Financial
+Econometrics} 7(2), 174--196.
 
 \bibitem[Gu et~al.(2020)Gu, Kelly, and Xiu]{gu2020}
 Gu, S., B.~Kelly, and D.~Xiu (2020). Empirical asset pricing via machine learning. \emph{Review of Financial

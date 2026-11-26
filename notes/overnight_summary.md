@@ -1,76 +1,129 @@
-# Overnight summary (Nov 24-25, 2026)
+# Overnight summary (Nov 25-26, 2026)
 
-(The previous overnight summary, Nov 24 morning, is in notes/overnight_summary_nov24_morning.md.)
+(Earlier summaries: notes/overnight_summary_nov24_night.md, the gate failure at $35.17; and
+notes/overnight_summary_nov24_morning.md.)
 
-**Bottom line: the full LLM run did NOT start.** One gate failed by a hair: the projected full-run cost
-from the pilot's real tokens is **$35.17**, over the $35 limit. Every other gate passed. As the
-overnight rules say (decisions.md Section C, logged before any pilot result was read), I stopped and
-ran nothing else that costs money for the LLM. R7, Q2, Q3, the R7 placebo, R8 with the LLM and R10 with
-the LLM block are not built. results-freeze is not tagged.
+**Bottom line.**
+- **The full LLM run ran and is done.** All 342,958 news firm-weeks were labelled with prompt v2,
+  H0, names hidden.
+- **The LLM labels add nothing over R2** (Q2: +0.002% of R2's squared error, Clark-West t 0.58,
+  p 0.28).
+- **R7u was not run.** Your rules: R7 shows no gain, and R7u never runs without you.
+- **None of the standard volatility models reaches R1.** These are the TA's HAR and GARCH
+  benchmarks.
+- **Status:** all canaries pass, the auditor verdict is CLEAN, and nothing is tagged
+  results-freeze.
 
 ## What passed or failed
-Gates (results/p7_llm_gate.csv):
+- **Prompt v2 pilot** (H0 only, same 1,000 firm-weeks, $0.11). Every gate passed with the cost
+  gate at $38 (results/p7_llm_gate.csv):
+  - truncated + unparseable 0%;
+  - projected cost $37.15;
+  - 13 event types, uncertainty 0-4, top identical label 9.6%;
+  - probe 42.5% (v1 result, which stands).
+- **What v2 changed:**
+  - management_change tagged in 16.0% of pilot firm-weeks (v1: 25.2%), routine_other 85% (v1: 75%);
+  - v2 vs v1 H0 events micro-F1 0.85;
+  - the new spot check (results/private/spot_check_v2.md: 20 weeks outside H001-H100 and outside
+    the v1 spot check) still shows 2 of 20 weeks tagging routine insider trades or CEO pay as
+    management_change (S01, S05). A residual error, now in the limitations.
+- **Full run.**
+  - 342,958 firm-weeks, of which 1,000 are reused v2 pilot answers; 341,958 sent in 4 waves.
+  - 342,929 answers ok, 28 truncated, 1 refused: 29 flagged with llm_missing = 1.
+  - Block: data/blocks/llm_m.parquet (jobs/llm_block.py). Aggregates:
+    results/p7_llm_missing_m.csv and p7_llm_label_shares_m.csv.
+- **Canaries: ALL PASS in vol.ipynb.** Both cutoffs, every block and forecast, including the new
+  ones:
+  - the GARCH feature;
+  - HAR / GARCH calibrated / R2g / R4g;
+  - the R7 block join;
+  - R7, R8, R7g;
+  - the network canary on R10b / R10 / R10llm (data/interim/nn/canary.txt, commit ea1eeed).
+- **Leakage auditor:** VERDICT: CLEAN (phase 7 bundle since e15010e). It also flagged one cell reading a results file written by a job (breaks the fresh-folder rule); fixed by computing that table in the notebook from the block.
+- **Tests:** full suite passed (165 passed, 1 skipped: the opt-in live smoke test).
 
-| Gate | Value | Rule | Pass |
+## The LLM results in plain words
+| Result | Value |
+|---|---|
+| Q2, R7 vs R2 | +0.002% of R2's squared error, Clark-West t 0.58 (p 0.28) |
+| Q3, R7 vs R4 | Diebold-Mariano t −0.45 |
+| R7 placebo rank (21 values) | 15th on gain, 20th on Clark-West t |
+| R8 = R3 + R4 + R6 + R7 | +0.011% (t 2.85); R8 without the LLM +0.013% |
+| R10llm vs R2 | +1.67% |
+| R10llm vs R10 (embeddings only) | DM t 0.90 |
+| R10llm vs R10b (no text) | DM t −3.30 |
+
+- **Q2 (does LLM reading add to R2?): no.** Validation chose maximum shrinkage in 3 of 5 test
+  years (2020-2022), so R7 equals R2 there. In 2019 and 2023 the gain is about 0. The label
+  coefficients are essentially zero (results/p7_r7_coefficients.csv).
+- **Q3 (LLM vs tf-idf): no evidence either is better.**
+- **Placebo:** shuffling each firm's labels across its own news weeks does better than the real
+  timing; the best placebo gains +0.015%, with t 4.30. Like tf-idf, what little signal the labels
+  carry is the firm's usual news profile, not timely news.
+- **R8:** the labels add nothing to the stacked model.
+- **R10llm:** the network with embeddings and labels is no better than with embeddings only, and
+  is worse than the network without text, as before.
+- **Probe and R7u:** the model names the masked firm in 42.5% of pilot weeks. Since R7 shows no
+  gain, look-ahead from pretraining can't be inflating anything, so R7u wasn't needed under the
+  pre-set rule.
+
+## TA request: HAR and GARCH (results/p8_*; Section C 2026-11-25)
+Same 128,350 test firm-weeks as the main results.
+
+| Rung | R²_OOS | Gain vs R2 | Test |
 |---|---|---|---|
-| H0 truncated + unparseable share | 0.0% | <= 1% | yes |
-| Projected full-run cost (pilot tokens, net of the 1,000 reused answers) | $35.17 | <= $35 | **no** |
-| Distinct event types in H0 labels | 13 of 13 | >= 5 | yes |
-| Distinct uncertainty values | 5 (0-4) | >= 3 | yes |
-| Share of the most common identical label | 7.9% | <= 80% | yes |
-| Recognition probe share correct | 42.5% | <= 50% | yes |
+| R1 (reference) | 0.383 | | |
+| HAR | 0.292 | | DM vs R1: t −3.68 (descriptive: HAR is nested in R1) |
+| GARCH(1,1) raw | 0.153 | | DM vs R1: t −9.44 |
+| GARCH(1,1) calibrated | 0.240 | | DM vs R1: t −4.51 |
+| R2 + GARCH (R2g) | | +0.38% | Clark-West vs R2: t 1.36, p 0.087 |
+| R4 on R2 + GARCH (R4g) | | −0.029% vs R2g | Clark-West vs R2g: t 2.28; 2020 −0.23% |
+| R7 on R2 + GARCH (R7g) | | −0.066% vs R2g | Clark-West vs R2g: t −1.43 |
 
-Why the cost came out higher than the $29.68 estimate: the estimate counted headline characters / 4. The
-real input is 1,757 tokens per request against about 735 estimated, because the system prompt and the
-structured-output schema add tokens the character count missed. Of the $35.17, input is $30.05 and
-output $5.13 (60 output tokens per request).
+- **GARCH calibrated:** slope 0.86-0.93 by year. GARCH targets the log of expected variance, which
+  sits above mean log realized volatility.
+- **R2 + GARCH:** about ten times tf-idf's gain, but not significant.
+- **R4 on R2 + GARCH:** tf-idf's pooled gain disappears on the stronger base.
+- **R7g:** its 2020 fit is at the bottom edge of the widened grid (logged).
+- **Implementation choices I made** (Section C; please check):
+  - zero-mean GARCH, normal errors;
+  - median fallback pooled over the previous year's panel firms;
+  - 2010 rows have no GARCH forecast (no firm has 500 returns by the end of 2009), so the
+    GARCH-based rungs train from 2011.
+- **The canary caught a leak in my first GARCH version.** The recursion's starting variance used a
+  recent listing's first 75 returns, some dated after W. Fixed, with a test, and logged in
+  Section C. Everything was rebuilt after the fix.
 
-## The pilot in plain words (results/p7_llm_pilot.csv; aggregates only)
-- **H0 (thinking off)**: every one of the 1,000 answers parsed; none truncated. H1 (thinking on): the
-  same. H1 uses about 2.4 times the output tokens.
-- **H0 vs H1 agree** well: events micro-F1 0.82, uncertainty within 1 point 100%.
-- **Labels are varied**: all 13 event types appear (most common: routine_other, macro_or_market_only,
-  analyst_action), uncertainty spans 0-4 (mostly 0-1), tone spans -2 to 2 (mostly 0 or +1).
-- **Spot check** (results/private/spot_check.md, 20 H0 answers outside H001-H100): labels look sensible.
-  On busy weeks H0 tends to tag too many event types (e.g. "management_change" for routine insider
-  trades). Worth a look before signing off.
-- **Recognition probe** (H1 settings, 200 masked firm-weeks): the model named the hidden company in
-  **42.5%**, said "unknown" in 34.5%, guessed wrong in 20.5%, and gave no usable answer in 2.5%. By year,
-  between 28% and 65%. The three marker firms (Micron, Waste Management, Heinz) appear 3 times in the
-  probe sample and were named all 3 times (too few to say more). Masking hides the name from text, but
-  the model recognizes many firms from content: this goes in the limitations.
-- Hand labels: deferred. H001-H100 stayed hidden: no AI answer for them appears in the spot check or in
-  probe_answers.csv.
+## Money
+| Item | Cost |
+|---|---|
+| v1 pilot | $0.25 |
+| Smoke test (Nov 24) | $0.0009 |
+| v2 pilot | $0.11 |
+| Full R7 run | $37.02 |
+| **Total (results/logs/llm_cost.csv)** | **$37.38** of the $100 cap |
 
-## Money spent
-- Pilot: **$0.2467** (H0 $0.103, H1 $0.124, probe $0.019).
-- **Unintended: $0.0009.** After the pilot, I ran the test suite to check the new gate code. A live smoke
-  test that runs whenever a key is present sent 10 real requests (5 through H0, 5 through H1). That broke
-  the "nothing else that costs money" rule. Fixed: the test now runs only with VN_LIVE_SMOKE=1.
-- Total in the ledger (results/logs/llm_cost.csv): **$0.2476** of the $100 cap.
+R7u was not run. No other API call.
+
+## Problems hit and fixed tonight
+- **GARCH look-ahead** (above): caught by the canary, fixed, test added.
+- **Account limit on batch requests in flight** (about 91k; the config assumed 200k). HTTP 429 now
+  makes `waves` wait and collect instead of crashing. Nothing was resent.
+- **A quadratic filter in submit** made the second wave hang before any API call. Fixed.
+- **Placebo workers raced on a shared scratch file.** R7's first placebo run crashed; each worker
+  now has its own file. Rerun cleanly.
+- **The ledger now records the prompt version**, so v1 and v2 tokens aren't mixed in projections.
 
 ## Waiting for you
-1. **The full run.** It's blocked only by the $35 limit, overshot by $0.17 (0.5%).
-   - **Option A, recommended.** Raise the limit, say to $36, in a dated Section C entry, then tell me to
-     submit. Total LLM spend would then be about $35.4, far under the $100 cap. Once the run is collected,
-     everything in rule 4 needs no API call. The full run must start by Sat Nov 28, or the frozen
-     fallback applies.
-   - **Option B, cut the per-request input.** Prompt caching of the shared system prompt and schema might
-     lower the input cost. I have not checked whether a prompt this short is long enough to cache, and it
-     changes the requests: the pilot answers could no longer be reused, and amendment 6 would be needed.
-     Fewer headlines per week would be a design change (v2 and a new pilot). Not recommended.
-2. **The probe result (42.5%).** It's under your 50% gate, but large; decide how prominently to report it.
-3. **R7u** stays off tonight under either branch of your rule.
-
-## Also done tonight (before the pilot)
-- Paper draft (paper/paper.tex, 8 pages) and the number map (notes/writeup_number_map.md). The no-news
-  "13-14%" slip is corrected to 12-16% in Section C.
-- **The ".env," file.** It was committed by mistake. You rotated the key; I rewrote history and
-  force-pushed. On main, the freeze tag is unchanged, origin matches local, and the only .env-like file is
-  .env.example.
-- **Fresh-folder test**: passed. 90 cells ran with zero errors, and all canaries pass.
-- **The first pilot launch failed before sending anything.** The client was built before .env was loaded.
-  I fixed it and added a test.
-- **New gate code** (jobs/llm_pilot.py gate, label_spread) with a test. Tests pass; lint shows 0 blocking.
-  I did not run the leakage auditor tonight, because no pipeline, feature or evaluation code changed and
-  no R7 block exists yet.
+1. **The GARCH implementation choices** above. Changing any of them means a rebuild, about
+   30 minutes with no API cost.
+2. **Hand labels** are still deferred. If you label H001-H100,
+   `python jobs/llm_pilot.py report --n-hand 100` computes agreement for the v2 H0 answers from the
+   cache, with no API call. The hand-label sheet shows the v2 system prompt if regenerated.
+3. **The results-freeze tag**, when you're happy with the write-up. The fresh-folder test is due at
+   that milestone.
+4. **Paper (9 pages) and slides:**
+   - no LLM placeholders remain;
+   - R7u reads "not run (R7 shows no gain)";
+   - the probe is in the limitations;
+   - the HAR/GARCH rows are in the scorecard's lower panel (Corsi 2009, Bollerslev 1986 cited).

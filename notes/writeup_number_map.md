@@ -70,6 +70,28 @@ results file, selection, where it is used. Gains are shares of R2's mean squared
 | `\ScorecardRows` | table rows (see source) | results/metrics.csv + significance.csv | pooled r2_oos and gain_vs_r2 per rung; CW vs R2 t ('--' when not nested) | paper |
 | `\ByYearRows` | table rows (see source) | results/metrics.csv | R2's r2_oos by period, then gain_vs_r2 by rung and period | paper |
 | `\SubsampleRows` | table rows (see source) | results/p6_subsamples.csv | n, R4 gain_vs_r2 and cw_t, R6 / R8noLLM / R10b gain_vs_r2, per subsample | paper |
+| `\BenchRows` | table rows (see source) | results/p8_benchmarks.csv | per rung HAR, GARCH, GARCHcal, R2g, R4g: r2_oos, gain_vs_r2, t (marked by test) | paper |
+| `\BenchN` | 128,350 | results/p8_benchmarks.csv | n (common evaluation sample) | paper |
+| `\HarOOS` | 0.292 | results/p8_benchmarks.csv | rung HAR, r2_oos | paper, slides |
+| `\HarGain` | -14.69% | results/p8_benchmarks.csv | rung HAR, gain_vs_r2 | unused |
+| `\HarT` | -3.68 | results/p8_benchmarks.csv | rung HAR, t (DM vs R1, CW vs R2 or CW vs R2g: column test) | paper |
+| `\GarchOOS` | 0.153 | results/p8_benchmarks.csv | rung GARCH, r2_oos | paper, slides |
+| `\GarchGain` | -37.25% | results/p8_benchmarks.csv | rung GARCH, gain_vs_r2 | unused |
+| `\GarchT` | -9.44 | results/p8_benchmarks.csv | rung GARCH, t (DM vs R1, CW vs R2 or CW vs R2g: column test) | paper |
+| `\GarchCalOOS` | 0.240 | results/p8_benchmarks.csv | rung GARCHcal, r2_oos | paper, slides |
+| `\GarchCalGain` | -23.21% | results/p8_benchmarks.csv | rung GARCHcal, gain_vs_r2 | unused |
+| `\GarchCalT` | -4.51 | results/p8_benchmarks.csv | rung GARCHcal, t (DM vs R1, CW vs R2 or CW vs R2g: column test) | paper |
+| `\RtwoGOOS` | 0.385 | results/p8_benchmarks.csv | rung R2g, r2_oos | unused |
+| `\RtwoGGain` | +0.38% | results/p8_benchmarks.csv | rung R2g, gain_vs_r2 | paper, slides |
+| `\RtwoGT` | 1.36 | results/p8_benchmarks.csv | rung R2g, t (DM vs R1, CW vs R2 or CW vs R2g: column test) | paper, slides |
+| `\RfourGOOS` | 0.385 | results/p8_benchmarks.csv | rung R4g, r2_oos | unused |
+| `\RfourGGain` | +0.35% | results/p8_benchmarks.csv | rung R4g, gain_vs_r2 | unused |
+| `\RfourGT` | 2.28 | results/p8_benchmarks.csv | rung R4g, t (DM vs R1, CW vs R2 or CW vs R2g: column test) | paper |
+| `\RfourGGainVsRtwoG` | -0.029% | results/p8_benchmarks.csv | rung R4g, gain_vs_r2g (from p8_vs_R2g_metrics.csv) | paper, slides |
+| `\GarchCalSlopeLo` | 0.86 | results/p8_garch_calibration.csv | min of the garch slope over test years | paper |
+| `\GarchCalSlopeHi` | 0.93 | results/p8_garch_calibration.csv | max of the garch slope over test years | paper |
+| `\GarchMedianShortMax` | 18 | results/p8_garch_params.csv | max over years of n_median_short | unused |
+| `\GarchPersistMed` | 0.980 | results/p8_garch_params.csv | median over years of median_alpha + median_beta | unused |
 | `\ROneOOSFour` | 0.3829 | results/metrics.csv, period == 'pooled' | rung R1, r2_oos (4 decimals) | paper |
 | `\NNewsFirmWeeks` | 342,958 | results/p7_llm_cost_estimate.csv | max of requests (one request per firm-week with news) | paper |
 | `\NoNewsLo` | 12% | results/p1_panel_overview.csv | min of no_news_share, 2018-2021 | paper |
@@ -83,7 +105,7 @@ results file, selection, where it is used. Gains are shares of R2's mean squared
 | `\RfourMid` | +0.045% | results/p6_subsamples.csv | middle third, R4 | unused |
 | `\RfourLarge` | +0.023% | results/p6_subsamples.csv | large third, R4 | unused |
 | `\RtenBSubMin` | +1.9% | results/p6_subsamples.csv | min over subsamples of R10b's gain_vs_r2 | paper |
-| `\NTestYears` | 5 | results/tuning_log.csv | distinct test_year of rung R4 | paper |
+| `\NTestYears` | 5 | results/tuning_log.csv | distinct test_year of rung R4 | paper, slides |
 | `\EnetEdges` | 0 | results/tuning_log.csv | rung R4en, rows with at_grid_edge != 'no' | paper |
 | `\RsixTopEdge` | 4 | results/tuning_log.csv | rung R6, rows with at_grid_edge == 'top' (maximum shrinkage) | paper |
 | `\PlaceboCWTMax` | 5.96 | results/p4_placebo_R4_rank.csv (column value) | placebo_cw_t_max | paper |
@@ -100,15 +122,30 @@ results file, selection, where it is used. Gains are shares of R2's mean squared
 | `\RtenGainPre` | +1.13% | results/p6_masking_fix_rungs.csv | rung R10, gain_vs_r2_before | unused |
 | `\RsixGainPre` | +0.020% | results/p6_masking_fix_rungs.csv | rung R6, gain_vs_r2_before | paper |
 | `\PlaceboRankTPre` | 3 | results/p6_masking_fix_rungs.csv | rung R4, placebo_rank_cw_t_before | unused |
-| `\RsevenGain` | \textbf{[LLM]} | results/ (LLM) | placeholder: no LLM result yet (frozen API fallback: 'not run (no API access)') | paper, slides |
-| `\RsevenT` | \textbf{[LLM]} | results/ (LLM) | placeholder: no LLM result yet (frozen API fallback: 'not run (no API access)') | paper, slides |
-| `\RsevenUGain` | \textbf{[LLM]} | results/ (LLM) | placeholder: no LLM result yet (frozen API fallback: 'not run (no API access)') | paper, slides |
-| `\ProbeShare` | \textbf{[LLM]} | results/ (LLM) | placeholder: no LLM result yet (frozen API fallback: 'not run (no API access)') | paper, slides |
-| `\RsevenOOS` | \textbf{[LLM]} | results/ (LLM) | placeholder: no LLM result yet (frozen API fallback: 'not run (no API access)') | paper |
-| `\RsevenVsRfourDM` | \textbf{[LLM]} | results/ (LLM) | placeholder: no LLM result yet (frozen API fallback: 'not run (no API access)') | paper |
-| `\RsevenUVsRsevenDM` | \textbf{[LLM]} | results/ (LLM) | placeholder: no LLM result yet (frozen API fallback: 'not run (no API access)') | paper |
-| `\RsevenPlaceboRank` | \textbf{[LLM]} | results/ (LLM) | placeholder: no LLM result yet (frozen API fallback: 'not run (no API access)') | paper |
-| `\RsevenUT` | \textbf{[LLM]} | results/ (LLM) | placeholder: no LLM result yet (frozen API fallback: 'not run (no API access)') | paper |
+| `\ProbeN` | 200 | results/p7_llm_pilot.csv (column value) | probe_n | paper |
+| `\ProbeShare` | 42.5% | results/p7_llm_pilot.csv (column value) | probe_share_correct | paper, slides |
+| `\ProbeUnknown` | 34.5% | results/p7_llm_pilot.csv (column value) | probe_share_unknown | paper |
+| `\ProbeWrong` | 20.5% | results/p7_llm_pilot.csv (column value) | probe_share_wrong | unused |
+| `\RsevenGain` | +0.002% | results/metrics.csv, period == 'pooled' | rung R7, gain_vs_r2 | paper, slides |
+| `\RsevenT` | 0.58 | results/significance.csv, test == 'CW vs R2' | rung R7, t | paper, slides |
+| `\RsevenP` | 0.28 | results/significance.csv, test == 'CW vs R2' | rung R7, p | paper |
+| `\RsevenOOS` | 0.3828 | results/metrics.csv, period == 'pooled' | rung R7, r2_oos | unused |
+| `\RsevenVsRfourDM` | -0.45 | results/significance.csv, test == 'DM vs R4' | rung R7, t | paper, slides |
+| `\ReightGain` | +0.011% | results/metrics.csv, period == 'pooled' | rung R8, gain_vs_r2 | paper, slides |
+| `\ReightT` | 2.85 | results/significance.csv, test == 'CW vs R2' | rung R8, t | paper |
+| `\RtenLLMGain` | +1.67% | results/metrics.csv, period == 'pooled' | rung R10llm, gain_vs_r2 | paper |
+| `\RtenLLMVsRtenBDM` | -3.30 | results/p7_llm_tests.csv | test 'DM vs R10b', rung R10llm, t | paper |
+| `\RtenLLMVsRtenDM` | 0.90 | results/p7_llm_tests.csv | test 'DM vs R10', rung R10llm, t | paper |
+| `\RsevenPlaceboRank` | 15 | results/p7_placebo_R7_rank.csv (column value) | rank_gain | unused |
+| `\RsevenPlaceboRankT` | 20 | results/p7_placebo_R7_rank.csv (column value) | rank_cw_t | unused |
+| `\RsevenMaxShrink` | 0 | results/tuning_log.csv | rung R7, rows with max_shrinkage True | paper, slides |
+| `\LlmMissing` | 29 | results/p7_llm_missing_m.csv (jobs/llm_block.py) | sum of llm_missing | paper |
+| `\LlmFirmWeeks` | 342,958 | results/p7_llm_missing_m.csv (jobs/llm_block.py) | sum of firm_weeks | paper, slides |
+| `\LlmSpend` | \$37.38 | results/logs/llm_cost.csv | sum of cost_usd (every batch) | unused |
+| `\LlmFullSpend` | \$37.02 | results/logs/llm_cost.csv | run m, version v2, sum of cost_usd | paper, slides |
+| `\RsevenUGain` | not run | results/- | not run (2026-11-24 rule: R7 shows no gain) | unused |
+| `\RsevenUT` | not run | results/- | not run (2026-11-24 rule: R7 shows no gain) | unused |
+| `\RsevenUVsRsevenDM` | not run | results/- | not run (2026-11-24 rule: R7 shows no gain) | unused |
 | `\PlaceboRankGainOrd` | 1st | results/p4_placebo_R4_rank.csv (column value) | rank_gain (as an ordinal) | paper, slides |
 | `\PlaceboRankTOrd` | 3rd | results/p4_placebo_R4_rank.csv (column value) | rank_cw_t (as an ordinal) | paper, slides |
 | `\PlaceboRankGainPreOrd` | 2nd | results/p6_masking_fix_rungs.csv | rung R4, placebo_rank_gain_before (as an ordinal) | paper |
@@ -117,6 +154,8 @@ results file, selection, where it is used. Gains are shares of R2's mean squared
 | `\ShockPlaceboRankGainBOrd` | 1st | results/p6_shock_weeks_placebo_rank.csv | (b), rank_gain (as an ordinal) | paper |
 | `\ShockPlaceboRankTBOrd` | 1st | results/p6_shock_weeks_placebo_rank.csv | (b), rank_cw_t (as an ordinal) | paper |
 | `\PlaceboRankTPreOrd` | 3rd | results/p6_masking_fix_rungs.csv | rung R4, placebo_rank_cw_t_before (as an ordinal) | paper |
+| `\RsevenPlaceboRankOrd` | 15th | results/p7_placebo_R7_rank.csv (column value) | rank_gain (as an ordinal) | paper, slides |
+| `\RsevenPlaceboRankTOrd` | 20th | results/p7_placebo_R7_rank.csv (column value) | rank_cw_t (as an ordinal) | unused |
 
 ## Design constants written as text (not results)
 
@@ -140,7 +179,8 @@ results file, selection, where it is used. Gains are shares of R2's mean squared
 | LLM: 13 event types, 200-firm-week probe, $100 cap, claude-haiku-5-5 | notes/llm_prompt_v1.md; notes/llm_probe_v1.md; decisions.md B "LLM design" |
 | 2019-2022 fits vs 2023 fit (MiniLM, leverage slope) | test years, config.py TEST_YEARS; MiniLM: p5_minilm_cutoff.csv |
 | slides: 20-minute talk, 11 slides | presentation format (not a result) |
-| citation years and pages (2009, 2017, 2020, 2024, 2026; 33(5) 2223-2273; 123(1) 137-162; 272-280) | paper reference list |
+| citation years and pages (1986, 2009, 2017, 2020, 2024, 2026; 31(3) 307-327; 7(2) 174-196; 33(5) 2223-2273; 123(1) 137-162; 272-280) | paper reference list |
+| GARCH: 500 returns, Dec 31 of Y-1, h-step over the trading days of W | decisions.md C 2026-11-25 (benchmarks); config.py GARCH |
 
 ## Notes
 - No result number is typed into the paper or the slides; a check: every digit outside a macro in

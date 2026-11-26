@@ -19,6 +19,8 @@ SHOCK = "p6_shock_weeks.csv"
 SPR = "p6_shock_weeks_placebo_rank.csv"
 RANK = "p4_placebo_R4_rank.csv (column value)"
 FIX = "p6_masking_fix_rungs.csv"
+PILOT = "p7_llm_pilot.csv (column value)"
+BENCH = "p8_benchmarks.csv"
 LLM = "placeholder: no LLM result yet (frozen API fallback: 'not run (no API access)')"
 
 # macro (or prefix ending in *) -> (results file, selection)
@@ -90,9 +92,40 @@ SOURCES = {
     'ScorecardRows': ("metrics.csv + significance.csv", "pooled r2_oos and gain_vs_r2 per rung; CW vs R2 t ('--' when not nested)"),
     'ByYearRows': ("metrics.csv", "R2's r2_oos by period, then gain_vs_r2 by rung and period"),
     'SubsampleRows': (SUB, "n, R4 gain_vs_r2 and cw_t, R6 / R8noLLM / R10b gain_vs_r2, per subsample"),
+    # recognition probe (v1 pilot; it stands under prompt v2, Section C 2026-11-25)
+    'ProbeN': (PILOT, "probe_n"), 'ProbeShare': (PILOT, "probe_share_correct"),
+    'ProbeUnknown': (PILOT, "probe_share_unknown"), 'ProbeWrong': (PILOT, "probe_share_wrong"),
+    # LLM rungs (prompt v2, H0, names hidden; vol.ipynb 6.5)
+    'RsevenGain': (POOLED, "rung R7, gain_vs_r2"), 'RsevenT': (CW, "rung R7, t"),
+    'RsevenP': (CW, "rung R7, p"), 'RsevenOOS': (POOLED, "rung R7, r2_oos"),
+    'RsevenVsRfourDM': ("significance.csv, test == 'DM vs R4'", "rung R7, t"),
+    'ReightGain': (POOLED, "rung R8, gain_vs_r2"), 'ReightT': (CW, "rung R8, t"),
+    'RtenLLMGain': (POOLED, "rung R10llm, gain_vs_r2"),
+    'RtenLLMVsRtenBDM': ("p7_llm_tests.csv", "test 'DM vs R10b', rung R10llm, t"),
+    'RtenLLMVsRtenDM': ("p7_llm_tests.csv", "test 'DM vs R10', rung R10llm, t"),
+    'RsevenPlaceboRank': ("p7_placebo_R7_rank.csv (column value)", "rank_gain"),
+    'RsevenPlaceboRankT': ("p7_placebo_R7_rank.csv (column value)", "rank_cw_t"),
+    'RsevenMaxShrink': ("tuning_log.csv", "rung R7, rows with max_shrinkage True"),
+    'LlmMissing': ("p7_llm_missing_m.csv (jobs/llm_block.py)", "sum of llm_missing"),
+    'LlmFirmWeeks': ("p7_llm_missing_m.csv (jobs/llm_block.py)", "sum of firm_weeks"),
+    'LlmSpend': ("logs/llm_cost.csv", "sum of cost_usd (every batch)"),
+    'LlmFullSpend': ("logs/llm_cost.csv", "run m, version v2, sum of cost_usd"),
+    'RsevenUGain': ("-", "not run (2026-11-24 rule: R7 shows no gain)"),
+    'RsevenUT': ("-", "not run (2026-11-24 rule: R7 shows no gain)"),
+    'RsevenUVsRsevenDM': ("-", "not run (2026-11-24 rule: R7 shows no gain)"),
+    # established volatility benchmarks (TA request, Section C 2026-11-25; vol.ipynb 6.4)
+    'BenchRows': (BENCH, "per rung HAR, GARCH, GARCHcal, R2g, R4g: r2_oos, gain_vs_r2, t (marked by test)"),
+    'BenchN': (BENCH, "n (common evaluation sample)"),
+    **{f'{n}{k}': (BENCH, f"rung {r}, {c}") for r, n in [('HAR', 'Har'), ('GARCH', 'Garch'), ('GARCHcal', 'GarchCal'),
+                                                       ('R2g', 'RtwoG'), ('R4g', 'RfourG')]
+       for k, c in [('OOS', 'r2_oos'), ('Gain', 'gain_vs_r2'), ('T', 't (DM vs R1, CW vs R2 or CW vs R2g: column test)')]},
+    'RfourGGainVsRtwoG': (BENCH, "rung R4g, gain_vs_r2g (from p8_vs_R2g_metrics.csv)"),
+    'GarchCalSlopeLo': ("p8_garch_calibration.csv", "min of the garch slope over test years"),
+    'GarchCalSlopeHi': ("p8_garch_calibration.csv", "max of the garch slope over test years"),
+    'GarchMedianShortMax': ("p8_garch_params.csv", "max over years of n_median_short"),
+    'GarchPersistMed': ("p8_garch_params.csv", "median over years of median_alpha + median_beta"),
 }
-LLM_MACROS = ['RsevenGain', 'RsevenT', 'RsevenUGain', 'ProbeShare', 'RsevenOOS', 'RsevenVsRfourDM',
-              'RsevenUVsRsevenDM', 'RsevenPlaceboRank', 'RsevenUT']
+LLM_MACROS = []
 
 # Plain-text numbers in the paper and slides that are design constants, not results.
 CONSTANTS = [
@@ -114,7 +147,8 @@ CONSTANTS = [
     ('LLM: 13 event types, 200-firm-week probe, $100 cap, claude-haiku-5-5', 'notes/llm_prompt_v1.md; notes/llm_probe_v1.md; decisions.md B "LLM design"'),
     ('2019-2022 fits vs 2023 fit (MiniLM, leverage slope)', 'test years, config.py TEST_YEARS; MiniLM: p5_minilm_cutoff.csv'),
     ('slides: 20-minute talk, 11 slides', 'presentation format (not a result)'),
-    ('citation years and pages (2009, 2017, 2020, 2024, 2026; 33(5) 2223-2273; 123(1) 137-162; 272-280)', 'paper reference list'),
+    ('citation years and pages (1986, 2009, 2017, 2020, 2024, 2026; 31(3) 307-327; 7(2) 174-196; 33(5) 2223-2273; 123(1) 137-162; 272-280)', 'paper reference list'),
+    ('GARCH: 500 returns, Dec 31 of Y-1, h-step over the trading days of W', 'decisions.md C 2026-11-25 (benchmarks); config.py GARCH'),
 ]
 
 
