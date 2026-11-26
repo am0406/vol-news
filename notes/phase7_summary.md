@@ -29,10 +29,16 @@ Details and every number with its file: notes/overnight_summary.md. Decisions: d
 - Lint: 0 blocking. Canary: ALL CANARIES PASS (vol.ipynb section 3; network canary at ea1eeed).
   Tests pass.
 - Auditor: VERDICT: CLEAN
+- Fresh-folder test (results freeze, 2026-11-26): vol.ipynb from commit c493546 in .fresh/20261126-102749
+  (vol.ipynb, src/, checks/ and a link to data/): 106 cells, 0 errors, ALL CANARIES PASS, 33 minutes. All 54
+  results/*.csv files the notebook writes are identical to the committed ones. tuning_log.csv holds only the
+  notebook's own 25 rows (R1, R2, HAR, GARCHcal, R2g), identical to those rows in the committed log; the other rows
+  come from the jobs.
 - The canary caught one leak in the first GARCH version (the recursion's starting variance for
   recent listings). It was fixed before any result was reported.
 
 ## Open questions for the student
-- The GARCH implementation choices: zero mean, the median pool, no 2010 forecasts.
-- When to tag results-freeze; the fresh-folder test is due then.
-- Hand labels remain optional: `report --n-hand N` needs no API call.
+- Settled 2026-11-26 (Section C): the GARCH choices are kept and stated in the paper's methods; results frozen
+  (tag results-freeze).
+- Hand labels remain optional. If they arrive, they are a post-freeze validation addendum
+  (`report --n-hand N`, no API call) that changes no forecast or result.

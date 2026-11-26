@@ -116,8 +116,9 @@ valid-from date). Results before and after the fix are both reported.
 \item \textbf{R8}: all text blocks stacked in one residual ridge (without the LLM: R3 + R4 + R6).
 \item \textbf{Established benchmarks} (added at the TA's request after the results; not headline specifications):
   HAR \citep{corsi2009}, OLS on the three realized-volatility terms only; GARCH(1,1) \citep{bollerslev1986} per firm
-  on daily returns, with parameters from returns through the end of the previous year (at least 500 returns, else the
-  median of the previous year's panel firms) and the variance filtered on returns before $W$, forecasting $\tfrac12\log$
+  on daily returns (zero mean, normal errors), with parameters from returns through the end of the previous year (at
+  least 500 returns, else the median of the previous year's panel firms) and the variance filtered on
+  returns before $W$, forecasting $\tfrac12\log$
   of the mean $h$-step variance over $W$'s trading days, raw and calibrated by OLS on the training years; and R2 with
   the GARCH forecast added (R2 + GARCH), with tf-idf on that base.
 \item \textbf{R10b / R10}: a feed-forward network (scikit-learn MLP, 5-seed ensemble) on R2's features, without and with
