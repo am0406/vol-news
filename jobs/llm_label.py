@@ -48,6 +48,7 @@ LEDGER = os.path.join(ROOT, 'results', 'logs', 'llm_cost.csv')
 LEDGER_COLS = ['batch_id', 'run', 'arm', 'variant', 'model', 'requests', 'input_tokens',
                'output_tokens', 'cost_usd', 'version']     # version added 2026-11-25 (earlier rows: v1)
 USAGE_LIMIT = 'reached your specified API usage limits'
+QUEUE_FULL = 'in the middle of processing has exceeded'   # HTTP 429: too many batch requests in flight (wait)
 
 
 class CostCapExceeded(Exception):
@@ -193,8 +194,8 @@ def submit(client, requests, rdir, cfg, arm_name, variant, ledger_path=LEDGER, r
     reuse (sibling run folders), each checked against the cap first; returns the number of requests
     sent. Reused ids are recorded in state['reused'] so run_records() reads them from their source."""
     arm, base, state = cfg['arms'][arm_name], os.path.dirname(rdir), load_state(rdir)
-    skip = done_ids(rdir) | {c for b in in_flight(state) for c in b['custom_ids']}
-    todo = [r for r in requests if r['custom_id'] not in skip | set(state.get('reused', {}))]   # reused earlier
+    skip = done_ids(rdir) | {c for b in in_flight(state) for c in b['custom_ids']} | set(state.get('reused', {}))
+    todo = [r for r in requests if r['custom_id'] not in skip]     # cached, in flight, or reused earlier
     if reuse:
         srcs = [os.path.join(base, s) for s in reuse]
         if missing := [s for s in srcs if not os.path.isdir(s)]:
@@ -211,7 +212,13 @@ def submit(client, requests, rdir, cfg, arm_name, variant, ledger_path=LEDGER, r
             LOG.info(f'queue limit {cfg["max_queued"]:,} reached: collect, then submit again')
             break
         proj = check_cap(len(part), arm_name, arm, cfg, ledger_path, base)
-        batch = api(client.messages.batches.create, requests=part)
+        try:
+            batch = api(client.messages.batches.create, requests=part)
+        except anthropic.RateLimitError as e:
+            if QUEUE_FULL not in str(e):
+                raise
+            LOG.info('the account\'s limit on requests in processing is reached: collect, then submit again')
+            break
         state['batches'].append({'id': batch.id, 'custom_ids': [r['custom_id'] for r in part],
                                  'request_sha': [llm.request_sha(r) for r in part],
                                  'arm': arm_name, 'variant': variant, 'model': arm['model'],
@@ -303,7 +310,7 @@ def summary(rdir, model, prices):
 
 
 def waves(client, requests, rdir, cfg, arm_name, variant, ledger_path=LEDGER, reuse=(), every=60, timeout=24 * 3600,
-          max_waves=6):
+          max_waves=10):
     """Full run under the queue limit: submit what fits, wait for those batches, collect, and repeat until
     nothing is left to send and nothing is in flight (each submit checks the cost cap; errored or expired
     answers are resent on the next pass). Returns the number of waves."""

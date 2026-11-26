@@ -61,3 +61,19 @@ def test_network_grid_is_widened_at_an_edge():
     cfg = {**TINY['mlp'], 'hidden': [(8,)], 'alphas': [1e-5, 1e-4], 'passes': 30, 'n_seeds': 1}
     hidden, alpha, models, edge = choose_mlp(Z[:400], y[:400], Z[400:], y[400:], cfg, SPEC['seed'])
     assert edge.startswith('top') and alpha in (1e-4, 1e-3, 1e-2)
+
+
+def test_mlp_inputs_stack_several_blocks():
+    """R10llm (embeddings + LLM labels): each block scaled on its own train news rows, side by side."""
+    import numpy as np, pandas as pd
+    from vn.walk import mlp_inputs
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(50, 3))
+    news = np.arange(50) % 3 != 0
+    tr = np.arange(50) < 30
+    a = pd.DataFrame(rng.normal(size=(50, 2)) * 5 + 1)
+    b = pd.DataFrame(rng.normal(size=(50, 4)))
+    Z = mlp_inputs(X, [a, b], news, tr, [True, True])
+    assert Z.shape == (50, 3 + 2 + 4)
+    assert np.allclose(Z[:, 3:5], mlp_inputs(X, a, news, tr, True)[:, 3:])
+    assert np.allclose(Z[~news, 3:], 0) and np.allclose(Z[tr & news, 3:5].mean(axis=0), 0)

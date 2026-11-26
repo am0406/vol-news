@@ -141,3 +141,16 @@ def load_text_coefs(data_dir, rung):
     """{test year (str): text coefficients} saved by jobs/walk_text.py (ridge / elastic-net rungs)."""
     z = np.load(os.path.join(data_dir, 'interim', 'forecasts', f'{rung}_coef.npz'))
     return {k: z[k] for k in z.files}
+
+
+def load_garch(data_dir, panel):
+    """The panel with the GARCH(1,1) forecast column 'garch' (data/clean/garch.parquet, written by
+    jobs/build_garch.py from vn.garch.garch_feature on the panel's rows) and the parameter summary by year
+    (results-ready aggregates). Section C, 2026-11-25."""
+    clean = os.path.join(data_dir, 'clean')
+    g = pd.read_parquet(os.path.join(clean, 'garch.parquet')).set_index(['week_start', 'permno'])['garch']
+    if not g.index.equals(panel.index):
+        raise ValueError('garch.parquet is not on the panel rows: rerun jobs/build_garch.py')
+    params = pd.read_parquet(os.path.join(clean, 'garch_params_summary.parquet'))
+    print(f'garch: {g.notna().sum():,} of {len(g):,} panel rows have a forecast')
+    return panel.assign(garch=g), params

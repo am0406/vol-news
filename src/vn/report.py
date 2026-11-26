@@ -6,7 +6,8 @@ import os
 import numpy as np, pandas as pd
 from vn.blocks import build_block
 from vn.docs import build_docs
-from vn.evaluate import newey_west_t, nw_lags, r0_forecast, significance, weekly_losses
+from vn.evaluate import evaluate, newey_west_t, nw_lags, r0_forecast, significance, weekly_losses
+from vn.garch import garch_feature, garch_forecasts
 from scipy.stats import norm
 from vn.panel import build_panel
 from vn.walk import walk_forward
@@ -30,14 +31,20 @@ def forecast_table(panel, forecasts, spec):
     return out[test]
 
 
-def benchmark_forecasts(data, spec, log_path, rungs=('R1', 'R2'), block_names=()):
+def benchmark_forecasts(data, spec, log_path, rungs=('R1', 'R2'), block_names=(), garch=False):
     """data dict -> build_docs -> build_panel -> build_block (each of block_names) -> R0 and the rungs
     on the test-year rows (the forecast canary's build_fn; the same run_rungs and forecast_table as the
-    main run, so text fitting such as the tf-idf vocabulary is redone from scratch)."""
+    main run, so text fitting such as the tf-idf vocabulary is redone from scratch). garch=True: the
+    GARCH(1,1) column is rebuilt from the prices too (vn.garch.garch_feature, parameters refit) and GARCH
+    raw is added as a column (Section C, 2026-11-25)."""
     docs = build_docs(data, spec)[0]
     panel = build_panel(data, spec, docs=docs)
+    if garch:
+        panel = panel.assign(garch=garch_feature(data['prices'], panel.index, spec['garch'])[0])
     blocks = {b: build_block(b, data, panel, spec, docs=docs) for b in block_names}
     forecasts, _ = run_rungs(panel, blocks, spec, list(rungs), log_path, verbose=False)
+    if garch:
+        forecasts['GARCH'] = garch_forecasts(panel, spec)
     return forecast_table(panel, forecasts, spec)
 
 
@@ -318,3 +325,37 @@ def largest_corrections(forecast, docs, n, cap_per_week=10):
         parts.append(f"## {k}. week {key[0]:%Y-%m-%d}, text part {forecast.loc[key, 'yhat_text']:+.4f} "
                      f"(R2 part {forecast.loc[key, 'yhat_base']:.3f})\n" + '\n'.join(f'- {h}' for h in heads) + '\n')
     return '\n'.join(parts)
+
+
+# ---- established volatility benchmarks (TA request; decisions.md Section C, 2026-11-25) -------------
+BENCH_RUNGS = ['R1', 'R2', 'HAR', 'GARCH', 'GARCHcal', 'R2g', 'R4', 'R4g']
+BENCH_TESTS = {'GARCH': 'DM vs R1', 'GARCHcal': 'DM vs R1', 'HAR': 'DM vs R1', 'R2g': 'CW vs R2', 'R4': 'CW vs R2'}
+
+
+def benchmark_table(forecasts, panel, spec, out_dir):
+    """HAR, GARCH raw, GARCH calibrated, R2 + GARCH (R2g) and R4 on that base (R4g) through the same
+    evaluate, in their own files so no headline file changes: p8_metrics / p8_weekly_losses /
+    p8_significance (R2 the reference; Diebold-Mariano for spec['bench_dm_pairs']; Clark-West for R2g and
+    the text rungs) and p8_vs_R2g_* (R4g, and R7g once it exists, against R2g: in those files 'R2' means
+    R2g, 'R4' means R4g and 'R7' means R7g).
+    Returns the pooled summary (one row per rung) and the two evaluate outputs."""
+    rungs = BENCH_RUNGS + [r for r in ['R7', 'R7g'] if r in forecasts]
+    ev = evaluate({r: forecasts[r] for r in rungs}, panel, {**spec, 'dm_pairs': spec['bench_dm_pairs']},
+                  out_dir, prefix='p8_')
+    sig = pd.concat([ev['significance'], significance(ev['weekly'], ['R2g'], [])], ignore_index=True)
+    on_base = {'R4': 'R4g', **({'R7': 'R7g'} if 'R7g' in forecasts else {})}
+    on = evaluate({'R2': forecasts['R2g'], **{k: forecasts[v] for k, v in on_base.items()}}, panel,
+                  {**spec, 'dm_pairs': []}, out_dir, prefix='p8_vs_R2g_')
+    tab = ev['metrics'][ev['metrics']['period'] == 'pooled'].set_index('rung')[['n', 'r2_oos', 'gain_vs_r2']]
+    tab['gain_vs_r2g'] = np.nan
+    tab.loc['R2g', 'gain_vs_r2g'] = 0.0
+    tests = {r: sig[(sig['rung'] == r) & (sig['test'] == t)].iloc[0] for r, t in BENCH_TESTS.items()}
+    if 'R7' in forecasts:
+        tests['R7'] = sig[(sig['rung'] == 'R7') & (sig['test'] == 'CW vs R2')].iloc[0]
+    for k, v in on_base.items():
+        tab.loc[v, 'gain_vs_r2g'] = on['metrics'].query(f"period == 'pooled' and rung == '{k}'")['gain_vs_r2'].iloc[0]
+        tests[v] = on['significance'].query(f"rung == '{k}'").iloc[0].copy()
+        tests[v]['test'] = 'CW vs R2g'
+    for c in ['test', 't', 'p']:
+        tab[c] = [tests[r][c] if r in tests else (np.nan if c != 'test' else '') for r in tab.index]
+    return tab.reset_index(), ev, on

@@ -1,4 +1,4 @@
-"""Forecast canary for the network rungs R10b and R10 (CLAUDE.md: every text rung's forecasts), run
+"""Forecast canary for the network rungs R10b, R10 and (once data/blocks/llm_m.parquet exists) R10llm (CLAUDE.md: every text rung's forecasts), run
 here because it trains networks many times: 60-firm subsample (seed 35137), cutoffs 2020-06-01 and
 2022-03-07, one seed and the smallest architecture (the student's choice, 2026-11-24: leakage depends
 on the pipeline, not on the ensemble size), the same benchmark_forecasts / walk_forward as the main run.
@@ -36,14 +36,18 @@ def main():
     panel = pd.read_parquet(os.path.join(ROOT, 'data', 'clean', 'panel.parquet'), columns=['permno'])
     sub = firm_subsample(data, SPEC['canary_n_firms'], SPEC['seed'], pool=panel['permno'].unique())
     sub['emb'] = load_block(os.path.join(ROOT, 'data'), 'emb', permnos=sub['prices']['permno'].unique())
+    rungs, blocks, timing = ('R10b', 'R10'), ('emb',), {'emb': ('week_start', 'gt', 0)}
+    if os.path.exists(os.path.join(ROOT, 'data', 'blocks', 'llm_m.parquet')):     # R10llm once the R7 labels exist
+        sub['llm_m'] = load_block(os.path.join(ROOT, 'data'), 'llm_m', permnos=sub['prices']['permno'].unique())
+        rungs, blocks, timing = (*rungs, 'R10llm'), (*blocks, 'llm_m'), {**timing, 'llm_m': ('week_start', 'gt', 0)}
     one = {**SPEC, 'mlp': {**SPEC['mlp'], 'hidden': [min(SPEC['mlp']['hidden'], key=sum)], 'n_seeds': 1}}
     buf, t0 = io.StringIO(), time.time()
     with contextlib.redirect_stdout(buf):
         ok = canary_test(lambda d: benchmark_forecasts(d, one, os.path.join(OUT, 'canary_tuning.csv'),
-                                                       rungs=('R10b', 'R10'), block_names=('emb',)),
-                         sub, SPEC['canary_cutoffs'], timing={'emb': ('week_start', 'gt', 0)}, static=STATIC, seed=SPEC['seed'])
+                                                       rungs=rungs, block_names=blocks),
+                         sub, SPEC['canary_cutoffs'], timing=timing, static=STATIC, seed=SPEC['seed'])
     lines = [l for l in buf.getvalue().splitlines() if l.startswith('cutoff')]
-    text = '\n'.join([f"R10b / R10 forecast canary (one seed, hidden {one['mlp']['hidden'][0]}, {one['mlp']['passes']} passes)",
+    text = '\n'.join([f"{' / '.join(rungs)} forecast canary (one seed, hidden {one['mlp']['hidden'][0]}, {one['mlp']['passes']} passes)",
                       f"commit {commit}{' + uncommitted changes in src/checks/jobs' if dirty else ''}; "
                       f"run {time.strftime('%Y-%m-%d %H:%M')}, {time.time() - t0:.0f}s", *lines,
                       'PASS' if ok else 'FAIL'])

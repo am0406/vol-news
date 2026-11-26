@@ -26,7 +26,8 @@ warnings.filterwarnings('error', category=pd.errors.ChainedAssignmentError)
 from threadpoolctl import threadpool_limits
 from vn.config import SPEC
 from vn.evaluate import evaluate
-from vn.load import load_text_blocks
+from vn.blocks import WEEKLY, build_block
+from vn.load import load_block, load_text_blocks
 from vn.placebo import permute_block
 from vn.walk import walk_forward, write_tuning_log, LOG_COLS
 
@@ -39,8 +40,13 @@ STATE = {}                                     # per worker process: panel, bloc
 def load_inputs(rung, out_dir):
     """Panel, the rung's text block and R2's forecasts (R2's tuning rows go to a scratch file)."""
     panel = pd.read_parquet(os.path.join(ROOT, 'data', 'clean', 'panel.parquet')).set_index(['week_start', 'permno']).sort_index()
-    block = load_text_blocks(os.path.join(ROOT, 'data'), panel)[SPEC['rungs'][rung]['block']]
-    r2, _ = walk_forward('R2', panel, {}, SPEC, os.path.join(out_dir, 'r2_tuning.csv'), verbose=False)
+    name = SPEC['rungs'][rung]['block']
+    if name in WEEKLY:                                           # llm_m (R7), emb: saved weekly blocks
+        block = build_block(name, {name: load_block(os.path.join(ROOT, 'data'), name)}, panel, SPEC)
+    else:
+        block = load_text_blocks(os.path.join(ROOT, 'data'), panel)[name]
+    # each worker its own scratch log: workers start together and must not read a file another is writing
+    r2, _ = walk_forward('R2', panel, {}, SPEC, os.path.join(out_dir, f'r2_tuning_{os.getpid()}.csv'), verbose=False)
     return {'panel': panel, 'block': block, 'r2': r2}
 
 

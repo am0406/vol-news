@@ -319,3 +319,30 @@ def test_waves_respect_the_queue_limit(pilot_env, docs):
     n = llm_label.waves(client, reqs, rdir, small, 'H0', 'm', str(tmp_path / 'ledger.csv'), every=0)
     assert n == 3 and len(llm_label.run_records(rdir)) == 25 and len(client.messages.batches.created) == 3
     assert llm_label.waves(client, reqs, rdir, small, 'H0', 'm', str(tmp_path / 'ledger.csv'), every=0) == 0
+
+
+def test_waves_wait_when_the_account_queue_is_full(pilot_env, docs):
+    """HTTP 429 'in the middle of processing has exceeded': stop submitting, collect, then send the rest."""
+    import anthropic, httpx
+    cfg, _, tmp_path = pilot_env
+    fake = FakeBatches(lambda r: result(r['custom_id'], GOOD))
+    create, state = fake.create, {'n': 0}
+    def limited(requests):                      # at most one batch in flight
+        if state['n'] >= 1:
+            resp = httpx.Response(429, request=httpx.Request('POST', 'https://api.anthropic.com/v1/messages/batches'))
+            raise anthropic.RateLimitError('Number of Message Batch requests in the middle of processing has exceeded '
+                                           'your available limit.', response=resp, body=None)
+        state['n'] += 1
+        return create(requests)
+    fake.create = limited
+    orig_collect = llm_label.collect
+    def collect(*a, **k):
+        state['n'] = 0                          # collected: the queue is free again
+        return orig_collect(*a, **k)
+    client = SimpleNamespace(messages=SimpleNamespace(batches=fake))
+    reqs = llm.requests_for_docs(docs, cfg['arms']['H0'], 'm', 40)[:25]
+    rdir = llm_label.run_dir(str(tmp_path / 'llm'), cfg['version'], 'full_q')
+    import unittest.mock as um
+    with um.patch.object(llm_label, 'collect', collect):
+        n = llm_label.waves(client, reqs, rdir, {**cfg, 'max_batch_requests': 10}, 'H0', 'm', str(tmp_path / 'ledger.csv'), every=0)
+    assert n == 3 and len(llm_label.run_records(rdir)) == 25

@@ -4,6 +4,8 @@ tf-idf columns). vol.ipynb loads the forecasts and runs evaluate on them.
   caffeinate -i python jobs/walk_text.py R3 R4 R4en
   caffeinate -i python jobs/walk_text.py R10b R10        # network rungs (R10 uses the embedding block)
   caffeinate -i python jobs/walk_text.py R6 R8noLLM      # embeddings; R3 + R4 + R6 stacked
+  caffeinate -i python jobs/walk_text.py R4g             # R4 on R2 + GARCH (needs jobs/build_garch.py)
+  caffeinate -i python jobs/walk_text.py R7 R8 R10llm R7g  # LLM rungs (need data/blocks/llm_m.parquet, jobs/llm_block.py)
 
 Writes, per rung, data/interim/forecasts/<rung>.parquet (week_start, permno, yhat_base, yhat_text,
 yhat) and data/interim/forecasts/<rung>_coef.npz (text coefficients of each yearly fit, for
@@ -17,8 +19,8 @@ import numpy as np, pandas as pd
 pd.options.mode.copy_on_write = True
 warnings.filterwarnings('error', category=pd.errors.ChainedAssignmentError)
 from vn.config import SPEC
-from vn.blocks import build_block
-from vn.load import load_block, load_text_blocks
+from vn.blocks import WEEKLY, build_block
+from vn.load import load_block, load_garch, load_text_blocks
 from vn.walk import walk_forward
 
 LOG = logging.getLogger('walk_text')
@@ -49,13 +51,15 @@ def main(rungs):
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(message)s', handlers=[
         logging.FileHandler(os.path.join(ROOT, 'results', 'logs', 'walk_text.log')), logging.StreamHandler()])
     panel = load_panel()
+    if any('garch' in SPEC['rungs'][r]['base'] for r in rungs):     # R4g, R7g (Section C, 2026-11-25)
+        panel = load_garch(os.path.join(ROOT, 'data'), panel)[0]
     needed = set()
     for r in rungs:
         b = SPEC['rungs'][r].get('block')
         needed |= set(b) if isinstance(b, (list, tuple)) else {b}
     blocks = load_text_blocks(os.path.join(ROOT, 'data'), panel) if needed & {'lm', 'tfidf'} else {}
-    if 'emb' in needed:
-        blocks['emb'] = build_block('emb', {'emb': load_block(os.path.join(ROOT, 'data'), 'emb')}, panel, SPEC)
+    for w in sorted(needed & set(WEEKLY)):                         # emb (R6, R10), llm_m (R7, R8, R10llm)
+        blocks[w] = build_block(w, {w: load_block(os.path.join(ROOT, 'data'), w)}, panel, SPEC)
     for rung in rungs:
         run(rung, panel, blocks)
 

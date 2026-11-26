@@ -146,13 +146,14 @@ def choose_enet(Xtr, rtr, Xva, rva, grid):
 
 
 def mlp_inputs(X, Xb, news, tr, scale):
-    """Network inputs: base columns standardized on the train rows, then the block (if any) as
-    block_matrix makes it (dense blocks scaled on the train NEWS rows, no-news rows 0)."""
+    """Network inputs: base columns standardized on the train rows, then the block(s) (if any) as
+    block_matrix makes each (dense blocks scaled on the train NEWS rows, no-news rows 0). Several blocks
+    (R10llm: embeddings + LLM labels) are placed side by side, each scaled on its own."""
     Z = StandardScaler().fit(X[tr]).transform(X)
     if Xb is None:
         return Z
-    B = block_matrix(Xb, news, tr, scale)
-    return np.hstack([Z, B.toarray() if sparse.issparse(B) else B])
+    parts = [block_matrix(b, news, tr, sc) for b, sc in (zip(Xb, scale) if isinstance(Xb, list) else [(Xb, scale)])]
+    return np.hstack([Z, *[B.toarray() if sparse.issparse(B) else B for B in parts]])
 
 
 def fit_mlp_ensemble(Ztr, ytr, hidden, alpha, cfg, seed):
