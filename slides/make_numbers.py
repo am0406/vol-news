@@ -8,9 +8,12 @@ mean squared error unless the name says otherwise. Placeholders for results that
 (the LLM rungs) are written as \\textbf{[LLM]}.
 """
 import os
+import sys
 import pandas as pd
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, 'src'))
+from vn.labels import code      # display labels of the rungs (R10b is shown as R8, and so on)
 RES = os.path.join(ROOT, 'results')
 OUT = os.path.join(ROOT, 'slides', 'numbers.tex')
 
@@ -80,6 +83,8 @@ def macros():
     out['RfourTwentyTwenty'] = pct(sub[('2020', 'R4')])
     out['RfourExTwenty'] = pct(sub[('excluding 2020', 'R4')])
     out['RtenBEarn'] = pct(sub[('earnings weeks', 'R10b')], 1)
+    yr = csv('metrics', dtype={'period': str}).query("rung == 'R10b' and period != 'pooled'")['gain_vs_r2']
+    out['RtenBYearMin'], out['RtenBYearMax'] = pct(yr.min(), 1), pct(yr.max(), 1)    # R10b's gain by test year
     sh = csv('p6_shock_weeks').set_index(['subsample', 'rung'])
     for key, name in zip(['A', 'B'], sh.index.get_level_values(0).unique()):
         out[f'ShockN{key}'] = f'{int(sh.loc[(name, "R4"), "n"]):,}'
@@ -154,11 +159,13 @@ def llm_macros(g, cw):
     return out
 
 
+# table labels; keys are the internal codes in results/*.csv, labels start with the display code (vn.labels)
 LABELS = {'R1': 'R1 benchmark (OLS)', 'R2': 'R2 = R1 + news volume', 'R3': 'R3 dictionary (LM)',
-          'R4': 'R4 tf-idf, ridge', 'R4en': 'R4 tf-idf, elastic net', 'R6': 'R6 MiniLM embeddings',
-          'R7': 'R7 LLM labels, names hidden', 'R8noLLM': 'R8 (no LLM): R3 + R4 + R6',
-          'R8': 'R8: R3 + R4 + R6 + R7', 'R10b': 'R10b network, no text',
-          'R10': 'R10 network + embeddings', 'R10llm': 'R10 network + embeddings + LLM'}
+          'R4': 'R4 tf-idf, ridge', 'R4en': 'R4-EN tf-idf, elastic net', 'R6': 'R5 MiniLM embeddings',
+          'R7': 'R6 LLM labels, names hidden', 'R8noLLM': 'R7 (no LLM): R3 + R4 + R5',
+          'R8': 'R7: R3 + R4 + R5 + R6', 'R10b': 'R8 network, no text',
+          'R10': 'R9 network + embeddings', 'R10llm': 'R10 network + embeddings + LLM'}
+assert all(lab.startswith(code(r)) for r, lab in LABELS.items()), 'a table label disagrees with vn.labels'
 
 
 def gain_digits(rung):

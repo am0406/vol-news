@@ -9,7 +9,8 @@ repository (data/ is git-ignored).
 ## Where things are
 - `paper/paper.tex`, `paper/paper.pdf`: the team write-up. `paper/paper_Julien.tex` / `paper_Julien.pdf` is Julien's revised version (10 pages; see `notes/paper_revision_log.md`). Every result number is a macro from `slides/numbers.tex`.
 - `results/*.csv`: the frozen aggregate results (tag `results-freeze`); aggregates only, no firm-level data.
-- `slides/`: the Beamer decks (`slides.tex`, `alanv2.tex`; `slides_Julien.tex` is Julien's aligned copy of the original), `numbers.tex` (macros) and the scripts that make them.
+- `slides/`: the Beamer decks. **`final.tex` / `final.pdf` is the presentation deck** (group critique of `alanv2.pdf`; speaker notes in `final_notes.pdf`, speaker names set once in `\Pone`..`\Pfour`). Earlier decks: `slides.tex`, `alanv2.tex`; `slides_Julien.tex` is Julien's aligned copy of the original. Also `numbers.tex` (macros) and the scripts that make them.
+- Rung labels: the paper and `final.tex` number the rungs without gaps (R5 embeddings ... R10 network + embeddings + LLM); code and `results/*.csv` keep the internal codes. Mapping: `src/vn/labels.py` and `notes/writeup_number_map.md`.
 - `slides_v2/`: Julien's PowerPoint decks: `slides_v3_Julien.pptx` (latest, combines Alan's drawings with the charts; `build_deck_v3.py`) and the earlier `slides_v2_Julien.pptx` (`build_deck.py`).
 - `src/vn/`: the pipeline functions; `jobs/`: the heavy one-time jobs; `checks/`: the look-ahead tests; `vol.ipynb`: the notebook.
 - `notes/`: decisions, phase summaries, `paper_revision_log.md` (what changed in the final write-up and what is still open).

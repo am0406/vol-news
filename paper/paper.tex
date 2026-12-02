@@ -60,8 +60,8 @@ squared error; Clark-West $t$ \RfourT). Against \PlaceboN{} within-firm placebos
 \PlaceboTotal{} on gain but \PlaceboRankTOrd{} on the Clark-West $t$, so the evidence for a timely-news component is
 weak; much of the signal reflects each firm's usual vocabulary.} It also turns negative in earnings weeks and in 2020,
 exactly when volatility news matters most. For Q2, LLM labels add nothing over R2 (\RsevenGain{} of squared error;
-Clark-West $t$ \RsevenT): validation chose maximum shrinkage in \RsevenMaxShrink{} of \NTestYears{} years, so R7 equals R2
-there. For Q3, R7 and tf-idf cannot be told apart (Diebold-Mariano $t$ \RsevenVsRfourDM). The largest gain in the project comes
+Clark-West $t$ \RsevenT): validation chose maximum shrinkage in \RsevenMaxShrink{} of \NTestYears{} years, so R6 equals R2
+there. For Q3, R6 and tf-idf cannot be told apart (Diebold-Mariano $t$ \RsevenVsRfourDM). The largest gain in the project comes
 not from text but from letting the benchmark's own features interact in a neural network (\RtenBGain{} over R2), and
 adding embeddings to that network makes it worse.
 
@@ -108,12 +108,12 @@ valid-from date). Results before and after the fix are both reported.
 \item \textbf{R4}: tf-idf on unigrams and bigrams, using Lecture~5's formulas ($\text{tf} = 1+\log c$,
   $\text{idf} = \log N/(1+\text{df})$) with negations kept and Porter stemming. Vocabulary and idf are fit on 2010--2018
   news weeks only. An elastic-net version is a robustness check.
-\item \textbf{R6}: all-MiniLM-L6-v2 sentence embeddings, averaged over the week's masked headlines.
-\item \textbf{R7 / R7u}: structured labels from claude-haiku-5-5 (Message Batches API, thinking off, prompt v2) on
+\item \textbf{R5}: all-MiniLM-L6-v2 sentence embeddings, averaged over the week's masked headlines.
+\item \textbf{R6 / R6u}: structured labels from claude-haiku-5-5 (Message Batches API, thinking off, prompt v2) on
   each news firm-week's masked headlines (at most 40): 13 event types, uncertainty, tone, materiality and whether an
-  outcome is pending. \LlmMissing{} of \LlmFirmWeeks{} firm-weeks got no usable answer and are flagged. R7u shows names,
-  as a look-ahead diagnostic, and runs only if R7 gains.
-\item \textbf{R8}: all text blocks stacked in one residual ridge (without the LLM: R3 + R4 + R6).
+  outcome is pending. \LlmMissing{} of \LlmFirmWeeks{} firm-weeks got no usable answer and are flagged. R6u shows names,
+  as a look-ahead diagnostic, and runs only if R6 gains.
+\item \textbf{R7}: all text blocks stacked in one residual ridge (without the LLM: R3 + R4 + R5).
 \item \textbf{Established benchmarks} (added at the TA's request after the results; not headline specifications):
   HAR \citep{corsi2009}, OLS on the three realized-volatility terms only; GARCH(1,1) \citep{bollerslev1986} per firm
   on daily returns (zero mean, normal errors), with parameters from returns through the end of the previous year (at
@@ -121,9 +121,12 @@ valid-from date). Results before and after the fix are both reported.
   returns before $W$, forecasting $\tfrac12\log$
   of the mean $h$-step variance over $W$'s trading days, raw and calibrated by OLS on the training years; and R2 with
   the GARCH forecast added (R2 + GARCH), with tf-idf on that base.
-\item \textbf{R10b / R10}: a feed-forward network (scikit-learn MLP, 5-seed ensemble) on R2's features, without and with
-  the embeddings. R10b is the same-architecture control, so the network's non-linearity is not credited to text.
+\item \textbf{R8 / R9 / R10}: a feed-forward network (scikit-learn MLP, 5-seed ensemble) on R2's features: without
+  text, with the embeddings, and with the embeddings and the LLM labels. R8 is the same-architecture control, so the
+  network's non-linearity is not credited to text.
 \end{itemize}
+{\small Rung numbers here run without gaps; the code and results files keep their original codes (the mapping is in
+notes/writeup\_number\_map.md).}
 
 \subsection{Residual approach and walk-forward}
 Text rungs never penalize the benchmark. OLS on R2's features comes first; a ridge on the text block then fits R2's
@@ -173,7 +176,7 @@ no mark: Clark-West $t$ against R2.}\label{tab:score}
 Rung & $R^2_{OOS}$ (vs R0) & Gain vs R2 & Clark-West $t$ \\
 \midrule
 \ScorecardRows
-R7u LLM labels, names shown & \multicolumn{3}{c}{not run (R7 shows no gain)} \\
+R6u LLM labels, names shown & \multicolumn{3}{c}{not run (R6 shows no gain)} \\
 \midrule
 \multicolumn{4}{l}{\emph{Established volatility benchmarks (added after the results, at the TA's request)}} \\
 \BenchRows
@@ -229,25 +232,25 @@ names acted as firm markers, which the placebos also exploited.
 \end{figure}
 
 \subsection{Embeddings, stacking and the LLM}
-Sentence embeddings (R6) add \RsixGain{} ($t$ = \RsixT, not significant). The ridge chose maximum shrinkage in
-\RsixTopEdge{} of \NTestYears{} years, so R6 equals R2 there. Stacking all blocks (R8 without the LLM) adds
+Sentence embeddings (R5) add \RsixGain{} ($t$ = \RsixT, not significant). The ridge chose maximum shrinkage in
+\RsixTopEdge{} of \NTestYears{} years, so R5 equals R2 there. Stacking all blocks (R7 without the LLM) adds
 \ReightNoLLMGain{} ($t$ = \ReightNoLLMT), less than tf-idf alone.
 
 \paragraph{Q2 and Q3: LLM labels.} claude-haiku-5-5 labelled all \LlmFirmWeeks{} news firm-weeks with names hidden
 (\LlmMissing{} unusable answers, flagged; cost \LlmFullSpend). The 18 label features add \RsevenGain{} of R2's squared error
 (Clark-West $t$ = \RsevenT, $p$ = \RsevenP): the validation step chose maximum shrinkage in \RsevenMaxShrink{} of
-\NTestYears{} years, so R7 equals R2 there. Against \PlaceboN{} within-firm placebos it ranks \RsevenPlaceboRankOrd{} of
+\NTestYears{} years, so R6 equals R2 there. Against \PlaceboN{} within-firm placebos it ranks \RsevenPlaceboRankOrd{} of
 \PlaceboTotal{} on gain. Against tf-idf the Diebold-Mariano $t$ is \RsevenVsRfourDM: no evidence either reading is better.
-Adding the labels to the stacked model (R8: \ReightGain, $t$ = \ReightT) or to the network (\RtenLLMGain{} over R2; against
-R10 with embeddings only, Diebold-Mariano $t$ = \RtenLLMVsRtenDM; against R10b, $t$ = \RtenLLMVsRtenBDM) changes nothing
-that matters. Because R7 shows no gain, the names-shown run (R7u) was not needed under the rule fixed before the run.
+Adding the labels to the stacked model (R7: \ReightGain, $t$ = \ReightT) or to the network (R10: \RtenLLMGain{} over R2; against
+R9 with embeddings only, Diebold-Mariano $t$ = \RtenLLMVsRtenDM; against R8, $t$ = \RtenLLMVsRtenBDM) changes nothing
+that matters. Because R6 shows no gain, the names-shown run (R6u) was not needed under the rule fixed before the run.
 The recognition probe still matters for interpretation: masking did not stop the model from knowing the firm
 (Section~\ref{sec:limits}), so look-ahead from pretraining could only have inflated a gain, and there is none.
 
 \subsection{What does help: non-linearity}
-The network on R2's own features (R10b) gains \RtenBGain{} of R2's squared error, far more than the best text
+The network on R2's own features (R8) gains \RtenBGain{} of R2's squared error, far more than the best text
 gain, and beats R2 in every pre-specified subsample (at least \RtenBSubMin; \RtenBEarn{} in earnings weeks). Adding
-embeddings (R10) still beats R2 (\RtenGain, $t$ = \RtenT) but is significantly worse than R10b (Diebold-Mariano $t$ =
+embeddings (R9) still beats R2 (\RtenGain, $t$ = \RtenT) but is significantly worse than R8 (Diebold-Mariano $t$ =
 \RtenDM). Text dilutes the network rather than helping it.
 
 \begin{figure}[!ht]\centering
@@ -266,14 +269,14 @@ no-news weeks every linear text rung equals R2 by construction.
 \caption{Gain vs R2 in the pre-specified subsamples (test years), with R4's Clark-West $t$ against R2.}\label{tab:sub}
 \begin{tabular}{lrccccc}
 \toprule
-Subsample & $n$ & R4 & R4 $t$ & R6 & R8 (no LLM) & R10b \\
+Subsample & $n$ & R4 & R4 $t$ & R5 & R7 (no LLM) & R8 \\
 \midrule
 \SubsampleRows
 \bottomrule
 \end{tabular}
 \end{table}
 
-\paragraph{The masking fix.} After the derived aliases, R4's gain fell from \RfourGainPre{} to \RfourGain, R6's from
+\paragraph{The masking fix.} After the derived aliases, R4's gain fell from \RfourGainPre{} to \RfourGain, R5's from
 \RsixGainPre{} to \RsixGain, and the elastic net's from \RfourENGainPre{} to \RfourENGain. The placebo rank on gain improved
 from \PlaceboRankGainPreOrd{} to \PlaceboRankGainOrd{} of \PlaceboTotal{} (on $t$: \PlaceboRankTPreOrd{} before, \PlaceboRankTOrd{} after). Part of the pre-fix signal was
 firm identity.
@@ -317,9 +320,9 @@ needs a fresh, pre-specified test.
   years and dates hidden, distinctive events can be recognized from headline content. The LLM recognition probe
   measures this: asked to name the hidden company in \ProbeN{} masked pilot firm-weeks (2010--2018), the model named it
   correctly in \ProbeShare{} and said ``unknown'' in \ProbeUnknown. Masking hides names from the text, not the firm from
-  the model, so the names-shown check (R7u) is essential if R7 shows any gain.
+  the model, so the names-shown check (R6u) is essential if R6 shows any gain.
 \item Look-ahead from pretraining (MiniLM, and the LLM if run) can only inflate apparent text gains, so it cannot
-  explain the null text results. The MiniLM before/after-2021 cutoff check is uninformative because R6 equals R2 in the
+  explain the null text results. The MiniLM before/after-2021 cutoff check is uninformative because R5 equals R2 in the
   2019--2022 fits.
 \item LLM labels come from a closed API model (claude-haiku-5-5) that can be updated or retired, so they cannot be
   exactly reproduced; open-weight models would avoid this. The full run uses the thinking-off arm, because the thinking

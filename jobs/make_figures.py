@@ -5,7 +5,10 @@ has written them.
 
 Writes results/figures/: gain_by_rung.png (benchmark and text rungs), gain_nn.png (the networks, on their own
 scale: about 100 times the text gains), gain_by_year.png (text rungs), placebo_R4.png, top_terms_R4_last_fit.png,
-shock_weeks.png (exploratory shock weeks: tf-idf's gain vs R2 next to its best placebo).
+shock_weeks.png (exploratory shock weeks: tf-idf's gain vs R2 next to its best placebo),
+text_gains.png (the four readers and all text combined), top_terms_R4_slide.png (13 terms, for the slides), nn_by_year.png (R8, the network without text,
+by test year) and all_models.png (every model on one scale, plus a zoom on the text models).
+Rung labels are the display codes of vn.labels (R10b is shown as R8, and so on).
 LLM rungs: R7, R8 (with the LLM) and R10llm; R7u was not run.
 """
 import os, sys
@@ -13,13 +16,16 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'src'))
 import pandas as pd
 from vn import figures
+from vn.labels import code
 from vn.config import SPEC
 
 RES, FIG = os.path.join(ROOT, 'results'), os.path.join(ROOT, 'results', 'figures')
+# figure labels; keys are the internal codes in results/*.csv, labels start with the display code (vn.labels)
 LABELS = {'R1': 'R1 benchmark (no news volume)', 'R3': 'R3 dictionary', 'R4': 'R4 tf-idf ridge',
-          'R4en': 'R4 tf-idf elastic net', 'R6': 'R6 embeddings', 'R8noLLM': 'R8 (no LLM)',
-          'R10b': 'R10b network, no text', 'R10': 'R10 network + embeddings',
-          'R7': 'R7 LLM labels', 'R8': 'R8 (with LLM)', 'R10llm': 'R10 + embeddings + LLM'}
+          'R4en': 'R4-EN tf-idf elastic net', 'R6': 'R5 embeddings', 'R8noLLM': 'R7 all text (no LLM)',
+          'R10b': 'R8 network, no text', 'R10': 'R9 network + embeddings',
+          'R7': 'R6 LLM labels', 'R8': 'R7 all text', 'R10llm': 'R10 network + embeddings + LLM'}
+assert all(lab.split()[0] == code(r).split()[0] for r, lab in LABELS.items()), 'a figure label disagrees with vn.labels'
 
 
 def shock_weeks(r4_gain, period):
@@ -54,8 +60,20 @@ def main():
     perms = pd.read_csv(os.path.join(RES, 'p4_placebo_R4.csv'), dtype={'period': str})
     print(figures.placebo_strip(perms.loc[perms['period'] == 'pooled', 'gain_vs_r2'], pooled['R4'], os.path.join(FIG, 'placebo_R4.png')))
     print(shock_weeks(pooled['R4'], period))
+    readers = ['R3', 'R4', 'R6', 'R7', 'R8']
+    print(figures.gain_by_rung(pooled[readers].to_numpy(), [LABELS[r] for r in readers],
+                               os.path.join(FIG, 'text_gains.png'), period, note='ways of reading the news', width=4.4))
+    yr = m[(m['rung'] == 'R10b') & (m['period'] != 'pooled')].sort_values('period')
+    print('R10b by year:', yr.shape)
+    print(figures.gain_by_year_bars(yr['period'].astype(int).tolist(), yr['gain_vs_r2'].to_numpy(),
+                                    LABELS['R10b'], os.path.join(FIG, 'nn_by_year.png')))
+    every = ['R1', 'R3', 'R4', 'R4en', 'R6', 'R7', 'R8', 'R10b', 'R10', 'R10llm']
+    print(figures.all_models(pooled[every].to_numpy(), [LABELS[r] for r in every],
+                             [r.startswith('R10') for r in every], os.path.join(FIG, 'all_models.png')))
     terms = pd.read_csv(os.path.join(RES, 'p6_top_terms_R4_last_fit.csv'))
     print(figures.top_terms_chart(terms, os.path.join(FIG, 'top_terms_R4_last_fit.png'), f"test year {SPEC['test_years'][-1]}"))
+    print(figures.top_terms_chart(terms, os.path.join(FIG, 'top_terms_R4_slide.png'), f"test year {SPEC['test_years'][-1]}",
+                                  n=13, width=6.6))       # slide version: fewer terms (13 shows merger, xyearx), larger text
 
 
 if __name__ == '__main__':

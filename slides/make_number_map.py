@@ -1,4 +1,5 @@
-"""notes/writeup_number_map.md: every number in paper/paper.tex and slides/slides.tex traced to its source.
+"""notes/writeup_number_map.md: every number in paper/paper.tex, slides/slides.tex and slides/final.tex traced to
+its source, and the rung display labels (vn.labels) next to the internal codes.
 Result numbers are macros from slides/numbers.tex (slides/make_numbers.py, which reads results/*.csv);
 this script lists each macro's current value, the results file and the selection that gives it, and
 where it is used. Design constants written as plain text are listed with their source in decisions.md.
@@ -6,10 +7,13 @@ Rerun after make_numbers.py:
 
   .venv/bin/python slides/make_number_map.py
 """
-import os, re
+import os, re, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DOCS = {'paper': os.path.join(ROOT, 'paper', 'paper.tex'), 'slides': os.path.join(ROOT, 'slides', 'slides.tex')}
+sys.path.insert(0, os.path.join(ROOT, 'src'))
+from vn.labels import DISPLAY
+DOCS = {'paper': os.path.join(ROOT, 'paper', 'paper.tex'), 'slides': os.path.join(ROOT, 'slides', 'slides.tex'),
+        'final deck': os.path.join(ROOT, 'slides', 'final.tex')}
 OUT = os.path.join(ROOT, 'notes', 'writeup_number_map.md')
 
 POOLED = "metrics.csv, period == 'pooled'"
@@ -47,6 +51,8 @@ SOURCES = {
     'ReightNoLLMGain': (POOLED, "rung R8noLLM, gain_vs_r2"), 'ReightNoLLMT': (CW, "rung R8noLLM, t"),
     'RtenGain': (POOLED, "rung R10, gain_vs_r2"), 'RtenT': (CW, "rung R10, t"),
     'RtenBGain': (POOLED, "rung R10b, gain_vs_r2"),
+    'RtenBYearMin': ("metrics.csv", "rung R10b, smallest gain_vs_r2 over the test years"),
+    'RtenBYearMax': ("metrics.csv", "rung R10b, largest gain_vs_r2 over the test years"),
     'RtenDM': ("p4_nn_tests.csv", "test 'DM vs R10b', t"),
     'PlaceboRankGain': (RANK, "rank_gain"), 'PlaceboRankT': (RANK, "rank_cw_t"),
     'PlaceboN': (RANK, "n_placebos"), 'PlaceboTotal': (RANK, "n_placebos + 1"),
@@ -150,7 +156,15 @@ CONSTANTS = [
     ('shock weeks: bottom 5% / top 5% of the week', 'decisions.md C 2026-11-24 (exploratory shock weeks); config.py SHOCK_WEEKS'),
     ('LLM: 13 event types, 200-firm-week probe, $100 cap, claude-haiku-5-5', 'notes/llm_prompt_v1.md; notes/llm_probe_v1.md; decisions.md B "LLM design"'),
     ('2019-2022 fits vs 2023 fit (MiniLM, leverage slope)', 'test years, config.py TEST_YEARS; MiniLM: p5_minilm_cutoff.csv'),
-    ('slides: 20-minute talk, 11 slides', 'presentation format (not a result)'),
+    ('slides: 20-minute talk, 11 slides (slides.tex); 23 slides plus 5 appendix slides, 4 speakers (final.tex)', 'presentation format (not a result)'),
+    ('final deck: 18 LLM features (13 event dummies, uncertainty, tone, abs(tone), material, pending)', 'notes/llm_prompt_v2.md "Features"'),
+    ('final deck: LLM pilot on 1,000 firm-weeks from 2010-2018, two settings (H0, H1)', 'decisions.md B "LLM design"; p7_llm_pilot.csv h0_n, h1_n'),
+    ('final deck: up to 30,000 tf-idf terms', 'decisions.md B "Text blocks"; config.py TFIDF max_features'),
+    ('final deck: 384 embedding coordinates (all-MiniLM-L6-v2 output size)', 'model card of config.py EMBED model'),
+    ('final deck: about $1,700 for a full run on a larger model (Sonnet; an estimate, never run)', 'decisions.md C 2026-11-24 (Sonnet removed); notes/llm_prompt_v1.md amendment 3'),
+    ('final deck: LLM trained on text through mid-2026; CRSP daily ends 2024', 'model documentation (student); decisions.md B "Known limitations"'),
+    ('final deck: worked target example (five made-up daily returns)', 'illustration, labelled as such (not data)'),
+    ('final deck: volatility spike-and-fade sketch', 'illustration, labelled as such (not data)'),
     ('citation years and pages (1986, 2009, 2017, 2020, 2024, 2026; 31(3) 307-327; 7(2) 174-196; 33(5) 2223-2273; 123(1) 137-162; 272-280)', 'paper reference list'),
     ('GARCH: 500 returns, Dec 31 of Y-1, h-step over the trading days of W', 'decisions.md C 2026-11-25 (benchmarks); config.py GARCH'),
 ]
@@ -183,7 +197,13 @@ def main():
              'paper/paper.tex and slides/slides.tex appear only as macros from slides/numbers.tex, which',
              'slides/make_numbers.py builds from results/*.csv (aggregates only). Each row: macro, current value,',
              'results file, selection, where it is used. Gains are shares of R2\'s mean squared error (x 100 for %).',
-             '', '## Result macros', '', '| Macro | Value | Source | Selection | Used in |', '|---|---|---|---|---|']
+             '', '## Rung labels', '',
+             'The paper and the slides show display labels (src/vn/labels.py, 2026-12-01, group critique) so the ladder',
+             'has no gaps; results/*.csv, config.py and macro names keep the internal codes. Relabelling of .tex files',
+             'goes through placeholders (vn.labels.relabel, slides/relabel_tex.py), so a label is never renumbered twice.',
+             '', '| Internal code | Shown as |', '|---|---|']
+    lines += [f'| {k} | {v} |' for k, v in DISPLAY.items()]
+    lines += ['', '## Result macros', '', '| Macro | Value | Source | Selection | Used in |', '|---|---|---|---|---|']
     for m, v in vals.items():
         f, sel = source(m)
         shown = 'table rows (see source)' if m.endswith('Rows') else v.replace('|', '\\|').replace('$-$', '-').replace('\\%', '%')

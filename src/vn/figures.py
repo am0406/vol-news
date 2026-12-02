@@ -12,6 +12,7 @@ import numpy as np
 SURFACE, INK, INK2, GRID = '#fcfcfb', '#0b0b0b', '#52514e', '#e4e3df'
 SERIES = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100']     # categorical slots 1-4, fixed order
 BLUE, RED, NEUTRAL = '#2a78d6', '#e34948', '#a3a29c'
+ORANGE = SERIES[1]                                         # second categorical slot (the networks)
 
 
 def _axes(figsize):
@@ -35,14 +36,14 @@ def _save(fig, path):
     return path
 
 
-def gain_by_rung(gains, labels, path, period, note=''):
+def gain_by_rung(gains, labels, path, period, note='', width=6.5):
     """Horizontal bars: pooled gain vs R2 (percent of R2's MSE) per rung, value labels at the bar ends."""
-    fig, ax = _axes((6.5, 0.45 * len(gains) + 1.2))
+    fig, ax = _axes((width, 0.45 * len(gains) + 1.2))           # a narrower figure reads larger on a slide
     y = np.arange(len(gains))[::-1]
     pct = 100 * np.asarray(gains)
     ax.barh(y, pct, height=0.55, color=BLUE)
     ax.axvline(0, color=INK2, linewidth=0.8)
-    span = max(abs(pct).max(), 0.01) * 1.45
+    span = max(abs(pct).max(), 0.01) * (1.45 if width >= 6 else 1.8)   # narrow: more room for the labels
     pad = 0.02 * span                                             # label gap, relative to the axis span
     for yi, v in zip(y, pct):
         ax.text(v + (pad if v >= 0 else -pad), yi, f'{v:+.3f}%', va='center', ha='left' if v >= 0 else 'right',
@@ -50,7 +51,8 @@ def gain_by_rung(gains, labels, path, period, note=''):
     ax.set_yticks(y, labels, color=INK)
     ax.set_xlim(-span if (pct < 0).any() else -0.05 * span, span)
     ax.set_xlabel(f'gain vs R2, % of R2 mean squared error\n(test years {period}, pooled)', color=INK2, fontsize=9)
-    ax.set_title('Out-of-sample gain over the R2 benchmark' + (f'\n{note}' if note else ''), color=INK, fontsize=11, loc='left')
+    title = 'Out-of-sample gain over the R2 benchmark' if width >= 6 else 'Gain over R2'
+    ax.set_title(title + (f'\n{note}' if note else ''), color=INK, fontsize=11, loc='left')
     return _save(fig, path)
 
 
@@ -104,11 +106,11 @@ def placebo_strip(placebo_gains, real_gain, path, rung_label='R4 (tf-idf)'):
     return _save(fig, path)
 
 
-def top_terms_chart(terms, path, fit_label, n=15):
+def top_terms_chart(terms, path, fit_label, n=15, width=8):
     """Two panels of horizontal bars: largest positive (red, higher volatility) and negative (blue)
     tf-idf coefficients of one fit (terms: top_terms output)."""
     t = terms.head(n)
-    fig, axes = plt.subplots(1, 2, figsize=(8, 0.32 * n + 1.4), facecolor=SURFACE)
+    fig, axes = plt.subplots(1, 2, figsize=(width, 0.32 * n + 1.4), facecolor=SURFACE)
     for ax, col, color, title in [(axes[0], 'negative', BLUE, 'Lower volatility next week'),
                                   (axes[1], 'positive', RED, 'Higher volatility next week')]:
         ax.set_facecolor(SURFACE)
@@ -152,4 +154,64 @@ def shock_weeks_bars(groups, real, best_placebo, n, n_placebos, period, path):
     ax.tick_params(axis='y', length=0)
     ax.legend(frameon=False, fontsize=9, ncol=2, loc='lower left', bbox_to_anchor=(0, 1.0))   # above the bars
     ax.set_title("tf-idf's gain over R2: real vs best placebo", color=INK, fontsize=12, loc='left', pad=24)
+    return _save(fig, path)
+
+
+def gain_by_year_bars(years, gains, label, path):
+    """Vertical bars: one rung's gain vs R2 (percent of R2's MSE) in each test year, axis from 0."""
+    fig, ax = _axes((5.0, 3.2))
+    ax.grid(axis='x', visible=False)
+    ax.grid(axis='y', color=GRID, linewidth=0.8)
+    pct = 100 * np.asarray(gains)
+    x = np.arange(len(years))
+    ax.bar(x, pct, width=0.6, color=BLUE)
+    for xi, v in zip(x, pct):
+        ax.text(xi, v + 0.02 * pct.max(), f'{v:+.1f}%'.replace('-', '−'), ha='center', va='bottom',
+                fontsize=10, color=INK)
+    ax.axhline(0, color=INK2, linewidth=0.8)
+    ax.set_xticks(x, [str(y) for y in years], color=INK, fontsize=10)
+    ax.set_ylim(min(0, pct.min() * 1.2), pct.max() * 1.18)
+    ax.set_ylabel('gain vs R2, % of R2 MSE', color=INK2, fontsize=9)
+    ax.set_title(f'{label}: gain over R2 by test year', color=INK, fontsize=11, loc='left')
+    return _save(fig, path)
+
+
+def _bars(ax, pct, labels, colors, d):
+    """Horizontal bars with value labels at the bar ends (d decimals), first label on top."""
+    y = np.arange(len(pct))[::-1]
+    ax.barh(y, pct, height=0.6, color=colors)
+    span = max(abs(pct).max(), 1e-9)
+    for yi, v in zip(y, pct):
+        ax.text(v + (0.02 if v >= 0 else -0.02) * span, yi, f'{v:+.{d}f}%'.replace('-', '−'),
+                va='center', ha='left' if v >= 0 else 'right', fontsize=9, color=INK)
+    ax.set_yticks(y, labels, color=INK, fontsize=9)
+    ax.tick_params(axis='y', length=0)
+    ax.axvline(0, color=INK2, linewidth=0.8)
+    lo = min(0, pct.min())
+    room = pct.max() - lo                                         # label room relative to the data range
+    ax.set_xlim(lo - (0.5 if lo < 0 else 0.05) * room, pct.max() + 0.25 * room)
+
+
+def all_models(gains, labels, is_network, path):
+    """Two panels of the same gains vs R2, side by side: left, every model on one scale (so the size
+    difference shows); right, the text models alone on a zoomed scale, the zoom factor in the panel title."""
+    pct, net = 100 * np.asarray(gains), np.asarray(is_network)
+    colors = [ORANGE if n else BLUE for n in net]
+    fig, (top, bot) = plt.subplots(1, 2, figsize=(10, 3.6), facecolor=SURFACE)
+    for ax in (top, bot):
+        ax.set_facecolor(SURFACE)
+        for side in ['top', 'right']:
+            ax.spines[side].set_visible(False)
+        for side in ['left', 'bottom']:
+            ax.spines[side].set_color(GRID)
+        ax.tick_params(colors=INK2, labelsize=8)
+        ax.grid(axis='x', color=GRID, linewidth=0.8)
+        ax.set_axisbelow(True)
+    _bars(top, pct, labels, colors, 2)
+    _bars(bot, pct[~net], [l for l, n in zip(labels, net) if not n], BLUE, 3)
+    zoom = (top.get_xlim()[1] - top.get_xlim()[0]) / (bot.get_xlim()[1] - bot.get_xlim()[0])
+    top.set_title('A. Every model, one scale\n(orange: neural networks)', color=INK, fontsize=10, loc='left')
+    bot.set_title(f'B. Text models only,\naxis zoomed about {zoom:.0f}x', color=INK, fontsize=10, loc='left')
+    for ax in (top, bot):
+        ax.set_xlabel('gain vs R2, % of R2 MSE (test years, pooled)', color=INK2, fontsize=9)
     return _save(fig, path)
