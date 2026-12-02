@@ -196,6 +196,48 @@ def cw_by_years(weekly, rung, groups):
     return pd.DataFrame(rows)
 
 
+def years_only(weekly, years, cw_rungs, dm_pairs, dm_vs_ref=()):
+    """EXPLORATORY (decisions.md Section C, 2026-12-02): each rung's n, R2_OOS and gain vs the reference
+    (column sse_R2) on the test weeks of `years` only, from a weekly_losses table (saved forecasts, no
+    refit). Tests as on the full period: Clark-West vs the reference for cw_rungs, Diebold-Mariano for
+    dm_pairs (vn.evaluate.significance) and DM vs the reference for each rung in dm_vs_ref. Long format:
+    one row per rung and test (a rung with no test has one row, test empty)."""
+    w = weekly[pd.to_datetime(weekly['week_start']).dt.year.isin(years)]
+    sse = w.groupby('rung', sort=False)[['n_firms', 'sse_R0', 'sse_R2', 'sse_model']].sum()
+    tab = pd.DataFrame({'n': sse['n_firms'], 'n_weeks': w.groupby('rung', sort=False).size(),
+                        'r2_oos': 1 - sse['sse_model'] / sse['sse_R0'],
+                        'gain_vs_r2': 1 - sse['sse_model'] / sse['sse_R2']})
+    ref = sse.iloc[0]                                     # every rung's block holds the same reference SSE
+    tab.loc['R2'] = [ref['n_firms'], tab['n_weeks'].iloc[0], 1 - ref['sse_R2'] / ref['sse_R0'], 0.0]
+    tab = tab.astype({'n': int, 'n_weeks': int})
+    sig = [significance(w, cw_rungs, dm_pairs)]
+    for m in dm_vs_ref:                                   # dm_diff_mean = weekly mean of e2_ref - e2_m
+        s = w[w['rung'] == m].set_index('week_start').sort_index()['dm_diff_mean']
+        L, t = nw_lags(len(s)), newey_west_t(s, nw_lags(len(s)))
+        row = {'test': 'DM vs R2', 'rung': m, 'lags': L, 't': t, 'p': 2 * norm.sf(abs(t))}
+        sig.append(pd.DataFrame([row]))         # lint-ok: a Python list of frames, joined by pd.concat below
+    sig = pd.concat(sig, ignore_index=True)[['rung', 'test', 'lags', 't', 'p']]
+    out = tab.rename_axis('rung').reset_index().merge(sig, on='rung', how='left')
+    return out.assign(test=out['test'].fillna(''))
+
+
+def years_table(weekly, sets, cw_rungs, nets, net_pairs):
+    """EXPLORATORY (decisions.md Section C, 2026-12-02): one row per set of test years and rung, from the
+    weekly_losses table. sets: {name: [years]}. Columns n, n_weeks, r2_oos, gain_vs_r2, then t and p of
+    each test, named after it: Clark-West vs R2 for cw_rungs (cw_vs_r2_*), Diebold-Mariano vs R2 for nets
+    (dm_vs_r2_*) and for each (a, b) in net_pairs, b against a (e.g. dm_vs_r10b_*)."""
+    out = []
+    for name, years in sets.items():
+        x = years_only(weekly, years, cw_rungs, net_pairs, dm_vs_ref=nets)
+        wide = x.drop_duplicates('rung').set_index('rung')[['n', 'n_weeks', 'r2_oos', 'gain_vs_r2']]
+        for test in [t for t in x['test'].unique() if t]:
+            col = test.lower().replace(' ', '_')               # 'DM vs R10b' -> dm_vs_r10b
+            s = x[x['test'] == test].set_index('rung')
+            wide[f'{col}_t'], wide[f'{col}_p'] = s['t'], s['p']
+        out.append(wide.reset_index().assign(set=name, years=', '.join(map(str, years))))
+    return pd.concat(out, ignore_index=True)
+
+
 def subsample_masks(table, panel, year_subsamples):
     """The pre-specified subsamples (decisions.md) as boolean masks on the evaluation table's rows.
     year_subsamples: config SUBSAMPLE_YEARS ({name: {'only': [years]} or {'exclude': [years]}})."""
