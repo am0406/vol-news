@@ -68,6 +68,7 @@ SOURCES = {
     'RfourShockA': (SHOCK, "(a), R4, gain_vs_r2"), 'RfourShockB': (SHOCK, "(b), R4, gain_vs_r2"),
     'RfourShockTA': (SHOCK, "(a), R4, cw_t"), 'RfourShockTB': (SHOCK, "(b), R4, cw_t"),
     'RsixShockA': (SHOCK, "(a), R6, gain_vs_r2"), 'RsixShockB': (SHOCK, "(b), R6, gain_vs_r2"),
+    'RtenBShockA': (SHOCK, "(a), R10b, gain_vs_r2"), 'RtenBShockB': (SHOCK, "(b), R10b, gain_vs_r2"),
     'ShockMDGLoA': (SHOCK, "(a), R4, min of the min_gain_80 power columns"),
     'ShockMDGHiA': (SHOCK, "(a), R4, max of the min_gain_80 power columns"),
     'ShockMDGLoB': (SHOCK, "(b), R4, min of the min_gain_80 power columns"),

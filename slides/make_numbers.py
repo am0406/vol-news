@@ -86,6 +86,7 @@ def macros():
         out[f'RfourShock{key}'] = pct(sh.loc[(name, 'R4'), 'gain_vs_r2'], 2)
         out[f'RfourShockT{key}'] = num(sh.loc[(name, 'R4'), 'cw_t'], 2)
         out[f'RsixShock{key}'] = pct(sh.loc[(name, 'R6'), 'gain_vs_r2'], 2)
+        out[f'RtenBShock{key}'] = pct(sh.loc[(name, 'R10b'), 'gain_vs_r2'], 1)
         mdg = sh.loc[(name, 'R4')].filter(like='min_gain_80')
         out[f'ShockMDGLo{key}'] = pct(mdg.min(), 2, sign=False)
         out[f'ShockMDGHi{key}'] = pct(mdg.max(), 2, sign=False)

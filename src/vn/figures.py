@@ -125,3 +125,31 @@ def top_terms_chart(terms, path, fit_label, n=15):
         ax.set_xlabel('ridge coefficient (stemmed tf-idf term)', color=INK2, fontsize=8)
     fig.suptitle(f'Top tf-idf terms, R4 fit for {fit_label}', color=INK, fontsize=11, x=0.02, ha='left')
     return _save(fig, path)
+
+
+def shock_weeks_bars(groups, real, best_placebo, n, n_placebos, period, path):
+    """Paired horizontal bars per subset of weeks: the real tf-idf gain vs R2 (blue) next to the best of its
+    placebo permutations (gray), with value labels at the bar ends and n under each subset's name.
+    groups: subset names; real, best_placebo: gains as shares of R2's MSE; n: firm-weeks per subset."""
+    fig, ax = _axes((5.0, 3.4))
+    y = np.arange(len(groups))[::-1].astype(float)
+    real_pct, plac_pct = 100 * np.asarray(real), 100 * np.asarray(best_placebo)
+    h = 0.34
+    ax.barh(y + h / 2 + 0.01, real_pct, height=h, color=BLUE, label='real tf-idf (R4)')
+    ax.barh(y - h / 2 - 0.01, plac_pct, height=h, color=NEUTRAL, label=f'best of {n_placebos} placebos')
+    lo, hi = min(plac_pct.min(), real_pct.min(), 0), max(plac_pct.max(), real_pct.max())
+    pad = 0.02 * (hi - lo)
+    for yy, vals in [(y + h / 2 + 0.01, real_pct), (y - h / 2 - 0.01, plac_pct)]:
+        for yi, v in zip(yy, vals):
+            d = 3 if abs(v) < 0.1 else 2                          # same decimals as the slide macros
+            ax.text(v + (pad if v >= 0 else -pad), yi, f'{v:+.{d}f}%'.replace('-', '\u2212'), va='center',
+                    ha='left' if v >= 0 else 'right', fontsize=10, color=INK)
+    ax.axvline(0, color=INK2, linewidth=0.8)
+    ax.set_yticks(y, [f'{g}\nn = {k:,}' for g, k in zip(groups, n)], color=INK, fontsize=10)
+    ax.set_xlim(lo - 0.5 * (hi - lo), hi + 0.3 * (hi - lo))   # room for the value labels
+    ax.tick_params(axis='x', labelsize=9)
+    ax.set_xlabel(f'gain vs R2, % of R2 mean squared error\n(test years {period})', color=INK2, fontsize=9)
+    ax.tick_params(axis='y', length=0)
+    ax.legend(frameon=False, fontsize=9, ncol=2, loc='lower left', bbox_to_anchor=(0, 1.0))   # above the bars
+    ax.set_title("tf-idf's gain over R2: real vs best placebo", color=INK, fontsize=12, loc='left', pad=24)
+    return _save(fig, path)

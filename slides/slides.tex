@@ -1,4 +1,4 @@
-% 20-minute talk, 11 slides. Every number comes from numbers.tex (slides/make_numbers.py, built from
+% 20-minute talk, 12 slides. Every number comes from numbers.tex (slides/make_numbers.py, built from
 % results/*.csv). Speaker notes are in \note{};
 % to print them, add \setbeameroption{show notes on second screen=right} below.
 \documentclass[11pt,aspectratio=169]{beamer}
@@ -16,7 +16,7 @@
 
 \title{Can financial news improve short-horizon stock volatility forecasts?}
 \subtitle{BUSN 35137 final project}
-\author{Aabir}
+\author{Aabir Mukherjee, Alan Rodal, Jashith Sachdeva, Julien L'Her}
 \date{December 2026}
 
 \begin{document}
@@ -33,14 +33,18 @@ plus news volume. The answer will be: text adds very little, and a flexible benc
 \end{frame}
 
 % 2 ------------------------------------------------------------------------------------------------
-\begin{frame}{Why it is hard}
+\begin{frame}{Why this question}
 \begin{itemize}
-\item Volatility is persistent: past volatility, VIX and earnings dates already explain a lot.
-\item Text has to add \emph{on top} of that, and on top of how much news there is.
-\item News and pretrained language models make look-ahead easy to get wrong.
+\item Volatility is what risk is made of: it drives risk limits, position sizing and option prices.
+\item Unlike returns, volatility is predictable: it clusters, then fades back to normal (HAR, GARCH).
+\item Next week is when last week's shock still echoes: news should tell whether it's over or ongoing,
+      which past volatility can't.
+\item The bar is high: a strong benchmark, and LLMs make look-ahead easy to get wrong.
 \end{itemize}
-\note{Three reasons. The benchmark is strong, news volume is itself informative, and with text or
-LLMs it is easy to let future information in. Much of the project is about not doing that.}
+\note{Why one week: it is the horizon at which news is still fresh and last week's shock still echoes.
+Regulatory risk horizons are days (10-day VaR), and HAR builds volatility from daily, weekly and monthly
+components (Corsi 2009). Earlier text-and-volatility work is long-horizon: Kogan et al.\ (2009) forecast
+annual volatility from 10-K filings, and Manela and Moreira (2017) work at the market level.}
 \end{frame}
 
 % 3 ------------------------------------------------------------------------------------------------
@@ -79,7 +83,7 @@ benchmark is never penalized; the text model only explains what R2 misses.}
 \item Masking audit: short and fused names added after an audit; leftover own-firm name headlines \LeftoverBefore{} $\to$ \LeftoverAfter{}.
 \end{itemize}
 \note{The placebo keeps each firm's vocabulary and breaks the timing, so it nets out identity effects.
-The power check says the small gains below are measured, not missed.}
+The power check says how small a gain the test can detect.}
 \end{frame}
 
 % 6 ------------------------------------------------------------------------------------------------
@@ -103,14 +107,14 @@ disappears.}
 \begin{itemize}\small
 \item Gain over R2: \RfourGain{} of squared error, Clark-West $t$ = \RfourT.
 \item Within-firm placebos: \PlaceboRankGain{} of \PlaceboTotal{} on gain, \PlaceboRankT{} of \PlaceboTotal{} on $t$.
-\item Statistically significant but economically tiny; weak evidence for a timely-news part.
+\item Nominally significant but economically tiny; weak evidence for a timely-news part.
 \item Before the masking fix: \RfourGainPre{} ($t$ \RfourTPre), \PlaceboRankGainPre{} of \PlaceboTotal.
 \item Dictionary (R3): \RthreeGain.
 \end{itemize}
 \column{0.52\textwidth}
 \includegraphics[width=\linewidth]{placebo_R4.png}
 \end{columns}
-\note{tf-idf adds a statistically significant but economically tiny gain over R2. Against \PlaceboN{}
+\note{tf-idf adds a nominally significant but economically tiny gain over R2. Against \PlaceboN{}
 within-firm placebos it ranks \PlaceboRankGainOrd{} on gain but \PlaceboRankTOrd{} on the t, so the evidence for a timely-news
 component is weak; much of the signal reflects each firm's usual vocabulary.}
 \end{frame}
@@ -129,9 +133,13 @@ component is weak; much of the signal reflects each firm's usual vocabulary.}
 \column{0.55\textwidth}
 \includegraphics[width=\linewidth]{gain_by_rung.png}
 \end{columns}
+\medskip
+\centerline{\textbf{Even a model that may have read about these events adds nothing.}}
 \note{The text rungs alone, on their own scale (the networks are on the next slide). Embeddings shrink to the benchmark in the 2019--2022 fits. claude-haiku-5-5 (prompt v2, thinking off) labelled all \LlmFirmWeeks{} news firm-weeks for \LlmFullSpend; the labels add nothing
 over R2, rank \RsevenPlaceboRankOrd{} of \PlaceboTotal{} against placebos, and do not help the stacked model or the network.
-The names-shown run R7u was pre-registered to run only if R7 gained, so it was not run.}
+The names-shown run R7u was pre-registered to run only if R7 gained, so it was not run.
+claude-haiku-5-5 was trained on text through mid-2026, so the whole sample lies inside its training data. A
+pre/post-cutoff test was not possible because CRSP daily data end in 2024.}
 \end{frame}
 
 % 9 ------------------------------------------------------------------------------------------------
@@ -151,22 +159,41 @@ text. Adding embeddings to the network hurts it.}
 \end{frame}
 
 % 10 -----------------------------------------------------------------------------------------------
-\begin{frame}{Robustness and an exploratory look}
+\begin{frame}{After a big drop, the words start to matter}
+\begin{columns}
+\column{0.45\textwidth}
+\begin{itemize}\small
+\item All weeks: tf-idf gains \RfourGain{} ($t$~\RfourT), placebo rank \PlaceboRankGain{} of \PlaceboTotal; $n$~=~\NTest.
+\item After a big drop (prior-week return in the bottom 5\%): \RfourShockA{} ($t$~\RfourShockTA), rank \ShockPlaceboRankGainA{} of \PlaceboTotal; $n$~=~\ShockNA.
+\item After a big move (top 5\% absolute return): \RfourShockB{} ($t$~\RfourShockTB), rank \ShockPlaceboRankGainB{} of \PlaceboTotal; $n$~=~\ShockNB.
+\end{itemize}
+\column{0.55\textwidth}
+\includegraphics[width=\linewidth]{shock_weeks.png}
+\end{columns}
+\medskip
+\centerline{\small\emph{Exploratory: decided after the main results; needs a fresh, pre-specified test.}}
+\note{The intuition: after a big move, past volatility says only that a shock happened; the headlines can
+tell whether it is over or ongoing. Gains are a share of R2's squared error in those weeks. Caveats: these
+subsets were chosen after the main results, so they are post hoc. After a big move the best placebo comes close
+(\ShockPlaceboMaxB{} against \RfourShockB, $t$ \ShockPlaceboMaxTB{} against \RfourShockTB). And the network
+without text (R10b) gains far more in the same weeks: \RtenBShockA{} and \RtenBShockB.}
+\end{frame}
+
+% 11 -----------------------------------------------------------------------------------------------
+\begin{frame}{Robustness}
 \begin{columns}
 \column{0.5\textwidth}
 \begin{itemize}\small
 \item tf-idf by subsample: earnings weeks \RfourEarn, 2020 \RfourTwentyTwenty, excluding 2020 \RfourExTwenty.
-\item Exploratory (post hoc): after a prior-week return in the bottom 5\%, tf-idf gains \RfourShockA{} ($t$ \RfourShockTA); top 5\% absolute: \RfourShockB{} ($t$ \RfourShockTB). Against the same \PlaceboN{} placebos it ranks \ShockPlaceboRankGainA{} and \ShockPlaceboRankGainB{} of \PlaceboTotal{} on gain.
 \item Leverage effect: slope on a negative weekly return \NegSlopeEarly{} (2019--2022 fits), \NegSlopeLast{} (2023).
 \end{itemize}
 \column{0.5\textwidth}
 \includegraphics[width=\linewidth]{gain_by_year.png}
 \end{columns}
-\note{Text helps least exactly when volatility news matters most: earnings weeks and 2020. The shock
-weeks were chosen after seeing the main results, so they are exploratory and not a headline.}
+\note{Text helps least in earnings weeks and in 2020, where one would most expect news to matter.}
 \end{frame}
 
-% 11 -----------------------------------------------------------------------------------------------
+% 12 -----------------------------------------------------------------------------------------------
 \begin{frame}{Takeaways and limitations}
 \begin{itemize}
 \item With a strong benchmark, what headlines say adds little; how much news there is adds nothing.
