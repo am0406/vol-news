@@ -13,7 +13,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'src'))
 from vn.labels import DISPLAY
 DOCS = {'paper': os.path.join(ROOT, 'paper', 'paper.tex'), 'slides': os.path.join(ROOT, 'slides', 'slides.tex'),
-        'final deck': os.path.join(ROOT, 'slides', 'final.tex')}
+        'final deck': os.path.join(ROOT, 'slides', 'final.tex'),
+        'presentation': os.path.join(ROOT, 'slides', 'presentation.tex')}
 OUT = os.path.join(ROOT, 'notes', 'writeup_number_map.md')
 
 POOLED = "metrics.csv, period == 'pooled'"
@@ -156,7 +157,7 @@ CONSTANTS = [
     ('shock weeks: bottom 5% / top 5% of the week', 'decisions.md C 2026-11-24 (exploratory shock weeks); config.py SHOCK_WEEKS'),
     ('LLM: 13 event types, 200-firm-week probe, $100 cap, claude-haiku-5-5', 'notes/llm_prompt_v1.md; notes/llm_probe_v1.md; decisions.md B "LLM design"'),
     ('2019-2022 fits vs 2023 fit (MiniLM, leverage slope)', 'test years, config.py TEST_YEARS; MiniLM: p5_minilm_cutoff.csv'),
-    ('slides: 20-minute talk, 11 slides (slides.tex); 23 slides plus 5 appendix slides, 4 speakers (final.tex)', 'presentation format (not a result)'),
+    ('slides: 20-minute talk, 11 slides (slides.tex); 23 + 5 appendix (final.tex, not used); 24 + 6 appendix (presentation.tex)', 'presentation format (not a result)'),
     ('final deck: 18 LLM features (13 event dummies, uncertainty, tone, abs(tone), material, pending)', 'notes/llm_prompt_v2.md "Features"'),
     ('final deck: LLM pilot on 1,000 firm-weeks from 2010-2018, two settings (H0, H1)', 'decisions.md B "LLM design"; p7_llm_pilot.csv h0_n, h1_n'),
     ('final deck: up to 30,000 tf-idf terms', 'decisions.md B "Text blocks"; config.py TFIDF max_features'),

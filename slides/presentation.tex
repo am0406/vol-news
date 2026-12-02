@@ -1,0 +1,806 @@
+% presentation.tex: the presentation deck (2026-12-01). Alan's alanv2.tex with the group's chosen additions from
+% final.tex, all in alanv2's formatting (palette, fonts, act labels, cards, footer). Every result number is a macro
+% from numbers.tex (make_numbers.py, built from results/*.csv). Rung labels are the display codes of
+% src/vn/labels.py (R10b is shown as R8, and so on; mapping in notes/writeup_number_map.md).
+% Build (from slides/): pdflatex presentation.tex, twice (progress bar); speaker notes: pdflatex presentation_notes.tex.
+% Editable PowerPoint copy: .venv/bin/python slides/make_pptx.py (from the repo root) -> presentation.pptx.
+\documentclass[10pt,aspectratio=169]{beamer}
+\ifdefined\notesmode \setbeameroption{show only notes} \fi   % presentation_notes.tex defines \notesmode
+\usepackage[T1]{fontenc}
+\usepackage{iftex}
+\ifPDFTeX
+  \usepackage[scaled=0.95]{helvet}
+\else                                    % XeLaTeX: the build make_pptx.py converts to PowerPoint
+  \usepackage{fontspec}
+  \setsansfont{Arial}[Scale=0.95]         % a font every machine has (same scale as helvet), so the PPTX boxes fit
+\fi
+\usepackage{booktabs}
+\usepackage{array}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}   % left-aligned paragraph column
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,decorations.pathreplacing,shapes.misc}
+\usepackage[most]{tcolorbox}
+\graphicspath{{../results/figures/}}
+\hyphenpenalty=10000 \exhyphenpenalty=10000
+\input{numbers.tex}
+
+% ---------- palette (matches the paper's figures) ----------
+\definecolor{bg}{HTML}{FCFCFB}
+\definecolor{ink}{HTML}{14213D}
+\definecolor{ink2}{HTML}{52514E}
+\definecolor{rule}{HTML}{E4E3DF}
+\definecolor{accent}{HTML}{EB6834}
+\definecolor{blue}{HTML}{2A78D6}
+\definecolor{green}{HTML}{1BAF7A}
+\definecolor{gold}{HTML}{EDA100}
+\definecolor{red}{HTML}{E34948}
+\definecolor{soft}{HTML}{F1F0EC}
+
+% ---------- theme ----------
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{background canvas}{bg=bg}
+\setbeamercolor{normal text}{fg=ink}
+\setbeamercolor{alerted text}{fg=accent}
+\setbeamercolor{structure}{fg=blue}
+\setbeamercolor{itemize item}{fg=accent}
+\setbeamercolor{itemize subitem}{fg=ink2}
+\setbeamertemplate{itemize item}{\raisebox{0.15ex}{\tikz\fill[accent] (0,0) rectangle (0.14,0.14);}}
+\setbeamertemplate{itemize subitem}{\textendash}
+\setlength{\leftmargini}{1.2em}
+
+% notes pages (presentation_notes.pdf): the slide at half size, its notes below
+\setbeamertemplate{note page}{\vspace{3mm}\begin{center}\fbox{\insertslideintonotes{0.5}}\end{center}
+  \vspace{2mm}\begin{minipage}{\linewidth}\small\insertnote\end{minipage}}
+
+% "act" label shown above each frame title, set once per part of the talk
+\newcommand{\kickertext}{}
+\newcommand{\act}[1]{\renewcommand{\kickertext}{#1}}
+
+\setbeamertemplate{frametitle}{%
+  \vspace*{0.22cm}%
+  {\tiny\bfseries\color{accent}\MakeUppercase{\kickertext}}\par\vspace{0.02cm}%
+  {\large\bfseries\color{ink}\insertframetitle}\par\vspace{0.06cm}%
+  {\color{rule}\rule{\textwidth}{0.6pt}}\par\vspace{-0.1cm}%
+}
+
+% footer: progress bar, short title, frame number
+\setbeamertemplate{footline}{%
+  \begin{tikzpicture}[remember picture,overlay]
+    \fill[rule] (current page.south west) rectangle ([yshift=0.07cm]current page.south east);
+    \pgfmathsetmacro{\progress}{\insertframenumber/max(\inserttotalframenumber,1)}
+    \fill[accent] (current page.south west) rectangle
+      ([yshift=0.07cm,xshift=\progress\paperwidth]current page.south west);
+    \node[anchor=south west,font=\tiny,text=ink2] at ([xshift=0.4cm,yshift=0.15cm]current page.south west)
+      {News \& volatility \quad|\quad BUSN 35137};
+    \node[anchor=south east,font=\tiny\bfseries,text=ink2] at ([xshift=-0.4cm,yshift=0.15cm]current page.south east)
+      {\insertframenumber};
+  \end{tikzpicture}}
+
+\tikzset{rung/.style={draw=none,fill=#1,text=white,rounded corners=1.5mm,minimum width=2.0cm,align=center,inner sep=1.4mm},
+  base/.style={fill=#1,text=white,rounded corners=1.5mm,align=center,inner sep=1.6mm}}
+% ---------- building blocks ----------
+% big-number card: \statcard{width}{color}{number}{label}
+\newcommand{\statcard}[4]{%
+  \begin{tcolorbox}[enhanced,width=#1,colback=white,colframe=rule,boxrule=0.5pt,arc=2mm,
+    borderline west={3pt}{0pt}{#2},left=2.5mm,right=2mm,top=1mm,bottom=1mm,before skip=1mm,after skip=1mm]
+    {\Large\bfseries\color{#2}#3}\par\vspace{0.2mm}{\scriptsize\color{ink2}\raggedright #4\par}
+  \end{tcolorbox}}
+% text card with a heading: \infocard{color}{heading}{body}
+\newcommand{\infocard}[3]{%
+  \begin{tcolorbox}[enhanced,colback=white,colframe=rule,boxrule=0.5pt,arc=2mm,
+    borderline north={3pt}{0pt}{#1},left=2mm,right=2mm,top=1.5mm,bottom=1.5mm,
+    before skip=1mm,after skip=1.5mm,fontupper=\footnotesize\raggedright]
+    {\bfseries\color{#1}#2}\par\vspace{1mm}#3
+  \end{tcolorbox}}
+% one-line takeaway banner at the bottom of a slide
+\newcommand{\takeaway}[1]{%
+  \begin{tcolorbox}[enhanced,colback=ink,colframe=ink,arc=1.5mm,left=3mm,right=3mm,top=1.2mm,bottom=1.2mm,
+    before skip=1mm,after skip=0mm,fontupper=\footnotesize\color{white}]
+    {\bfseries\color{accent}$\rightarrow$}\enspace #1
+  \end{tcolorbox}}
+\newcommand{\badge}[2]{\tikz[baseline=(b.base)]\node[fill=#1,text=white,font=\scriptsize\bfseries,
+  rounded corners=1mm,inner sep=1.6mm](b){#2};}
+
+\title{Can financial news improve short-horizon stock volatility forecasts?}
+\author{Aabir Mukherjee, Alan Rodal, Jashith Sachdeva, Julien L'Her}
+\date{BUSN 35137 \enspace|\enspace December 2026}
+
+\begin{document}
+
+% ===================================================================== title
+{\setbeamertemplate{footline}{}
+\setbeamercolor{background canvas}{bg=ink}
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[accent] ([xshift=1.1cm,yshift=-1.6cm]current page.north west) rectangle ++(1.6cm,0.12cm);
+  \node[anchor=north west,text width=12.5cm,align=left,font=\fontsize{22}{27}\selectfont\bfseries,text=white]
+    at ([xshift=1.05cm,yshift=-1.9cm]current page.north west)
+    {Can financial news improve short-horizon stock volatility forecasts?};
+  \node[anchor=north west,text width=12cm,font=\normalsize,text=white!75!ink]
+    at ([xshift=1.1cm,yshift=-4.75cm]current page.north west)
+    {Does what the headlines \emph{say} about a firm predict its volatility next week,
+     beyond a strong benchmark and beyond how \emph{much} news there is?};
+  \node[anchor=south west,font=\small,text=white!80!ink,align=left]
+    at ([xshift=1.1cm,yshift=0.9cm]current page.south west)
+    {\textcolor{white}{Aabir Mukherjee \enspace Alan Rodal \enspace Jashith Sachdeva \enspace Julien L'Her}\\[1mm]
+     BUSN 35137 final project \enspace|\enspace December 2026};
+  % faint volatility trace as decoration
+  \draw[accent!70,line width=1pt,opacity=0.55]
+    ([xshift=10.6cm,yshift=1.2cm]current page.south west)
+    -- ++(0.3,0.1) -- ++(0.3,-0.2) -- ++(0.3,0.15) -- ++(0.3,-0.1) -- ++(0.2,1.3) -- ++(0.2,-1.0)
+    -- ++(0.25,0.6) -- ++(0.25,-0.5) -- ++(0.3,0.3) -- ++(0.3,-0.25) -- ++(0.3,0.1) -- ++(0.3,-0.05);
+\end{tikzpicture}
+\note{One question: next week's volatility for S\&P 500 firms. The bar is deliberately high. Preview of
+the answer: in normal weeks text adds almost nothing because the news is already in the prices; the one
+place it helps is right after a big shock; and the biggest gain comes from a flexible model on the
+standard features.}
+\end{frame}
+}
+
+% ===================================================================== overview (new)
+\act{The question}
+\begin{frame}{Our project in one slide}
+\vspace{1mm}
+{\small\textbf{What:} forecast each S\&P 500 firm's stock volatility \emph{next week}, and test whether what the news
+\emph{says} improves that forecast beyond a strong benchmark and beyond how \emph{much} news there is.}
+\par\vspace{3mm}
+{\small\bfseries How we did it}\par\vspace{2mm}
+\begin{tikzpicture}[font=\scriptsize,
+  stepbox/.style={draw=rule,fill=white,rounded corners=2mm,text width=2.25cm,minimum height=2.5cm,align=left,inner sep=2mm,anchor=north west}]
+  \foreach \col/\x/\head/\body [count=\i] in {
+      blue/0/Build the data/{\NFirmWeeks{} firm-weeks, \SampleFirst--\SampleLast; \NHeadlinesM{} million headlines; firm names masked},
+      ink/2.82/A strong benchmark/{R1: past volatility, VIX, earnings dates, size, industry; R2 adds news volume},
+      gold/5.64/Read the news four ways/{word counts, tf-idf, embeddings, an LLM (R3--R6), and all combined (R7)},
+      green/8.46/Test it fairly/{walk-forward on 2019--2023, a look-ahead test, within-firm placebos},
+      accent/11.28/Extend it/{a neural network (R8--R10) and the weeks after a big shock}} {
+    \node[stepbox] (s\i) at (\x,0) {{\bfseries\color{\col}\i.\ \head}\\[1.5mm]\body};
+  }
+  \foreach \i/\j in {1/2,2/3,3/4,4/5} \draw[-{Stealth[length=2mm]},accent,line width=1pt] (s\i.east) -- (s\j.west);
+\end{tikzpicture}
+\par\vspace{3mm}
+\takeaway{Preview: text adds \RfourGain{} of the benchmark's error at best; a neural network on the same facts adds \RtenBGain.}
+\note{The whole project on one slide. We build a weekly panel of S\&P 500 firms and their headlines, set a strong
+benchmark, and then ask whether four increasingly sophisticated ways of reading the news improve it, under a test
+designed so that nothing from the future can leak in. Two extensions: a flexible model, and the weeks right after a
+shock.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Why this is hard}
+\vspace{2mm}
+\begin{columns}[T]
+\column{0.32\textwidth}
+\infocard{blue}{1. Volatility is persistent}{A stock that was jumpy last week will probably be jumpy
+next week. Past volatility, the VIX and the earnings calendar already explain a lot.}
+\column{0.32\textwidth}
+\infocard{gold}{2. News volume is informative}{Lots of headlines means something is happening. Text
+has to beat \emph{how much} news there is, not just the benchmark.}
+\column{0.32\textwidth}
+\infocard{red}{3. Look-ahead is easy}{Pretrained language models have read the future. A model that
+sees ``Apple, 2020'' may simply remember what happened next.}
+\end{columns}
+\vspace{4mm}
+\takeaway{So the bar is high, and much of the project is about clearing it \emph{honestly}.}
+\note{Three reasons the question is hard. Keep this quick: about one minute.}
+\end{frame}
+
+% =====================================================================
+\act{Setup}
+\begin{frame}{Data}
+\begin{columns}[T]
+\column{0.6\textwidth}
+\begin{itemize}\small\setlength{\itemsep}{1.6mm}
+\item \textbf{Sources:} CRSP via WRDS (daily returns, prices, shares, volume); RavenPack Dow Jones headlines via
+      WRDS; IBES and Compustat earnings dates; VIX from FRED.
+\item \textbf{Why S\&P 500, \SampleFirst--\SampleLast:} large firms with dense news, point-in-time membership,
+      14 years including 2020 and 2022.
+\item \textbf{Why so much data} (\NFirmWeeks{} firm-weeks, \NHeadlinesM{} million headlines): the effects are small,
+      text models have up to 30,000 word features, and the network needs many examples.
+\item \textbf{Why log realized volatility:} volatility is skewed (a few very jumpy weeks); logs make errors comparable
+      across calm and jumpy firms; standard in HAR work.
+\end{itemize}
+\column{0.36\textwidth}
+\infocard{blue}{The target, worked (made-up returns)}{
+Daily returns Mon--Fri (\%): +1.0, \textminus2.0, +0.5, +1.5, \textminus1.0\par\vspace{1mm}
+Mean of squares: (1 + 4 + 0.25 + 2.25 + 1) / 5 = 1.70\par\vspace{1mm}
+Realized volatility: \textsurd1.70 = 1.30\% a day\par\vspace{1mm}
+Target: y = log(0.0130) = \textminus4.34}
+\end{columns}
+\note{All the licensed data stays on our machine; the repository holds aggregates only. About \FirmsPerWeek{} firms
+a week, and the last five years, \NTest{} firm-weeks, are the test sample. The worked example is the exact target
+formula: the square root of the mean squared daily return in the week, then the log.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Keeping the test fair}
+\vspace{1mm}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\infocard{blue}{Timing}{Only what was known by Sunday night: news from the 7 days before Monday 00:00, prices
+through Friday.}
+\infocard{gold}{Masking}{\textcolor{red}{\textbf{Micron}} shares jump after \textcolor{red}{\textbf{FY2019}} guidance
+beat, \textcolor{red}{\textbf{Nov.\ 23}}\par\vspace{0.5mm}
+$\downarrow$\par\vspace{0.5mm}
+\textcolor{blue}{\textbf{[FIRM]}} shares jump after \textcolor{blue}{\textbf{[YEAR]}} guidance beat,
+\textcolor{blue}{\textbf{[DATE]}}\par\vspace{0.5mm}{\scriptsize\color{ink2}(illustrative headline; details in A4)}}
+\column{0.48\textwidth}
+\infocard{green}{Design locked first}{Every choice was fixed and tagged in git before any model was fit; later changes
+are logged with a reason.}
+\infocard{red}{Look-ahead test}{Scramble everything after a cutoff and rerun: nothing dated before it may move.
+Max change: \textbf{0}, for every model.}
+\end{columns}
+\note{Four guards against fooling ourselves. Masking stops a model recognizing the firm or the date, so it can't
+recall what happened next. The look-ahead test is mechanical: we scramble the future, rerun the whole pipeline, and
+check that no earlier forecast changes at all.}
+\end{frame}
+
+% =====================================================================
+\act{Method}
+\begin{frame}{The ladder: one base, smarter and smarter readings of the news}
+\begin{center}
+\begin{tikzpicture}[font=\scriptsize]
+  % base layers
+  \node[base=ink,minimum width=11.7cm,minimum height=0.75cm] (r1) at (5.6,0)
+    {\textbf{R1 benchmark (OLS)}: past volatility (week / month / year), returns, size, turnover, industry, VIX, earnings dates};
+  \node[base=ink2,minimum width=11.7cm,minimum height=0.6cm] (r2) at (5.6,0.75)
+    {\textbf{R2 = R1 + news volume}\quad the reference every text model must beat};
+  % text rungs, rising with sophistication
+  \node[rung=blue!55,minimum height=0.75cm,anchor=south] (r3) at (0.95,1.15) {\textbf{R3} Dictionary\\word lists};
+  \node[rung=blue!70,minimum height=1.0cm,anchor=south] (r4) at (3.25,1.15) {\textbf{R4} tf-idf\\learned words};
+  \node[rung=blue!85,minimum height=1.25cm,anchor=south] (r5) at (5.55,1.15) {\textbf{R5} Embeddings\\meaning};
+  \node[rung=blue,minimum height=1.5cm,anchor=south] (r6) at (7.85,1.15) {\textbf{R6} LLM labels\\human-like reading};
+  \node[rung=accent,minimum height=1.75cm,anchor=south] (r7) at (10.15,1.15) {\textbf{R7} All text\\stacked together};
+  \node[fill=accent,text=white,font=\tiny\bfseries,rounded corners=0.8mm,inner sep=1mm,anchor=south] (q1) at ([yshift=0.5mm]r4.north) {Q1};
+  \node[fill=accent,text=white,font=\tiny\bfseries,rounded corners=0.8mm,inner sep=1mm,anchor=south] (q2) at ([yshift=0.5mm]r6.north) {Q2};
+  \draw[{Stealth[length=1.8mm]}-{Stealth[length=1.8mm]},accent,line width=0.8pt,dashed]
+    (q1.north) to[out=50,in=130] node[above,font=\tiny\bfseries,text=accent]{Q3: head to head} (q2.north);
+  % yardstick
+  \node[text=ink2,align=right,anchor=north east] at (11.45,-0.42)
+    {\textbf{R0} yardstick: each firm's own historical average};
+\end{tikzpicture}
+\end{center}
+\vspace{-4mm}
+\takeaway{Each text rung = \textbf{R2 + its own text block}, all facing the same baseline.}
+\note{Off the ladder: a neural network without text (R8) and with text (R9, R10). R3 to R6 are four ways of turning
+a week's headlines into numbers, from simple word counts to an LLM; R7 asks whether the readings add up. The next
+slide explains each one.}
+\end{frame}
+
+% ===================================================================== readers in detail (new)
+\begin{frame}{The four readers, in more detail}
+\vspace{-4mm}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\infocard{blue!55}{R3 \enspace Word counts (dictionary)}{\scriptsize \textbf{What:} the Loughran-McDonald finance word lists.\par
+\textbf{How we used it:} the share of the week's headline words that are negative, and the share that signal
+uncertainty: two numbers per firm-week.}
+\infocard{blue!85}{R5 \enspace Sentence embeddings}{\scriptsize \textbf{What:} a pretrained sentence model (MiniLM) turns each
+headline into 384 numbers that encode its meaning, so ``shares plunge'' sits near ``stock tumbles''.\par
+\textbf{How we used it:} the average over the week's headlines; nothing is fit on our data except the ridge.}
+\column{0.48\textwidth}
+\infocard{blue!70}{R4 \enspace tf-idf}{\scriptsize \textbf{What:} each word's weight is how often it appears in this firm-week
+(tf = 1 + log count) times how rare it is across all firm-weeks (idf = log N / (1 + df)),
+so distinctive words count most.\par
+\textbf{How we used it:} words and two-word phrases, stemmed, negations kept; up to 30,000 terms, vocabulary fit on
+2010--2018 only; the ridge picks the weights (elastic net, R4-EN, as a check).}
+\infocard{blue}{R6 \enspace LLM labels}{\scriptsize \textbf{What:} Claude Haiku reads up to 40 masked headlines and fills a fixed
+form.\par
+\textbf{How we used it:} 13 event types, uncertainty (0--4), tone (\textminus2 to +2), materiality (0--2) and whether an
+outcome is pending: 18 features.}
+\end{columns}
+\vspace{-3mm}
+\takeaway{Every reader turns headlines into numbers; the same ridge on R2's errors decides how much they count.}
+\note{Walk through tf-idf slowly: it is the workhorse. A word that appears in every headline, like ``shares'', gets
+an idf near zero; a rare word like ``halt'' gets a large one. All readers see only masked headlines, and all of them
+feed the same residual ridge regression, so the comparison between them is like for like.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Three questions, fixed before any model was fit}
+\vspace{1mm}
+\begin{columns}[T]
+\column{0.32\textwidth}
+\infocard{blue}{Q1 \enspace Does classic text help?}{\textbf{R4 (tf-idf) vs R2.}\par\vspace{1mm}
+Does a standard machine-learning reading of the headlines beat the benchmark plus news volume?\par\vspace{1mm}
+{\scriptsize\color{ink2}Test: Clark-West (R4 contains R2)}}
+\column{0.32\textwidth}
+\infocard{accent}{Q2 \enspace Does LLM reading help?}{\textbf{R6 (LLM labels) vs R2.}\par\vspace{1mm}
+Does an LLM reading each week's headlines, like an analyst would, beat the same baseline?\par\vspace{1mm}
+{\scriptsize\color{ink2}Test: Clark-West (R6 contains R2)}}
+\column{0.32\textwidth}
+\infocard{green}{Q3 \enspace Which reading is better?}{\textbf{R6 vs R4.}\par\vspace{1mm}
+Head to head: is the expensive new method better than the classic one?\par\vspace{1mm}
+{\scriptsize\color{ink2}Test: Diebold-Mariano (neither contains the other)}}
+\end{columns}
+\vspace{3mm}
+\takeaway{These three are our headline results. They were locked with the design before any fit, so we
+couldn't pick the flattering ones afterwards. Everything else is supporting evidence.}
+\note{Fixed in decisions.md under Headline specifications, frozen with the design-freeze tag. Q1 asks
+whether classic text adds to news volume; Q2 whether LLM reading adds; Q3 which reading is better. Every
+other rung (dictionary, embeddings, stacking, the networks, the shock weeks) is read as a family of
+supporting results, and the paper reports how many specifications were tried.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Fixed process}
+\begin{columns}[T]
+\column{0.44\textwidth}
+{\small\bfseries Benchmark first; text explains only what it missed}\par\vspace{2mm}
+\begin{tikzpicture}[font=\scriptsize,node distance=0.28cm,
+  box/.style={draw=rule,fill=white,rounded corners=1.5mm,align=center,minimum width=4.2cm,inner sep=1.5mm}]
+  \node[box] (a) {\textbf{1.} Fit the benchmark (OLS)};
+  \node[box,below=of a] (b) {\textbf{2.} Keep its errors};
+  \node[box,below=of b,draw=blue,line width=0.8pt] (c) {\textbf{3.} Fit the errors on the text};
+  \node[box,below=of c,fill=ink,text=white,draw=ink] (d) {\textbf{Forecast = benchmark + text correction}};
+  \foreach \u/\v in {a/b,b/c,c/d} \draw[-{Stealth},ink2] (\u) -- (\v);
+\end{tikzpicture}
+\column{0.53\textwidth}
+{\small\bfseries Walk-forward (Gu, Kelly \& Xiu 2020): one year}\par\vspace{4mm}
+\begin{tikzpicture}[x=0.55cm,y=1cm,font=\scriptsize]
+  \fill[ink2!35] (0,0) rectangle (7,0.7);   \node at (3.5,0.35) {train 2010--2016};
+  \fill[gold!80] (7,0) rectangle (9,0.7);   \node at (8,0.35) {tune};
+  \fill[accent] (9,0) rectangle (10,0.7);   \node[text=white,font=\scriptsize\bfseries] at (9.5,0.35) {test};
+  \foreach \x in {0,...,9} {\pgfmathtruncatemacro{\yr}{\x+2010}
+    \node[text=ink2,font=\tiny,rotate=60,anchor=east] at (\x+0.6,-0.08) {\yr};}
+  \node[text=ink2,font=\tiny,align=center] at (8,1.05) {2017--2018};
+  \draw[-{Stealth},accent,line width=1pt] (10.3,0.35) -- (11.6,0.35);
+\end{tikzpicture}
+\par\vspace{3mm}
+{\small Move one year forward and repeat: test years 2019--2023, for every model.}
+\end{columns}
+\vspace{2mm}
+\takeaway{Same walk-forward, same metric (share of R2's squared error removed), same test for every rung.}
+\note{The benchmark is never penalized: text can only correct what it got wrong, and with no news the forecast is
+exactly the benchmark. For each test year we fit on everything up to three years before, pick the settings on the
+next two years, and forecast the test year without refitting, as in Gu, Kelly and Xiu (2020).}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{How each model learns}
+\vspace{3mm}
+{\small\renewcommand{\arraystretch}{1.7}
+\begin{tabular}{@{}L{2.9cm}L{5.8cm}L{4.3cm}@{}}
+\textcolor{ink2}{\textbf{Model}} & \textcolor{ink2}{\textbf{What it is}} & \textcolor{ink2}{\textbf{How we use it}}\\\midrule
+\textbf{OLS} & a straight-line fit & the benchmark\\
+\textbf{Ridge} & shrinks many text features, so coincidences can't dominate & penalty chosen on the tuning years\\
+\textbf{Elastic net} & lasso + ridge: keeps only a few words & a robustness check: same answer\\
+\textbf{Neural network}\par{\scriptsize scikit-learn MLP} & learns combinations of the benchmark's features &
+  5 seeds averaged; tuned on the tuning years\\
+\end{tabular}}
+\note{Ridge matters because tf-idf gives thousands of word features and only a few will be real. The elastic net
+version of tf-idf (R4-EN) lands on the same answer. The network is the same idea as the benchmark with more
+flexibility; averaging five random starts keeps its forecasts stable.}
+\end{frame}
+
+% ===================================================================== merged: why Claude Haiku + two extensions
+\begin{frame}{Why Claude Haiku, and two extensions}
+\vspace{-1mm}
+\begin{columns}[T]
+\column{0.32\textwidth}
+\infocard{blue}{Why Claude Haiku}{\scriptsize
+\textbullet\ Reads context like an analyst: ``settles probe'' vs ``faces probe''.\par\vspace{0.6mm}
+\textbullet\ 18 interpretable features.\par\vspace{0.6mm}
+\textbullet\ Cheap enough for \LlmFirmWeeks{} firm-weeks: \LlmFullSpend{} vs about \$1,700 for a larger model.\par\vspace{0.6mm}
+\textbullet\ Bigger models plateau for this kind of task (Chen, Kelly \& Xiu 2024).}
+\column{0.32\textwidth}
+\infocard{green}{How we ran it}{\scriptsize
+\textbf{1.} Pilot on 1,000 pre-test firm-weeks: two settings and a recognition test.\par\vspace{0.6mm}
+\textbf{2.} Prompt revised once, after a spot check.\par\vspace{0.6mm}
+\textbf{3.} Full run, names hidden.\par\vspace{1.2mm}
+{\color{red}\textbf{Caveats:}} trained on text through mid-2026, so it may ``know'' the sample; named the hidden firm
+in \ProbeShare{} of a test; closed model; labels not hand-checked.}
+\column{0.32\textwidth}
+\infocard{green}{Extension 1: neural network}{\scriptsize Same facts as the benchmark, more flexible. \textbf{R8} (no
+text) is the control for \textbf{R9} and \textbf{R10} (with text).}
+\infocard{accent}{Extension 2: shock weeks}{\scriptsize Exploratory: added after the main results. Last week's return
+in the worst 5\% of that week's S\&P 500 firms, or among its largest 5\% of moves. Same forecasts, scored only on those
+firm-weeks (\ShockNA{} and \ShockNB), same placebo.}
+\end{columns}
+\vspace{-1mm}
+\takeaway{Why the LLM test is still fair: look-ahead can only inflate a gain, so a null can't be blamed on it.}
+\note{The form asks for 13 event types, uncertainty, tone, materiality and whether an outcome is still pending. The
+pilot fixed the settings before any test-year label existed. The network's control matters: if the network with text
+beats the benchmark, R8 tells us whether the text helped or just the flexibility. The shock weeks were chosen after we
+saw the main results, so treat them as a lead, not a test.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Keeping it honest: placebo and power check}
+\vspace{1mm}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\infocard{gold}{Within-firm placebo}{Shuffle each firm's text across its own news weeks
+(\PlaceboN{} times). Keeps the firm's vocabulary, breaks the timing. Real news has to beat it.}
+\column{0.48\textwidth}
+\infocard{red}{Power check}{Simulation: the test detects gains as small as about \MDGIndep{} of R2's
+error (\MDGCommonLo--\MDGCommonHi{} if partly market-wide).}
+\end{columns}
+\vspace{3mm}
+\takeaway{For tuned text models the usual test over-rejects (the placebos average $t$ = \PlaceboMeanT), so the placebo rank is the main evidence.}
+\note{The placebo is the key one for interpreting tf-idf: if shuffled text does as well as the real text, the gain is
+about who the firm is, not about this week's news. \PlaceboNAbove{} of the \PlaceboN{} placebos pass the usual 5\%
+test, which is why a significant $t$ alone proves little.}
+\end{frame}
+
+% =====================================================================
+\act{Results}
+\begin{frame}{The benchmark is the bar}
+\begin{columns}[T]
+\column{0.34\textwidth}
+\vspace{2mm}
+\statcard{\linewidth}{blue}{\ROneCut}{less squared error than the naive average (each firm's own past mean)}
+\statcard{\linewidth}{ink2}{\RTwoVsROne}{change from adding news volume (R2 vs R1): nothing}
+\column{0.62\textwidth}
+{\small\bfseries Out-of-sample $R^2$ vs the naive average}\par\vspace{3mm}
+\begin{tikzpicture}[x=13cm,y=0.62cm,font=\scriptsize]
+  \foreach \lab/\val/\col [count=\i] in {R1 benchmark/\ROneOOS/blue,
+      HAR (Corsi 2009)/\HarOOS/ink2!60, {GARCH(1,1), calibrated}/\GarchCalOOS/ink2!60,
+      {GARCH(1,1), raw}/\GarchOOS/ink2!60} {
+    \fill[\col] (0,-\i) rectangle (\val,-\i+0.65);
+    \node[left,text=ink] at (0,-\i+0.32) {\lab};
+    \node[right,text=ink,font=\scriptsize\bfseries] at (\val,-\i+0.32) {\val};
+  }
+  \draw[ink2] (0,-4.25) -- (0.45,-4.25);
+  \foreach \t in {0,0.1,0.2,0.3,0.4} {\draw[ink2] (\t,-4.25) -- (\t,-4.4);
+    \node[below,text=ink2,font=\tiny] at (\t,-4.4) {\t};}
+  \draw[rule] (0,-4.25) -- (0,0.2);
+\end{tikzpicture}
+\end{columns}
+\note{This is the bar every other model must clear. Our benchmark beats the standard volatility models, HAR and
+GARCH, which were added at the TA's request. Adding how much news there is changes nothing, which already hints that
+news is quickly reflected in past volatility.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Reading the news adds almost nothing}
+\begin{columns}[c]
+\column{0.55\textwidth}
+\includegraphics[width=\linewidth]{text_gains.png}
+\column{0.42\textwidth}
+\begin{itemize}\small\setlength{\itemsep}{1.5mm}
+\item \textbf{tf-idf} \RfourGain: beats every placebo on gain, but only \PlaceboRankTOrd{} of \PlaceboTotal{} on $t$.
+\item \textbf{Embeddings} \RsixGain: about zero.
+\item \textbf{LLM} \RsevenGain: \RsevenPlaceboRankOrd{} of \PlaceboTotal{} against its placebos.
+\item \textbf{All combined} \ReightGain: about zero.
+\end{itemize}
+\vspace{2mm}
+{\small Classic text mostly learns each firm's usual vocabulary, not this week's news.}
+\end{columns}
+\note{The scale here is hundredths of a percent of the benchmark's error. tf-idf has the largest gain and it is
+nominally significant, but on the $t$-statistic two placebos beat it, so much of what it learns is who the firm is.
+The dictionary (R3) is slightly worse than the benchmark.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{What tf-idf picked up}
+\begin{columns}[c]
+\column{0.56\textwidth}
+\includegraphics[width=\linewidth]{top_terms_R4_slide.png}
+\column{0.42\textwidth}
+{\footnotesize
+\textbf{Higher next-week volatility:} trading resumes, target cut.\par\vspace{1.5mm}
+\textbf{Lower:} merger, buyout, acquisition: a takeover target's price is pinned near the deal price.\par\vspace{1.5mm}
+\textbf{The odd tokens:}
+\begin{itemize}\setlength{\itemsep}{0.5mm}
+\item \emph{xfirmx}, \emph{xyearx}: the masks for the firm and the year.
+\item \emph{marketwatch}, \emph{barron}: Dow Jones outlets, so the model partly learns which outlet covers a firm.
+\item \emph{mu}: Micron's ticker. Two-letter tickers were masked only as \$MU or (MU), so that common words like
+      ``IT'' or ``A'' weren't erased.
+\end{itemize}}
+\end{columns}
+\note{These are the stemmed terms from the 2023 fit. The economic terms make sense: halts and resumptions mean
+something is unfolding, and deals calm a stock down. The odd tokens are identity and source markers, which is exactly
+what the placebo nets out.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{The LLM: no gain, even though it may have read about these events}
+\vspace{3mm}
+\begin{columns}[T]
+\column{0.32\textwidth}
+\statcard{\linewidth}{blue}{\RsevenGain}{gain over R2 (Clark-West $t$ = \RsevenT)}
+\column{0.32\textwidth}
+\statcard{\linewidth}{gold}{\RsevenMaxShrink{} of \NTestYears}{test years in which tuning switched the labels off}
+\column{0.32\textwidth}
+\statcard{\linewidth}{ink2}{not needed}{the names-shown check (R6u): look-ahead could only inflate a gain}
+\end{columns}
+\note{The LLM labels add nothing. In \RsevenMaxShrink{} of \NTestYears{} years the tuning step shrank them to zero,
+so the forecast is just the benchmark. We had planned to rerun with names shown to measure look-ahead, but only if the
+masked run gained, and it didn't.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{The answers to our three questions}
+\vspace{1mm}
+\begin{columns}[T]
+\column{0.32\textwidth}
+\infocard{blue}{Q1 \enspace tf-idf vs R2}{{\Large\bfseries\color{blue}\RfourGain}\par
+{\scriptsize\color{ink2}Clark-West $t$ = \RfourT}\par\vspace{1.5mm}
+\textbf{Yes, but tiny.} Nominally significant, yet ranks only \PlaceboRankTOrd{} of \PlaceboTotal{} on $t$ against
+placebos: mostly firm vocabulary.}
+\column{0.32\textwidth}
+\infocard{accent}{Q2 \enspace LLM vs R2}{{\Large\bfseries\color{accent}\RsevenGain}\par
+{\scriptsize\color{ink2}Clark-West $t$ = \RsevenT{} ($p$ = \RsevenP)}\par\vspace{1.5mm}
+\textbf{No.} Switched off by tuning in \RsevenMaxShrink{} of \NTestYears{} years; \RsevenPlaceboRankOrd{}
+of \PlaceboTotal{} against placebos.}
+\column{0.32\textwidth}
+\infocard{green}{Q3 \enspace LLM vs tf-idf}{{\Large\bfseries\color{green}DM $t$ = \RsevenVsRfourDM}\par
+{\scriptsize\color{ink2}two-sided Diebold-Mariano}\par\vspace{1.5mm}
+\textbf{A tie.} The new method is not distinguishable from the classic one, and neither adds much.}
+\end{columns}
+\vspace{3mm}
+\takeaway{Neither classic nor LLM reading of the news meaningfully improves next week's volatility
+forecast. The rest of the talk is about \emph{why}, and where that changes.}
+\note{This is the slide to slow down on. Q1: yes in the statistical sense, no in the economic sense.
+Q2: a clean no; the names-shown diagnostic (R6u) was pre-registered to run only if R6 gained, so it
+wasn't needed. Q3: a tie. Full table of every rung in the appendix.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Key result: a neural network on the same facts}
+\begin{columns}[c]
+\column{0.4\textwidth}
+\statcard{\linewidth}{green}{\RtenBGain}{R8 over R2, no text; positive in every test year (\RtenBYearMin{} to \RtenBYearMax)}
+\statcard{\linewidth}{green}{\RtenBEarn}{R8's gain in earnings weeks}
+\statcard{\linewidth}{ink2}{\RtenGain, \RtenLLMGain}{adding text makes it worse: R9 (embeddings), R10 (+ LLM)}
+\column{0.57\textwidth}
+\includegraphics[width=\linewidth]{nn_by_year.png}
+{\scriptsize\color{ink2}Why: it learns combinations a straight line can't, e.g.\ high VIX $\times$ earnings week $\times$ a
+recent drop.}
+\end{columns}
+\note{The biggest gain in the project comes from a flexible model on the benchmark's own facts, not from text:
+\RtenBGain{} against tf-idf's \RfourGain. Adding text to the network hurts it, so the text mostly adds noise. The
+interaction is an example of what it can learn, not something we measured directly.}
+\end{frame}
+
+% =====================================================================
+\act{Interpretation}
+\begin{frame}{When does news matter? After a big drop \hfill\badge{accent}{EXPLORATORY}}
+\begin{columns}[c]
+\column{0.62\textwidth}
+\includegraphics[width=\linewidth]{shock_placebo.png}
+{\scriptsize\color{ink2}Blue diamond: real tf-idf. Gray dots: \PlaceboN{} within-firm placebos.}
+\column{0.36\textwidth}
+{\small
+\textbf{After big drops} (worst 5\%): tf-idf \RfourShockA, beating all \PlaceboN{} placebos, where every placebo loses to
+the benchmark.\par\vspace{2mm}
+\textbf{After big moves} either way: \RfourShockB, but the best placebo comes close (\ShockPlaceboMaxB).\par\vspace{2mm}
+{\color{ink2}Shock week: last week's return in the worst 5\% of that week's firms, or among its largest 5\% of moves.}}
+\end{columns}
+\note{After a crash, past volatility only says the stock was jumpy; the headlines can say whether the cause is over.
+That is the one place text clearly beats its placebos. Two caveats: we chose these weeks after the main results, and
+the no-text network gains far more in the same weeks (\RtenBShockA{} and \RtenBShockB).}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Why so little: news is priced in fast}
+\vspace{2mm}
+\begin{columns}[T]
+\column{0.64\textwidth}
+\begin{tikzpicture}[x=0.8cm,y=0.68cm,font=\scriptsize]
+  \foreach \d [count=\i] in {Mon,Tue,Wed,Thu,Fri} {
+    \node[draw=rule,fill=white,minimum width=0.8cm,minimum height=0.45cm] (d\i) at (\i*1.1,0) {\d};
+  }
+  \node[font=\scriptsize\bfseries,text=ink2] at (4.95,0.75) {week W\textminus1};
+  \node[draw=rule,fill=accent!15,minimum width=1.7cm,minimum height=0.45cm] (w) at (9.6,0) {\textbf{week W}};
+  \draw[ink,line width=1.1pt] (7.3,-0.5) -- (7.3,0.6) node[above,font=\scriptsize\bfseries]{Sunday night};
+  \node[fill=blue,text=white,rounded corners=1mm,inner sep=1.2mm] (news) at (2.2,1.75) {lawsuit headline};
+  \draw[-{Stealth},blue,line width=0.8pt] (news) -- (d2.north);
+  \draw[accent,line width=1.1pt] (1.7,-0.75) -- (2.0,-0.8) -- (2.2,-1.45) -- (2.45,-0.6) -- (2.7,-1.3)
+     -- (3.0,-0.7) -- (3.3,-1.15) -- (3.6,-0.85) -- (3.9,-1.0) -- (4.3,-0.85) -- (5.6,-0.82);
+  \node[text=accent!80!black,right] at (5.6,-0.82) {prices swing};
+  \draw[decorate,decoration={brace,mirror,amplitude=4pt},ink2] (0.6,-1.75) -- (6.0,-1.75)
+     node[midway,below=4pt,text=ink,align=center]{last week's volatility\\\textbf{already in the benchmark}};
+  \draw[-{Stealth},ink,line width=0.9pt] (6.2,-1.75) -| (9.6,-0.38);
+\end{tikzpicture}
+\column{0.33\textwidth}
+\begin{tikzpicture}[x=0.5cm,y=0.5cm,font=\scriptsize]
+  \draw[ink2] (0,0) -- (9,0) node[below left]{weeks};
+  \draw[ink2] (0,0) -- (0,5.4) node[above right]{volatility};
+  \draw[ink2!60,dashed] (0,1) -- (8.8,1);
+  \node[text=ink2,anchor=south west] at (0.1,1) {normal};
+  \draw[accent,line width=1.1pt] (0,1) -- (1,1.05) -- (2,1) -- (3,4.6);
+  \draw[accent,line width=1.1pt] (3,4.6) .. controls (4,2.2) and (5,1.3) .. (8.5,1.05);
+  \draw[accent,line width=1.1pt,dashed] (3,4.6) .. controls (4,4.2) and (5,3.8) .. (8.5,3.3);
+  \node[text=ink,anchor=west] at (5.0,1.9) {over: fades};
+  \node[text=ink,anchor=west] at (4.6,4.45) {ongoing};
+  \node[text=accent!80!black,anchor=south] at (3,4.6) {shock};
+  \node[text=ink2,font=\tiny\itshape,anchor=north] at (4.5,-0.45) {illustrative, not data};
+\end{tikzpicture}
+\end{columns}
+\vspace{2mm}
+\takeaway{By Sunday, last week's volatility already contains the news. The open question after a shock is whether it
+fades, and that is where text helped.}
+\note{News moves prices within days, so by the time we forecast, its effect is already in last week's volatility,
+and persistence carries it forward. That explains why volume and text add so little in normal weeks. After a shock
+the benchmark can't tell a one-off from an ongoing story, which is the gap text partly filled.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{All models at a glance}
+\begin{center}
+\includegraphics[width=\linewidth]{all_models.png}
+\end{center}
+\note{The left panel puts every model on one scale: the networks dwarf everything else. The right panel zooms in on
+the text models only, so you can see their differences; the zoom factor is printed on the panel, so say it out loud.
+Every gain is out of sample, over 2019--2023.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Robustness: text helps least where you'd expect it most}
+\begin{columns}[c]
+\column{0.55\textwidth}
+\includegraphics[width=\linewidth]{gain_by_year.png}
+\column{0.42\textwidth}
+\begin{itemize}\small
+\item tf-idf in \textbf{earnings weeks}: \RfourEarn; in \textbf{2020}: \RfourTwentyTwenty; excluding 2020: \RfourExTwenty.
+\item Why earnings weeks differ from shocks: they are \emph{scheduled}, and the benchmark already flags
+      them. A shock is a surprise the benchmark cannot see coming.
+\item Leverage effect strengthens: slope on a negative weekly return \NegSlopeEarly{} (2019--22 fits) $\to$ \NegSlopeLast{} (2023).
+\end{itemize}
+\end{columns}
+\note{Subsamples were fixed before any fit. Full table in the appendix.}
+\end{frame}
+
+% =====================================================================
+\act{Wrap-up}
+{\setbeamercolor{background canvas}{bg=ink}
+\setbeamercolor{normal text}{fg=white}
+\begin{frame}
+\vspace{4mm}
+{\scriptsize\bfseries\color{accent}TAKEAWAYS}\par\vspace{1mm}
+{\Large\bfseries\color{white}What we learned}\par\vspace{4mm}
+\begin{tikzpicture}[font=\small,
+  num/.style={circle,fill=accent,text=white,font=\small\bfseries,minimum size=0.6cm,inner sep=0},
+  txt/.style={text=white,text width=12.2cm,anchor=west,align=left}]
+  \node[num] (n1) at (0,0) {1};
+  \node[txt] at (0.5,0) {\textbf{A strong, leak-proof forecast.} The benchmark beats HAR and GARCH; pre-registration, the look-ahead test, placebos and a power check back every number.};
+  \node[num] at (0,-1.05) {2};
+  \node[txt] at (0.5,-1.05) {\textbf{Q1--Q3: in normal weeks, news adds almost nothing.} tf-idf: tiny; LLM: zero; the two tie. The news is already priced into last week's volatility.};
+  \node[num] at (0,-2.1) {3};
+  \node[txt] at (0.5,-2.1) {\textbf{News helps after big shocks}, where it can tell a one-off from an ongoing event (exploratory).};
+  \node[num] at (0,-3.15) {4};
+  \node[txt] at (0.5,-3.15) {\textbf{Flexible models on standard features matter far more than text:} \RtenBGain{} vs \RfourGain.};
+\end{tikzpicture}
+\par\vspace{5mm}
+{\small\color{white!75!ink}\textbf{\color{white}Next:} confirm the shock-week result out of sample on 2024 (CRSP runs through Dec 2024,
+untouched); leak-free chronological LLMs (ChronoBERT / ChronoGPT).}
+\note{Land on point 3 as the open door: pre-register the two shock definitions now, then test on 2024
+data the project never used. That turns a post hoc lead into a real test.}
+\end{frame}
+}
+
+% =====================================================================
+\begin{frame}[plain]
+\begin{tikzpicture}[remember picture,overlay]
+  \node[font=\Huge\bfseries,text=ink] at (current page.center) {Questions?};
+  \node[font=\small,text=ink2] at ([yshift=-1cm]current page.center) {github.com/am0406/vol-news \enspace|\enspace appendix follows};
+\end{tikzpicture}
+\note{Thank you. The appendix has the full scorecard, the subsamples, the readers as a table, the masking audit, the
+power check and the limitations.}
+\end{frame}
+
+% ============================ APPENDIX ===============================
+\act{Appendix}
+\begin{frame}{A1. Full scorecard}
+\vspace{-3mm}
+\begin{center}
+\scriptsize
+\renewcommand{\arraystretch}{0.9}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Model} & \textbf{$R^2_{OOS}$ (vs R0)} & \textbf{Gain vs R2} & \textbf{Test statistic} \\
+\midrule
+\ScorecardRows
+\midrule
+\BenchRows
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{-2mm}
+{\tiny\color{ink2}Test years 2019--2023, \NTest{} firm-weeks. Clark-West $t$ vs R2 (one-sided); $^\dagger$ Diebold-Mariano vs R1;
+$^\ddagger$ Clark-West vs R2 + GARCH.}
+\note{Every model in one table. R0 is each firm's own expanding mean; the R1 row's gain is R1 vs R2; dashes are
+comparisons that are not nested. The text models sit within a few hundredths of a percent of R2; the networks are on
+a different scale.}
+\end{frame}
+
+\begin{frame}{A2. Pre-specified subsamples}
+\begin{center}
+\scriptsize
+\begin{tabular}{lrccccc}
+\toprule
+Subsample & $n$ & R4 & R4 $t$ & R5 & R7 (no LLM) & R8 \\
+\midrule
+\SubsampleRows
+\bottomrule
+\end{tabular}
+\end{center}
+{\scriptsize\color{ink2}Gain vs R2 in each subsample (test years). Subsamples fixed in the design before any fit.}
+\note{tf-idf does worst in earnings weeks and in 2020, where one would most expect news to matter. The network
+without text (R8) gains in every subsample.}
+\end{frame}
+
+\begin{frame}{A3. The readers as a table}
+\vspace{2mm}
+{\scriptsize\renewcommand{\arraystretch}{1.6}
+\begin{tabular}{@{}L{2.2cm}L{2.9cm}L{4.1cm}L{3.3cm}@{}}
+\toprule
+\textbf{Reader} & \textbf{What it sees} & \textbf{What it outputs} & \textbf{How we use it}\\\midrule
+\textbf{R3} word counts & the week's masked headlines & 2 shares: negative and uncertainty words (Loughran-McDonald)
+  & ridge on R2's errors\\
+\textbf{R4} tf-idf & the week's masked headlines & up to 30,000 stemmed word and two-word-phrase weights
+  & ridge on R2's errors (R4-EN: elastic net)\\
+\textbf{R5} embeddings & each masked headline & 384 meaning coordinates (MiniLM), averaged over the week
+  & ridge on R2's errors\\
+\textbf{R6} LLM labels & up to 40 masked headlines & 18 features: event types, uncertainty, tone, materiality, pending
+  & ridge on R2's errors\\
+\textbf{R7} all text & the outputs of R3--R6 & all of the above together & ridge on R2's errors\\
+\bottomrule
+\end{tabular}}
+\note{The readers slide as one table, for questions about what each model sees.}
+\end{frame}
+
+\begin{frame}{A4. Masking and the audit}
+\vspace{2mm}
+\begin{center}
+\begin{tikzpicture}[font=\small]
+  \node[draw=rule,fill=white,rounded corners=2mm,text width=5.6cm,inner sep=3mm,align=left] (raw)
+    {{\scriptsize\bfseries\color{ink2}RAW HEADLINE (illustrative)}\\[1mm]
+     \textcolor{red}{\textbf{Micron}} (\textcolor{red}{\textbf{MU}}) shares jump after
+     \textcolor{red}{\textbf{FY2019}} guidance beat, \textcolor{red}{\textbf{Nov.\ 23}}};
+  \node[draw=rule,fill=white,rounded corners=2mm,text width=5.6cm,inner sep=3mm,align=left,right=1.2cm of raw] (mask)
+    {{\scriptsize\bfseries\color{ink2}WHAT EVERY MODEL SEES}\\[1mm]
+     \textcolor{blue}{\textbf{[FIRM]}} (\textcolor{blue}{\textbf{[FIRM]}}) shares jump after
+     \textcolor{blue}{\textbf{[YEAR]}} guidance beat, \textcolor{blue}{\textbf{[DATE]}}};
+  \draw[-{Stealth[length=3mm]},accent,line width=1.4pt] (raw.east) -- (mask.west);
+\end{tikzpicture}
+\end{center}
+\vspace{2mm}
+\begin{itemize}\small
+\item \textbf{Why:} a model can't recall what happened to ``Apple in 2020'', and tf-idf can't learn that \emph{Tesla} means volatile.
+\item An audit caught missed name forms (e.g.\ ``ExxonMobil''): leftover own-firm headlines \LeftoverBefore{} $\to$
+      \LeftoverAfter.
+\item Left by the short-ticker rule: bare MU, WM and initials HJ (\MarkerMU, \MarkerWM{} and \MarkerHJ{} of their
+      leftover headlines are the firm's own).
+\item Recognition test: the LLM still named the masked firm in \ProbeShare{} of \ProbeN{} firm-weeks.
+\end{itemize}
+\note{The headline is made up for illustration; real headlines stay private under the data licence. Masking only
+removes information, so it cannot create a fake gain. After the audit, tf-idf's gain fell from \RfourGainPre{} to
+\RfourGain: some of the original gain was the model recognizing firms.}
+\end{frame}
+
+\begin{frame}{A5. Power check}
+\vspace{3mm}
+\begin{itemize}\small\setlength{\itemsep}{2mm}
+\item Simulation calibrated on R2's errors in the validation years: the smallest gain the Clark-West test detects
+      with 80\% power (one-sided 5\%).
+\item Firm-specific signal: about \MDGIndep{} of R2's squared error; partly market-wide: \MDGCommonLo--\MDGCommonHi.
+\item Shock weeks (after big drops): about \ShockMDGLoA--\ShockMDGHiA.
+\item So a firm-specific gain the size of tf-idf's (\RfourGain) would be detected; the LLM's \RsevenGain{} is below what the test can see.
+\end{itemize}
+\note{The power check answers ``maybe the test is just too weak''. A firm-specific gain as small as \MDGIndep{} would
+usually be detected, and the shock-week gains are well above their detection threshold.}
+\end{frame}
+
+\begin{frame}{A6. Limitations}
+\begin{columns}[T]
+\column{0.48\textwidth}
+\begin{itemize}\small
+\item Weekly volatility from at most 5 daily returns is noisy.
+\item S\&P 500 only; RavenPack coverage shifts over time (no-news share \NoNewsLo--\NoNewsHi{} in 2018--21).
+\item Earnings dates treated as scheduled.
+\item Shock weeks are post hoc; only HAR-style and plain GARCH benchmarks.
+\end{itemize}
+\column{0.48\textwidth}
+\begin{itemize}\small
+\item Masking is imperfect: the LLM names \ProbeShare{} of masked firms; some two-letter tickers remain.
+\item Closed API model, trained through mid-2026: labels can't be exactly reproduced later, and it may know the period.
+\item Look-ahead from pretraining can only \emph{inflate} text gains, so it cannot explain the null.
+\end{itemize}
+\end{columns}
+\note{A pre/post-cutoff test of the LLM wasn't possible because CRSP daily data end in 2024.}
+\end{frame}
+
+\end{document}
