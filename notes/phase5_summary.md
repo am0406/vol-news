@@ -1,5 +1,8 @@
 # Phase 5 summary (without the LLM): R6 (embeddings), R8 (no LLM), MiniLM cutoff check
 
+> **Superseded numbers.** The figures below are from before the masking fix (decisions.md Section C, 2026-11-24).
+> After the fix: R6 +0.017% (Clark-West t 1.04), R8 (no LLM) +0.013% (t 2.90). Final numbers: results/*.csv and the paper.
+
 Date: 2026-11-24. No LLM run was started: R7 / R7u wait for the API key, the Console spend limit and the
 student's hand labels (deadline Sat Nov 28; otherwise the frozen API-fallback rule applies).
 

@@ -1,0 +1,3 @@
+scope,usd,source
+total,37.38,job ledger results/logs/llm_cost.csv as recorded in notes/phase7_summary.md (pilots plus full run)
+full_run_v2,37.02,job ledger results/logs/llm_cost.csv as recorded in notes/phase7_summary.md (full R7 run with prompt v2)

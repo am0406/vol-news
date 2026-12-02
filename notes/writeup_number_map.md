@@ -49,13 +49,13 @@ results file, selection, where it is used. Gains are shares of R2's mean squared
 | `\ShockNA` | 6,197 | results/p6_shock_weeks.csv | (a) ret_w bottom 5%, R4, n | paper |
 | `\RfourShockA` | +0.48% | results/p6_shock_weeks.csv | (a), R4, gain_vs_r2 | paper, slides |
 | `\RfourShockTA` | 4.06 | results/p6_shock_weeks.csv | (a), R4, cw_t | paper, slides |
-| `\RsixShockA` | -0.05% | results/p6_shock_weeks.csv | (a), R6, gain_vs_r2 | paper |
-| `\ShockMDGLoA` | 0.10% | results/p6_shock_weeks.csv | (a), R4, min of the min_gain_80 power columns | paper |
-| `\ShockMDGHiA` | 0.17% | results/p6_shock_weeks.csv | (a), R4, max of the min_gain_80 power columns | paper |
+| `\RsixShockA` | -0.05% | results/p6_shock_weeks.csv | (a), R6, gain_vs_r2 | unused |
+| `\ShockMDGLoA` | 0.10% | results/p6_shock_weeks.csv | (a), R4, min of the min_gain_80 power columns | unused |
+| `\ShockMDGHiA` | 0.17% | results/p6_shock_weeks.csv | (a), R4, max of the min_gain_80 power columns | unused |
 | `\ShockNB` | 6,455 | results/p6_shock_weeks.csv | (b) abs(ret_w) top 5%, R4, n | paper |
 | `\RfourShockB` | +0.51% | results/p6_shock_weeks.csv | (b), R4, gain_vs_r2 | paper, slides |
 | `\RfourShockTB` | 3.57 | results/p6_shock_weeks.csv | (b), R4, cw_t | paper, slides |
-| `\RsixShockB` | -0.03% | results/p6_shock_weeks.csv | (b), R6, gain_vs_r2 | paper |
+| `\RsixShockB` | -0.03% | results/p6_shock_weeks.csv | (b), R6, gain_vs_r2 | unused |
 | `\ShockMDGLoB` | 0.09% | results/p6_shock_weeks.csv | (b), R4, min of the min_gain_80 power columns | unused |
 | `\ShockMDGHiB` | 0.16% | results/p6_shock_weeks.csv | (b), R4, max of the min_gain_80 power columns | unused |
 | `\ShockPlaceboRankGainA` | 1 | results/p6_shock_weeks_placebo_rank.csv | (a), rank_gain | slides |
@@ -65,8 +65,8 @@ results file, selection, where it is used. Gains are shares of R2's mean squared
 | `\MDGIndep` | 0.005% | results/p3_power_mdg.csv | max of min_gain_power_80 where rho_s == 0 and phi_s == 0 | paper, slides |
 | `\MDGCommonLo` | 0.06% | results/p3_power_mdg.csv | min of min_gain_power_80 where rho_s > 0 | paper |
 | `\MDGCommonHi` | 0.11% | results/p3_power_mdg.csv | max of min_gain_power_80 where rho_s > 0 | paper, slides |
-| `\NegSlopeEarly` | -0.93 | results/p6_negative_return_slope.csv | rung R2, mean of negative_return_slope over test years 2019-2022 | paper, slides |
-| `\NegSlopeLast` | -1.54 | results/p6_negative_return_slope.csv | rung R2, test year 2023 | paper, slides |
+| `\NegSlopeEarly` | -0.93 | results/p6_negative_return_slope.csv | rung R2, mean of negative_return_slope over test years 2019-2022 | slides |
+| `\NegSlopeLast` | -1.54 | results/p6_negative_return_slope.csv | rung R2, test year 2023 | slides |
 | `\ScorecardRows` | table rows (see source) | results/metrics.csv + significance.csv | pooled r2_oos and gain_vs_r2 per rung; CW vs R2 t ('--' when not nested) | paper |
 | `\ByYearRows` | table rows (see source) | results/metrics.csv | R2's r2_oos by period, then gain_vs_r2 by rung and period | paper |
 | `\SubsampleRows` | table rows (see source) | results/p6_subsamples.csv | n, R4 gain_vs_r2 and cw_t, R6 / R8noLLM / R10b gain_vs_r2, per subsample | paper |
@@ -88,8 +88,8 @@ results file, selection, where it is used. Gains are shares of R2's mean squared
 | `\RfourGGain` | +0.35% | results/p8_benchmarks.csv | rung R4g, gain_vs_r2 | unused |
 | `\RfourGT` | 2.28 | results/p8_benchmarks.csv | rung R4g, t (DM vs R1, CW vs R2 or CW vs R2g: column test) | paper |
 | `\RfourGGainVsRtwoG` | -0.029% | results/p8_benchmarks.csv | rung R4g, gain_vs_r2g (from p8_vs_R2g_metrics.csv) | paper, slides |
-| `\GarchCalSlopeLo` | 0.86 | results/p8_garch_calibration.csv | min of the garch slope over test years | paper |
-| `\GarchCalSlopeHi` | 0.93 | results/p8_garch_calibration.csv | max of the garch slope over test years | paper |
+| `\GarchCalSlopeLo` | 0.86 | results/p8_garch_calibration.csv | min of the garch slope over test years | unused |
+| `\GarchCalSlopeHi` | 0.93 | results/p8_garch_calibration.csv | max of the garch slope over test years | unused |
 | `\GarchMedianShortMax` | 18 | results/p8_garch_params.csv | max over years of n_median_short | unused |
 | `\GarchPersistMed` | 0.980 | results/p8_garch_params.csv | median over years of median_alpha + median_beta | unused |
 | `\ROneOOSFour` | 0.3829 | results/metrics.csv, period == 'pooled' | rung R1, r2_oos (4 decimals) | paper |
@@ -109,6 +109,9 @@ results file, selection, where it is used. Gains are shares of R2's mean squared
 | `\EnetEdges` | 0 | results/tuning_log.csv | rung R4en, rows with at_grid_edge != 'no' | paper |
 | `\RsixTopEdge` | 4 | results/tuning_log.csv | rung R6, rows with at_grid_edge == 'top' (maximum shrinkage) | paper |
 | `\PlaceboCWTMax` | 5.96 | results/p4_placebo_R4_rank.csv (column value) | placebo_cw_t_max | paper |
+| `\PlaceboMeanT` | 2.36 | results/p4_placebo_R4.csv | mean pooled cw_t over the 20 R4 placebos | paper |
+| `\PlaceboNAbove` | 14 | results/p4_placebo_R4.csv | placebos with pooled cw_t > 1.645 | paper |
+| `\RtenBVsRtwoDM` | +4.67 | results/weekly_losses.csv | rung R10b, dm_diff_mean (e2_R2 - e2_R10b), Newey-West 4 lags, two-sided | paper |
 | `\ShockPlaceboMaxA` | -0.23% | results/p6_shock_weeks_placebo_rank.csv | (a), placebo_gain_max | paper |
 | `\ShockPlaceboMeanA` | -0.45% | results/p6_shock_weeks_placebo_rank.csv | (a), placebo_gain_mean | unused |
 | `\ShockPlaceboMaxB` | +0.46% | results/p6_shock_weeks_placebo_rank.csv | (b), placebo_gain_max | paper |
@@ -138,7 +141,7 @@ results file, selection, where it is used. Gains are shares of R2's mean squared
 | `\RtenLLMVsRtenDM` | 0.90 | results/p7_llm_tests.csv | test 'DM vs R10', rung R10llm, t | paper |
 | `\RsevenPlaceboRank` | 15 | results/p7_placebo_R7_rank.csv (column value) | rank_gain | unused |
 | `\RsevenPlaceboRankT` | 20 | results/p7_placebo_R7_rank.csv (column value) | rank_cw_t | unused |
-| `\RsevenMaxShrink` | 0 | results/tuning_log.csv | rung R7, rows with max_shrinkage True | paper, slides |
+| `\RsevenMaxShrink` | 3 | results/tuning_log.csv | rung R7, rows with max_shrinkage True | paper, slides |
 | `\LlmMissing` | 29 | results/p7_llm_missing_m.csv (jobs/llm_block.py) | sum of llm_missing | paper |
 | `\LlmFirmWeeks` | 342,958 | results/p7_llm_missing_m.csv (jobs/llm_block.py) | sum of firm_weeks | paper, slides |
 | `\LlmSpend` | \$37.38 | results/logs/llm_cost.csv | sum of cost_usd (every batch) | unused |
@@ -155,7 +158,7 @@ results file, selection, where it is used. Gains are shares of R2's mean squared
 | `\ShockPlaceboRankTBOrd` | 1st | results/p6_shock_weeks_placebo_rank.csv | (b), rank_cw_t (as an ordinal) | paper |
 | `\PlaceboRankTPreOrd` | 3rd | results/p6_masking_fix_rungs.csv | rung R4, placebo_rank_cw_t_before (as an ordinal) | paper |
 | `\RsevenPlaceboRankOrd` | 15th | results/p7_placebo_R7_rank.csv (column value) | rank_gain (as an ordinal) | paper, slides |
-| `\RsevenPlaceboRankTOrd` | 20th | results/p7_placebo_R7_rank.csv (column value) | rank_cw_t (as an ordinal) | unused |
+| `\RsevenPlaceboRankTOrd` | 20th | results/p7_placebo_R7_rank.csv (column value) | rank_cw_t (as an ordinal) | paper |
 
 ## Design constants written as text (not results)
 

@@ -132,13 +132,22 @@ def llm_macros(g, cw):
     rank = csv('p7_placebo_R7_rank', index_col=0)['value']
     out['RsevenPlaceboRank'], out['RsevenPlaceboRankT'] = f'{int(rank["rank_gain"])}', f'{int(rank["rank_cw_t"])}'
     tl = csv('tuning_log')
-    out['RsevenMaxShrink'] = str(int((tl.loc[tl['rung'] == 'R7', 'max_shrinkage'] == 'True').sum()))
+    # max_shrinkage is a bool column once pandas parses the csv: compare as text so both forms count
+    shrunk = tl.loc[tl['rung'] == 'R7', 'max_shrinkage'].astype(str) == 'True'
+    assert len(shrunk) == 5, 'R7 should have one tuning row per test year'
+    out['RsevenMaxShrink'] = str(int(shrunk.sum()))
     miss = csv('p7_llm_missing_m', index_col=0)
     out['LlmMissing'] = f"{int(miss['llm_missing'].sum()):,}"
     out['LlmFirmWeeks'] = f"{int(miss['firm_weeks'].sum()):,}"
-    led = csv('logs/llm_cost')
-    out['LlmSpend'] = '\\$' + num(led['cost_usd'].sum(), 2)
-    out['LlmFullSpend'] = '\\$' + num(led.loc[(led['run'] == 'm') & (led['version'] == 'v2'), 'cost_usd'].sum(), 2)
+    try:                                   # the full job ledger is git-ignored; fall back to its committed aggregate
+        led = csv('logs/llm_cost')
+        total = led['cost_usd'].sum()
+        full = led.loc[(led['run'] == 'm') & (led['version'] == 'v2'), 'cost_usd'].sum()
+    except FileNotFoundError:
+        sp = csv('p7_llm_spend').set_index('scope')['usd']
+        total, full = sp['total'], sp['full_run_v2']
+    out['LlmSpend'] = '\\$' + num(total, 2)
+    out['LlmFullSpend'] = '\\$' + num(full, 2)
     for k in ['RsevenUGain', 'RsevenUT', 'RsevenUVsRsevenDM']:
         out[k] = 'not run'
     return out
@@ -249,6 +258,16 @@ def paper_macros(g, cw):
     out['RsixTopEdge'] = str(int((tl.loc[tl['rung'] == 'R6', 'at_grid_edge'] == 'top').sum()))
     rank = csv('p4_placebo_R4_rank', index_col=0)['value']
     out['PlaceboCWTMax'] = num(rank['placebo_cw_t_max'], 2)
+    # how often the nominal Clark-West test "rejects" on the 20 within-firm placebos (pooled t > 1.645)
+    pt = csv('p4_placebo_R4').query("period == 'pooled'")['cw_t']
+    out['PlaceboMeanT'] = num(pt.mean(), 2)
+    out['PlaceboNAbove'] = str(int((pt > 1.645).sum()))
+    # Diebold-Mariano t of R10b vs R2 (weekly mean of e2_R2 - e2_R10b, Newey-West 4 lags, as in vn.evaluate)
+    wl = csv('weekly_losses').query("rung == 'R10b'").sort_values('week_start')['dm_diff_mean'].to_numpy(float)
+    T, L = len(wl), 4
+    u = wl - wl.mean()
+    lrv = u @ u / T + sum(2 * (1 - j / (L + 1)) * (u[j:] @ u[:-j]) / T for j in range(1, L + 1))
+    out['RtenBVsRtwoDM'] = num(wl.mean() / (lrv / T) ** 0.5, 2, sign=True)
     spr = csv('p6_shock_weeks_placebo_rank', index_col=0)
     for key, name in zip(['A', 'B'], spr.index):
         out[f'ShockPlaceboMax{key}'] = pct(spr.loc[name, 'placebo_gain_max'], 2)
