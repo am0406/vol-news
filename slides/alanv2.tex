@@ -229,21 +229,49 @@ test is designed to net out.}
   \node[rung=blue!85,minimum height=1.25cm,anchor=south] (r6) at (5.55,1.15) {\textbf{R6} Embeddings\\meaning};
   \node[rung=blue,minimum height=1.5cm,anchor=south] (r7) at (7.85,1.15) {\textbf{R7} LLM labels\\human-like reading};
   \node[rung=accent,minimum height=1.75cm,anchor=south] (r8) at (10.15,1.15) {\textbf{R8} All text\\stacked together};
-  \draw[-{Stealth[length=2.5mm]},ink2,line width=0.8pt] (0,3.15) -- node[above,text=ink2]{more sophisticated reading of the headlines} (11.2,3.15);
+  \node[fill=accent,text=white,font=\tiny\bfseries,rounded corners=0.8mm,inner sep=1mm,anchor=south] (q1) at ([yshift=0.5mm]r4.north) {Q1};
+  \node[fill=accent,text=white,font=\tiny\bfseries,rounded corners=0.8mm,inner sep=1mm,anchor=south] (q2) at ([yshift=0.5mm]r7.north) {Q2};
+  \draw[{Stealth[length=1.8mm]}-{Stealth[length=1.8mm]},accent,line width=0.8pt,dashed]
+    (q1.north) to[out=50,in=130] node[above,font=\tiny\bfseries,text=accent]{Q3: head to head} (q2.north);
   % yardstick
   \node[text=ink2,align=right,anchor=north east] at (11.45,-0.42)
     {\textbf{R0} yardstick: each firm's own historical average};
 \end{tikzpicture}
 \end{center}
 \vspace{-1mm}
-\takeaway{Each text rung = \textbf{R2 + its own text block}, all facing the same baseline. Off the ladder: a
-neural network without text (R10b) and with text (R10).}
-\note{Why each rung. R3: the classic finance dictionary (Loughran-McDonald negative and uncertainty
+\takeaway{Each text rung = \textbf{R2 + its own text block}, all facing the same baseline.}
+\note{Off the ladder: a neural network without text (R10b) and with text (R10). Why each rung. R3: the classic finance dictionary (Loughran-McDonald negative and uncertainty
 shares). R4: lets the data pick which words and two-word phrases matter. R6: MiniLM sentence embeddings
 capture meaning, so ``shares plunge'' and ``stock tumbles'' look alike. R7: Claude Haiku fills a form:
 13 event types, uncertainty, tone, materiality, pending outcome. R8: do the readings add up?
 R5 (topic model) and R9 (RavenPack sentiment) were optional and not run; the numbering was fixed before
 any fit, so the gaps stay.}
+\end{frame}
+
+% =====================================================================
+\begin{frame}{Three questions, fixed before any model was fit}
+\vspace{1mm}
+\begin{columns}[T]
+\column{0.32\textwidth}
+\infocard{blue}{Q1 \enspace Does classic text help?}{\textbf{R4 (tf-idf) vs R2.}\par\vspace{1mm}
+Does a standard machine-learning reading of the headlines beat the benchmark plus news volume?\par\vspace{1mm}
+{\scriptsize\color{ink2}Test: Clark-West (R4 contains R2)}}
+\column{0.32\textwidth}
+\infocard{accent}{Q2 \enspace Does LLM reading help?}{\textbf{R7 (LLM labels) vs R2.}\par\vspace{1mm}
+Does an LLM reading each week's headlines, like an analyst would, beat the same baseline?\par\vspace{1mm}
+{\scriptsize\color{ink2}Test: Clark-West (R7 contains R2)}}
+\column{0.32\textwidth}
+\infocard{green}{Q3 \enspace Which reading is better?}{\textbf{R7 vs R4.}\par\vspace{1mm}
+Head to head: is the expensive new method better than the classic one?\par\vspace{1mm}
+{\scriptsize\color{ink2}Test: Diebold-Mariano (neither contains the other)}}
+\end{columns}
+\vspace{3mm}
+\takeaway{These three are our headline results. They were locked with the design before any fit, so we
+couldn't pick the flattering ones afterwards. Everything else is supporting evidence.}
+\note{Fixed in decisions.md under Headline specifications, frozen with the design-freeze tag. Q1 asks
+whether classic text adds to news volume; Q2 whether LLM reading adds; Q3 which reading is better. Every
+other rung (dictionary, embeddings, stacking, the networks, the shock weeks) is read as a family of
+supporting results, and the paper reports how many specifications were tried.}
 \end{frame}
 
 % =====================================================================
@@ -339,7 +367,7 @@ effect already being in last week's volatility (we come back to this).}
 \end{frame}
 
 % =====================================================================
-\begin{frame}{Q1: classic text (tf-idf) is significant, but tiny}
+\begin{frame}{Q1: does classic text help? Significant, but tiny}
 \begin{columns}[c]
 \column{0.36\textwidth}
 \statcard{\linewidth}{blue}{\RfourGain}{gain over R2 \quad(Clark-West $t$ = \RfourT)}
@@ -377,7 +405,7 @@ rule; disclosed as a limitation.}
 \end{frame}
 
 % =====================================================================
-\begin{frame}{Q2 \& Q3: embeddings and the LLM add nothing}
+\begin{frame}{Q2 \& Q3: does the LLM help, and does it beat tf-idf? No}
 \begin{columns}[T]
 \column{0.5\textwidth}
 \vspace{1mm}
@@ -404,23 +432,30 @@ do not add up.}
 \end{frame}
 
 % =====================================================================
-\begin{frame}{Scorecard: every rung, one table}
-\vspace{-1mm}
-\begin{center}
-\scriptsize
-\renewcommand{\arraystretch}{1.12}
-\begin{tabular}{lccc}
-\toprule
-\textbf{Rung} & \textbf{$R^2_{OOS}$ (vs R0)} & \textbf{Gain vs R2} & \textbf{Clark-West $t$} \\
-\midrule
-\ScorecardRows
-\bottomrule
-\end{tabular}
-\end{center}
-\vspace{-1mm}
-\takeaway{Every text rung lives within a few hundredths of a percent of R2. The networks are on a different scale.}
-\note{Test years 2019--2023, \NTest{} firm-weeks. The R1 row's gain is R1 vs R2. Clark-West is one-sided
-against R2; dashes are comparisons that are not nested.}
+\begin{frame}{The answers to our three questions}
+\vspace{1mm}
+\begin{columns}[T]
+\column{0.32\textwidth}
+\infocard{blue}{Q1 \enspace tf-idf vs R2}{{\Large\bfseries\color{blue}\RfourGain}\par
+{\scriptsize\color{ink2}Clark-West $t$ = \RfourT}\par\vspace{1.5mm}
+\textbf{Yes, but tiny.} Significant, yet ranks only \PlaceboRankTOrd{} of \PlaceboTotal{} on $t$ against
+placebos: mostly firm vocabulary.}
+\column{0.32\textwidth}
+\infocard{accent}{Q2 \enspace LLM vs R2}{{\Large\bfseries\color{accent}\RsevenGain}\par
+{\scriptsize\color{ink2}Clark-West $t$ = \RsevenT{} ($p$ = \RsevenP)}\par\vspace{1.5mm}
+\textbf{No.} Switched off by tuning in \RsevenMaxShrink{} of \NTestYears{} years; \RsevenPlaceboRankOrd{}
+of \PlaceboTotal{} against placebos.}
+\column{0.32\textwidth}
+\infocard{green}{Q3 \enspace LLM vs tf-idf}{{\Large\bfseries\color{green}DM $t$ = \RsevenVsRfourDM}\par
+{\scriptsize\color{ink2}two-sided Diebold-Mariano}\par\vspace{1.5mm}
+\textbf{A tie.} The new method is not distinguishable from the classic one, and neither adds much.}
+\end{columns}
+\vspace{3mm}
+\takeaway{Neither classic nor LLM reading of the news meaningfully improves next week's volatility
+forecast. The rest of the talk is about \emph{why}, and where that changes.}
+\note{This is the slide to slow down on. Q1: yes in the statistical sense, no in the economic sense.
+Q2: a clean no; the names-shown diagnostic (R7u) was pre-registered to run only if R7 gained, so it
+wasn't needed. Q3: a tie. Full table of every rung in the backup slides.}
 \end{frame}
 
 % =====================================================================
@@ -526,7 +561,7 @@ where the benchmark is most wrong. Embeddings do not gain here (\RsixShockA).}
   \node[num] (n1) at (0,0) {1};
   \node[txt] at (0.5,0) {\textbf{A strong, leak-proof forecast.} The benchmark beats HAR and GARCH; pre-registration, canary, placebo and power check back every number.};
   \node[num] at (0,-1.05) {2};
-  \node[txt] at (0.5,-1.05) {\textbf{In normal weeks, news adds almost nothing,} because it is already priced into last week's volatility. A real null, not a weak test.};
+  \node[txt] at (0.5,-1.05) {\textbf{Q1--Q3: in normal weeks, news adds almost nothing.} tf-idf: tiny; LLM: zero; the two tie. The news is already priced into last week's volatility: a real null, not a weak test.};
   \node[num] at (0,-2.1) {3};
   \node[txt] at (0.5,-2.1) {\textbf{News helps after big shocks}, where it can tell a one-off from an ongoing event (exploratory).};
   \node[num] at (0,-3.15) {4};
@@ -550,6 +585,26 @@ data the project never used. That turns a post hoc lead into a real test.}
 
 % ============================ BACKUP =================================
 \act{Backup}
+\begin{frame}{Backup: scorecard, every rung}
+\vspace{-1mm}
+\begin{center}
+\scriptsize
+\renewcommand{\arraystretch}{1.12}
+\begin{tabular}{lccc}
+\toprule
+\textbf{Rung} & \textbf{$R^2_{OOS}$ (vs R0)} & \textbf{Gain vs R2} & \textbf{Clark-West $t$} \\
+\midrule
+\ScorecardRows
+\bottomrule
+\end{tabular}
+\end{center}
+\vspace{-1mm}
+\takeaway{Every text rung lives within a few hundredths of a percent of R2. The networks are on a different scale.}
+\note{Test years 2019--2023, \NTest{} firm-weeks. The R1 row's gain is R1 vs R2. Clark-West is one-sided
+against R2; dashes are comparisons that are not nested.}
+\end{frame}
+
+
 \begin{frame}{Backup: pre-specified subsamples}
 \begin{center}
 \scriptsize
