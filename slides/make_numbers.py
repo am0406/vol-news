@@ -132,7 +132,8 @@ def llm_macros(g, cw):
     rank = csv('p7_placebo_R7_rank', index_col=0)['value']
     out['RsevenPlaceboRank'], out['RsevenPlaceboRankT'] = f'{int(rank["rank_gain"])}', f'{int(rank["rank_cw_t"])}'
     tl = csv('tuning_log')
-    out['RsevenMaxShrink'] = str(int((tl.loc[tl['rung'] == 'R7', 'max_shrinkage'] == 'True').sum()))
+    # pandas reads max_shrinkage as bool, so compare as text to count it either way
+    out['RsevenMaxShrink'] = str(int(tl.loc[tl['rung'] == 'R7', 'max_shrinkage'].astype(str).eq('True').sum()))
     miss = csv('p7_llm_missing_m', index_col=0)
     out['LlmMissing'] = f"{int(miss['llm_missing'].sum()):,}"
     out['LlmFirmWeeks'] = f"{int(miss['firm_weeks'].sum()):,}"
