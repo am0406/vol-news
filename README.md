@@ -7,10 +7,10 @@ features is the control. Rules: CLAUDE.md. Design decisions: notes/decisions.md.
 repository (data/ is git-ignored).
 
 ## Where things are
-- `paper/paper.tex`, `paper/paper.pdf`: the write-up (10 pages). Every result number is a macro from `slides/numbers.tex`.
+- `paper/paper.tex`, `paper/paper.pdf`: the team write-up. `paper/paper_Julien.tex` / `paper_Julien.pdf` is Julien's revised version (10 pages; see `notes/paper_revision_log.md`). Every result number is a macro from `slides/numbers.tex`.
 - `results/*.csv`: the frozen aggregate results (tag `results-freeze`); aggregates only, no firm-level data.
-- `slides/`: the original Beamer deck, `numbers.tex` (macros) and the scripts that make it.
-- `slides_v2/`: an alternative PowerPoint deck (`build_deck.py` writes `slides_v2.pptx`).
+- `slides/`: the Beamer decks (`slides.tex`, `slides_v2.tex`; `slides_Julien.tex` is Julien's aligned copy of the original), `numbers.tex` (macros) and the scripts that make them.
+- `slides_v2/`: Julien's PowerPoint deck (`build_deck.py` writes `slides_v2_Julien.pptx`).
 - `src/vn/`: the pipeline functions; `jobs/`: the heavy one-time jobs; `checks/`: the look-ahead tests; `vol.ipynb`: the notebook.
 - `notes/`: decisions, phase summaries, `paper_revision_log.md` (what changed in the final write-up and what is still open).
 
@@ -18,8 +18,8 @@ repository (data/ is git-ignored).
 ```
 python slides/make_numbers.py        # results/*.csv -> slides/numbers.tex (150 macros)
 python slides/make_number_map.py     # traces each macro to its source file -> notes/writeup_number_map.md
-tectonic paper/paper.tex             # or any LaTeX; the figures are in results/figures
-tectonic slides/slides.tex
+tectonic paper/paper_Julien.tex      # or paper/paper.tex; any LaTeX works, the figures are in results/figures
+tectonic slides/slides_Julien.tex   # or slides/slides.tex
 python slides_v2/build_deck.py       # needs python-pptx; optional output path as the first argument
 ```
 `results/p7_llm_spend.csv` holds the LLM spend recorded in the (git-ignored) job ledger, so `make_numbers.py` runs on a clean clone.

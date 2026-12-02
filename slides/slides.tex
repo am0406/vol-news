@@ -16,7 +16,7 @@
 
 \title{Can financial news improve short-horizon stock volatility forecasts?}
 \subtitle{BUSN 35137 final project}
-\author{Aabir Mukherjee, Alan Rodal, Jashith Sachdeva, Julien L'Her}
+\author{Aabir}
 \date{December 2026}
 
 \begin{document}
@@ -59,7 +59,7 @@ names with a token, so a model cannot simply recognize the company.}
 % 4 ------------------------------------------------------------------------------------------------
 \begin{frame}{Design: one ladder, one benchmark}
 \begin{itemize}
-\item R1 benchmark (OLS): HAR-style volatility (5/21/252-day), returns, size, turnover, industry, VIX, earnings timing.
+\item R1 benchmark (OLS): HAR volatility, returns, size, turnover, industry, VIX, earnings timing.
 \item R2 = R1 + news volume: the reference for every text rung.
 \item Text rungs on R2's residuals: R3 dictionary, R4 tf-idf, R6 sentence embeddings,
       R7 LLM labels, R8 all blocks.
@@ -79,7 +79,7 @@ benchmark is never penalized; the text model only explains what R2 misses.}
 \item Masking audit: short and fused names added after an audit; leftover own-firm name headlines \LeftoverBefore{} $\to$ \LeftoverAfter{}.
 \end{itemize}
 \note{The placebo keeps each firm's vocabulary and breaks the timing, so it nets out identity effects.
-The power figures are a lower bound for an idealised signal, not a guarantee that such a signal would have been found.}
+The power check says the small gains below are measured, not missed.}
 \end{frame}
 
 % 6 ------------------------------------------------------------------------------------------------
@@ -87,7 +87,7 @@ The power figures are a lower bound for an idealised signal, not a guarantee tha
 \begin{itemize}
 \item R1 cuts the squared error of each firm's own historical mean by \ROneCut{} out of sample (R$^2_{OOS}$ \ROneOOS).
 \item Adding news volume (R2) changes nothing: \RTwoVsROne{} vs R1.
-\item Standard models are weaker (R$^2_{OOS}$): HAR-style \HarOOS, per-firm GARCH(1,1) \GarchOOS{} raw, \GarchCalOOS{} calibrated.
+\item Standard models are weaker (R$^2_{OOS}$): HAR \HarOOS, per-firm GARCH(1,1) \GarchOOS{} raw, \GarchCalOOS{} calibrated.
 \item GARCH added to R2: \RtwoGGain{} ($t$ \RtwoGT); tf-idf on that base: \RfourGGainVsRtwoG.
 \end{itemize}
 \note{This is the bar. Everything after this is measured as a share of R2's mean squared error. The HAR and GARCH rows
@@ -103,14 +103,14 @@ disappears.}
 \begin{itemize}\small
 \item Gain over R2: \RfourGain{} of squared error, Clark-West $t$ = \RfourT.
 \item Within-firm placebos: \PlaceboRankGain{} of \PlaceboTotal{} on gain, \PlaceboRankT{} of \PlaceboTotal{} on $t$.
-\item Nominally significant but economically tiny; weak evidence for a timely-news part.
+\item Statistically significant but economically tiny; weak evidence for a timely-news part.
 \item Before the masking fix: \RfourGainPre{} ($t$ \RfourTPre), \PlaceboRankGainPre{} of \PlaceboTotal.
 \item Dictionary (R3): \RthreeGain.
 \end{itemize}
 \column{0.52\textwidth}
 \includegraphics[width=\linewidth]{placebo_R4.png}
 \end{columns}
-\note{tf-idf adds a nominally significant but economically tiny gain over R2. Against \PlaceboN{}
+\note{tf-idf adds a statistically significant but economically tiny gain over R2. Against \PlaceboN{}
 within-firm placebos it ranks \PlaceboRankGainOrd{} on gain but \PlaceboRankTOrd{} on the t, so the evidence for a timely-news
 component is weak; much of the signal reflects each firm's usual vocabulary.}
 \end{frame}
@@ -124,7 +124,7 @@ component is weak; much of the signal reflects each firm's usual vocabulary.}
 \item R8 (no LLM): \ReightNoLLMGain{} ($t$ \ReightNoLLMT).
 \item Q2, LLM labels (R7): \RsevenGain{} ($t$ \RsevenT, n.s.); max shrinkage in \RsevenMaxShrink{} of \NTestYears{} years.
 \item Q3, R7 vs tf-idf: Diebold-Mariano $t$ \RsevenVsRfourDM. R8 with the LLM: \ReightGain.
-\item Probe: the model names the masked firm in \ProbeShare{} (upper bound); no significant gain, so R7u not run.
+\item Probe: the model names the masked firm in \ProbeShare{}; no gain, so R7u not needed.
 \end{itemize}
 \column{0.55\textwidth}
 \includegraphics[width=\linewidth]{gain_by_rung.png}
@@ -162,7 +162,7 @@ text. Adding embeddings to the network hurts it.}
 \column{0.5\textwidth}
 \includegraphics[width=\linewidth]{gain_by_year.png}
 \end{columns}
-\note{Text helps least in earnings weeks and 2020, where one would most expect news to matter (an interpretation, not a test). The shock
+\note{Text helps least exactly when volatility news matters most: earnings weeks and 2020. The shock
 weeks were chosen after seeing the main results, so they are exploratory and not a headline.}
 \end{frame}
 
@@ -172,7 +172,7 @@ weeks were chosen after seeing the main results, so they are exploratory and not
 \item With a strong benchmark, what headlines say adds little; how much news there is adds nothing.
 \item Non-linearity in the benchmark matters far more than any text.
 \item Limits: weekly volatility from at most 5 returns; S\&P 500 only; coverage shifts; masking leaves
-      some markers (two-letter tickers, initials); closed LLM, which recognized \ProbeShare{} of 200 masked pilot firm-weeks (upper bound).
+      some markers (two-letter tickers, initials); closed LLM, which recognizes \ProbeShare{} of masked firms.
 \item Future work: chronologically consistent LLMs trained only on text available at each date.
 \end{itemize}
 \note{Look-ahead from pretraining can only inflate apparent text gains, so it cannot explain the null

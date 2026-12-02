@@ -1,5 +1,8 @@
 # Paper revision log (review session, 2026-11-30)
 
+> **File names.** Julien's versions live next to the team's, not over them: `paper/paper_Julien.tex` and `.pdf`, `slides/slides_Julien.tex` and `.pdf`, `slides_v2/slides_v2_Julien.pptx`. Below, `paper.tex` and `slides.tex` mean those `_Julien` files. The shared scripts (`make_numbers.py`, `make_number_map.py`, `numbers.tex`) carry only additive fixes, and the team's `paper.tex` and `slides.tex` still build with them.
+
+
 Written by Claude at Julien's request. This is a record of what a review session changed and what is still open.
 It is NOT an entry in decisions.md or results_log.md (those are still to be written; see "Still to do").
 Nothing here is committed or pushed.

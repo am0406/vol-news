@@ -1,6 +1,6 @@
 """Alternative slide deck (PowerPoint), built from results/*.csv only (aggregates, no firm-level data).
 
-  python slides_v2/build_deck.py [output.pptx]      ->  default slides_v2/slides_v2.pptx      (needs python-pptx)
+  python slides_v2/build_deck.py [output.pptx]      ->  default slides_v2/slides_v2_Julien.pptx      (needs python-pptx)
 
 Every number on a slide is read from results/ (or from slides/numbers.tex, the paper's verified macros); only labels and
 wording are typed. Charts are native PowerPoint charts (right-click > Edit Data). Speaker notes hold the talking points, the
@@ -28,7 +28,7 @@ from pptx.util import Inches, Pt
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 RES = os.path.join(ROOT, 'results')
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, 'slides_v2.pptx')
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, 'slides_v2_Julien.pptx')
 
 INK, MUTED, GRAY = '1B2433', '3F4A5C', 'A7B0BC'
 TEAL, ORANGE, RED, LIGHT, WHITE, SOFT = '0B6E99', 'D9731A', 'B23A2E', 'F1F4F8', 'FFFFFF', 'C8D0DC'
