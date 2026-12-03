@@ -403,51 +403,76 @@ five years, and the embeddings gain nothing. The network without text gains far 
 Section~\ref{sec:shocktheory} interprets the pattern.
 
 % ================================================================================================
-\section{Robustness and interpretation}\label{sec:robust}
-\paragraph{Pre-specified subsamples (Table~\ref{tab:sub}).} tf-idf's gain is positive in news weeks, in non-earnings
-weeks, in every size third and excluding 2020. It is negative in earnings weeks (\RfourEarn) and in 2020
-(\RfourTwentyTwenty). These are point estimates, not tests that text hurts there. The pattern is that text helps least
-where one would most expect news to matter. In no-news weeks, every linear text rung equals R2 by construction.
+\section{Robustness}\label{sec:robust}
+\subsection{Pre-specified subsamples}
+The subsamples fixed before any fit tell a consistent story (Table~\ref{tab:sub}). tf-idf gains in weeks with news, in
+weeks without earnings, in every size third and when 2020 is excluded, but it loses in earnings weeks
+(\RfourEarnAbs, $t$ = \RfourEarnT) and in 2020 (\RfourTwentyTwentyAbs). Text thus helps least where one would expect news to
+matter most, while the network without text gains everywhere, most of all in earnings weeks; Section~\ref{sec:shocktheory}
+offers an explanation.
 
 \begin{table}[htbp]\centering\small
-\caption{Gain vs R2 in the pre-specified subsamples (test years), with R4's Clark-West $t$ against R2. 2020 and 2022
-are the two single-year cuts pre-specified. Every year is in Table~\ref{tab:year}.}\label{tab:sub}
-\begin{tabular}{lrccccc}
+\caption{Gain over R2 in the pre-specified subsamples of the test years, with tf-idf's Clark--West $t$ against R2.
+2020 and 2022 are the two single-year cuts fixed in advance; every year is in Table~\ref{tab:year}.}\label{tab:sub}
+\begin{tabular}{lrcccc}
 \toprule
-Subsample & $n$ & R4 & R4 $t$ & R5 & R7 (no LLM) & R8 \\
+Subsample & Firm-weeks & tf-idf (R4) & R4 $t$ & Embeddings (R5) & Network (R8) \\
 \midrule
-\SubsampleRows
+\SubsampleRowsShort
 \bottomrule
 \end{tabular}
 \end{table}
 
-\paragraph{The masking fix.} After the missed name forms were added, R4's gain fell from \RfourGainPre{} to \RfourGain,
-R5's from \RsixGainPre{} to \RsixGain, and the elastic net's from \RfourENGainPre{} to \RfourENGain. Part of the pre-fix
-signal was firm identity.
+\subsection{COVID}\label{sec:covid}
+The walk-forward design kept COVID out of the early fits: the 2019 and 2020 forecasts come from fits through 2016 and
+2017, tuned on 2017--2018 and 2018--2019. In 2020 tf-idf lost \RfourTwentyTwentyAbs, the embeddings and the LLM labels
+were switched off, and the network without text gained \RtenBYrTwenty. Table~\ref{tab:covid} shows what happens when
+the crash years are dropped. Without 2020 and without 2020--2021, tf-idf's gain rises to \CovidRfourExAAbs{} and
+\CovidRfourExBAbs{} with an unchanged $t$, the embeddings and the LLM labels stay near zero, and the network without
+text keeps most of its gain (\CovidRtenBExAAbs{} and \CovidRtenBExBAbs). The penalty for adding text to the network
+shrinks. The network with embeddings and LLM labels is no longer significantly below the network without text
+(Diebold--Mariano $t$ = \CovidRtenLLMvsRtenBDMExA{} and \CovidRtenLLMvsRtenBDMExB), while the network with embeddings
+only is still significantly below it without 2020 ($t$ = \CovidRtenvsRtenBDMExA) but not without 2020--2021
+($t$ = \CovidRtenvsRtenBDMExB). COVID also inflates the pooled $R^2$, which falls from \RTwoOOS{} to
+\CovidRtwoOOSExA{} without 2020 and \CovidRtwoOOSExB{} without 2020--2021, because each firm's historical mean badly
+misses the 2020 spike. And the benchmark itself changed: its slope on a negative weekly return steepens from about
+\NegSlopeEarly{} in the 2019--2022 fits to \NegSlopeLast{} in the 2023 fit, the first whose training window includes
+2020, so a 1\% weekly loss raises next week's log volatility by about \NegEffectPre{} before and \NegEffectPost{}
+after. None of the findings depends on the COVID years.
 
-\paragraph{What tf-idf picks up.} The largest coefficients in the last refit (Figure~\ref{fig:terms}) are partly
-interpretable. Trading resumptions and price-target cuts raise predicted volatility, while deals, acquisitions,
-``hot stock'' and store sales lower it. But news sources (MarketWatch, Barron's) also rank high, and so do three firm
-markers the short-ticker rule leaves unmasked: the tickers MU and WM and the initials HJ. These are largely each firm's
-own (\MarkerMU, \MarkerWM{} and \MarkerHJ{} of the headlines holding them). The within-firm placebo nets out such
-identity effects only in part.
+\begin{table}[htbp]\centering\small
+\caption{Gain over R2 with and without the COVID years (saved forecasts, no refit). In parentheses: Clark--West $t$
+against R2 for tf-idf, embeddings and LLM labels; Diebold--Mariano $t$ against R2 for the network without text, and
+against the network without text for R9 and R10. Excluding 2020 is a pre-specified subsample; excluding 2020--2021 was
+chosen after the results, and no placebo was run for it.}\label{tab:covid}
+\begin{tabular}{lccc}
+\toprule
+ & All test years & Excluding 2020 & Excluding 2020--2021 \\
+\midrule
+\CovidRows
+\bottomrule
+\end{tabular}
+\end{table}
 
-\begin{figure}[htbp]\centering
-\includegraphics[width=0.75\linewidth]{top_terms_R4_last_fit.png}
-\caption{Largest positive and negative tf-idf coefficients, last refit (test year 2023). Terms are stemmed, bigrams
-are within a headline, and \texttt{xfirmx} is the mask token.}\label{fig:terms}
-\end{figure}
+\subsection{Masking and the LLM}\label{sec:mask}
+Masking matters for the word-based results. After the audit added the missed name forms, tf-idf's gain fell from
+\RfourGainPreAbs{} to \RfourGainAbs, the embeddings' from \RsixGainPreAbs{} to \RsixGainAbs{} and the elastic net's from
+\RfourENGainPreAbs{} to \RfourENGainAbs, so part of the pre-fix signal was firm identity. Three markers remain that the
+short-ticker rule leaves unmasked, the tickers MU and WM and the initials HJ, and \MarkerMU, \MarkerWM{} and
+\MarkerHJ{} of the headlines holding them are the firm's own. For the LLM the issue runs deeper. Asked to name the
+hidden company in \ProbeN{} masked pilot firm-weeks from 2010--2018, the model named it in \ProbeShare{} of cases and
+said ``unknown'' in \ProbeUnknown, with thinking switched on, so the share is an upper bound. Masking hides names from
+the text but not the firm from the model, which opens two channels. The model may recall what happened next, but such
+look-ahead can only inflate a gain, and there is none, which is why the names-shown run was made conditional on one.
+The model may also be distracted: \citet{glasserman2024} find that a model's general knowledge of a recognized firm
+degrades its reading of the news, so that anonymization helps most for large firms, the kind we study. Recognition
+could therefore have made our labels noisier, and without hand labels we cannot separate that from an absence of
+signal.
 
-\paragraph{Exploratory, post hoc: shock weeks.} \emph{We chose this analysis after seeing the main results. It is
-logged as exploratory and is not a headline result.} Using only information known at $W$, shock weeks are those where
-(a) last week's return is in the bottom 5\% of that week's cross-section, or (b) its absolute value is in the top 5\%.
-On the saved forecasts, with no refit, tf-idf gains \RfourShockA{} ($t$ = \RfourShockTA, $n$ = \ShockNA) in (a) and
-\RfourShockB{} ($t$ = \RfourShockTB, $n$ = \ShockNB) in (b), while the embeddings gain nothing. Against the same
-\PlaceboN{} placebos, the real gain ranks first on both gain and $t$ in both cuts. In (a), every placebo loses to R2
-(the best: \ShockPlaceboMaxA). In (b), the best placebo comes close (\ShockPlaceboMaxB, $t$ = \ShockPlaceboMaxTB). Two
-caveats apply. These are two post hoc cuts, and the network without text (R8) gains far more in the same weeks
-(\RtenBShockA{} in (a) and \RtenBShockB{} in (b)), because these are the weeks where the benchmark is most wrong. The
-pattern is suggestive at most and needs a fresh, pre-specified test.
+\subsection{What tf-idf picks up}
+The largest tf-idf coefficients in the last fit are partly interpretable. Trading resumptions and price-target cuts
+raise predicted volatility, while deals, acquisitions, ``hot stock'' headlines and store sales lower it, but the names
+of news sources and the leftover firm markers also rank high, another sign of firm identity in the signal.
 
 % ================================================================================================
 \section{Why is the text effect so small?}\label{sec:why}

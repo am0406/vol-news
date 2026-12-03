@@ -428,6 +428,7 @@ def paper_v3_macros(g, cw):
     out['RTwoOOSCalmLo'], out['RTwoOOSCalmHi'] = num(calm.min(), 2), num(calm.max(), 2)
     sub = csv('p6_subsamples').set_index(['subsample', 'rung'])['gain_vs_r2']
     out['RtenBNoNews'] = pct(sub[('no-news weeks', 'R10b')], 2)
+    out['RfourEarnT'] = num(csv('p6_subsamples').set_index(['subsample', 'rung']).loc[('earnings weeks', 'R4'), 'cw_t'], 2)
     tl = csv('tuning_log')
     out['RthreeMaxShrink'] = str(int((tl.loc[tl['rung'] == 'R3', 'max_shrinkage'].astype(str) == 'True').sum()))
     return out
