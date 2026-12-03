@@ -12,7 +12,8 @@ import os, re, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'src'))
 from vn.labels import DISPLAY
-DOCS = {'paper': os.path.join(ROOT, 'paper', 'paper.tex'), 'slides': os.path.join(ROOT, 'slides', 'slides.tex'),
+DOCS = {'paper': os.path.join(ROOT, 'paper', 'paper.tex'),
+        'paper v3': os.path.join(ROOT, 'paper', 'paper_revised.tex'), 'slides': os.path.join(ROOT, 'slides', 'slides.tex'),
         'final deck': os.path.join(ROOT, 'slides', 'final.tex'),
         'presentation': os.path.join(ROOT, 'slides', 'presentation.tex')}
 OUT = os.path.join(ROOT, 'notes', 'writeup_number_map.md')
@@ -135,6 +136,37 @@ SOURCES = {
     'GarchCalSlopeHi': ("p8_garch_calibration.csv", "max of the garch slope over test years"),
     'GarchMedianShortMax': ("p8_garch_params.csv", "max over years of n_median_short"),
     'GarchPersistMed': ("p8_garch_params.csv", "median over years of median_alpha + median_beta"),
+    # paper v3 (notes/paper_v3_instructions.md, 2026-12-02; make_numbers.paper_v3_macros)
+    'SampleRows': ("p1_panel_overview.csv", "by period: firm_weeks, firm_weeks / weeks, firm-week-weighted no_news_share and headlines_mean (Table 1, dropped from paper v3 for pages)"),
+    'ByYearRowsOff': ("metrics.csv + tuning_log.csv", "ByYearRows, 'off' where max_shrinkage is True for that rung and test year"),
+    'SubsampleRowsShort': (SUB, "n, R4 gain_vs_r2 and cw_t, R6 and R10b gain_vs_r2, per subsample"),
+    'CovidRows': ("p9_excluding_covid.csv + metrics.csv + significance.csv + p4_nn_tests.csv + p7_llm_tests.csv", "gain_vs_r2 (t) per rung and set; all-years t from the frozen tests"),
+    **{f'Covid{n}Ex{k}': ("p9_excluding_covid.csv", f"set '{s}', {sel}")
+       for k, s in [('A', 'excluding 2020'), ('B', 'excluding 2020 and 2021')]
+       for n, sel in [('RtwoOOS', 'rung R2, r2_oos'), ('N', 'rung R2, n'), ('Rfour', 'rung R4, gain_vs_r2'),
+                      ('Rsix', 'rung R6, gain_vs_r2'), ('Rseven', 'rung R7, gain_vs_r2'), ('RtenB', 'rung R10b, gain_vs_r2'),
+                      ('Rten', 'rung R10, gain_vs_r2'), ('RtenLLM', 'rung R10llm, gain_vs_r2'), ('RfourT', 'rung R4, cw_vs_r2_t'),
+                      ('RtenvsRtenBDM', 'rung R10, dm_vs_r10b_t'), ('RtenLLMvsRtenBDM', 'rung R10llm, dm_vs_r10b_t'),
+                      ('RtenvsRtenBP', 'rung R10, dm_vs_r10b_p')]},
+    'RsevenShockA': (SHOCK, "(a), R7, gain_vs_r2"), 'RsevenVsRfourShockDMA': (SHOCK, "(a), R7, dm_t (vs R4)"),
+    'RtenShockA': (SHOCK, "(a), R10, gain_vs_r2"), 'RtenVsRtenBShockDMA': (SHOCK, "(a), R10, dm_t (vs R10b)"),
+    'RtwoSSEShareTwenty': ("weekly_losses.csv", "rung R1 rows, sum of sse_R2 in 2020 / sum over the test years"),
+    'RatioNNTfidf': (POOLED, "gain_vs_r2 of R10b / gain_vs_r2 of R4"),
+    'NDistinctFirms': ("p1_distinct_firms.csv (slides/make_distinct_firms.py)", "distinct_firms"),
+    'EarnEffMove': ("p1_earnings_timing.csv", "share_effective_week_differs x 100"),
+    'NoveltyHeadShare': ("p1_novelty_options.csv", "headlines, frozen rule / rule R0"),
+    'NoveltyFWShare': ("p1_novelty_options.csv", "news_firm_weeks, frozen rule / rule R0"),
+    'NegEffectPre': ("p6_negative_return_slope.csv", "rung R2, -0.01 x mean slope over test years 2019-2022"),
+    'NegEffectPost': ("p6_negative_return_slope.csv", "rung R2, -0.01 x slope in test year 2023"),
+    'RfourYrNineteen': ("metrics.csv", "rung R4, period 2019, gain_vs_r2"),
+    'RtenBYrNineteen': ("metrics.csv", "rung R10b, period 2019, gain_vs_r2"),
+    'RtenBYrTwenty': ("metrics.csv", "rung R10b, period 2020, gain_vs_r2"),
+    'RTwoOOSTwenty': ("metrics.csv", "rung R2, period 2020, r2_oos"),
+    'RTwoOOSCalmLo': ("metrics.csv", "rung R2, min r2_oos over 2019, 2021, 2023"),
+    'RTwoOOSCalmHi': ("metrics.csv", "rung R2, max r2_oos over 2019, 2021, 2023"),
+    'RtenBNoNews': (SUB, "no-news weeks, R10b, gain_vs_r2"),
+    'RfourEarnT': (SUB, "earnings weeks, R4, cw_t"),
+    'RthreeMaxShrink': ("tuning_log.csv", "rung R3, rows with max_shrinkage True"),
 }
 LLM_MACROS = []
 
@@ -157,6 +189,8 @@ CONSTANTS = [
     ('shock weeks: bottom 5% / top 5% of the week', 'decisions.md C 2026-11-24 (exploratory shock weeks); config.py SHOCK_WEEKS'),
     ('LLM: 13 event types, 200-firm-week probe, $100 cap, claude-haiku-5-5', 'notes/llm_prompt_v1.md; notes/llm_probe_v1.md; decisions.md B "LLM design"'),
     ('2019-2022 fits vs 2023 fit (MiniLM, leverage slope)', 'test years, config.py TEST_YEARS; MiniLM: p5_minilm_cutoff.csv'),
+    ('paper v3: 1% weekly loss (illustration of the slope); 9.6cm (table column width); Haiku 5.5 (model version); 0.56 (figure width)', 'not results'),
+    ('paper v3: 1,000 pilot firm-weeks, 100 reserved pilot firm-weeks, 40 headlines, 13 event types, scales 0-4, -2..+2, 0-2', 'decisions.md B "LLM design"; notes/llm_prompt_v2.md'),
     ('slides: 20-minute talk, 11 slides (slides.tex); 23 + 5 appendix (final.tex, not used); 24 + 6 appendix (presentation.tex)', 'presentation format (not a result)'),
     ('final deck: 18 LLM features (13 event dummies, uncertainty, tone, abs(tone), material, pending)', 'notes/llm_prompt_v2.md "Features"'),
     ('final deck: LLM pilot on 1,000 firm-weeks from 2010-2018, two settings (H0, H1)', 'decisions.md B "LLM design"; p7_llm_pilot.csv h0_n, h1_n'),
@@ -181,13 +215,14 @@ def used_in(macro, texts):
 
 
 def source(macro):
-    base = macro[:-3] if macro.endswith('Ord') and macro[:-3] in SOURCES else macro
+    base = macro[:-3] if macro[-3:] in ('Ord', 'Abs') and macro[:-3] in SOURCES else macro
     if macro in LLM_MACROS:
         return 'results/ (LLM)', LLM
     if base not in SOURCES:
         raise KeyError(f'no source listed for \\{macro}: add it to SOURCES')
     f, sel = SOURCES[base]
-    return 'results/' + f, sel + (' (as an ordinal)' if base != macro else '')
+    note = {'Ord': ' (as an ordinal)', 'Abs': ' (unsigned, for prose)'}.get(macro[-3:], '') if base != macro else ''
+    return 'results/' + f, sel + note
 
 
 def main():

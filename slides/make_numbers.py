@@ -119,6 +119,7 @@ def macros():
                  ('probe_share_wrong', 'ProbeWrong')]:
         out[n] = num(100 * float(pilot[k]), 1) + r'\%'
     out.update(llm_macros(g, cw))
+    out.update(paper_v3_macros(g, cw))
     return out
 
 
@@ -293,6 +294,154 @@ def paper_macros(g, cw):
     return out
 
 
+PERIODS = {'2010--2013': (2010, 2013), '2014--2017': (2014, 2017), '2018--2021': (2018, 2021),
+           '2022--2023': (2022, 2023)}
+
+
+def sample_rows():
+    """Paper Table 1: firm-weeks, firms per week, share without news and mean headlines per firm-week
+    (zeros included) by period, from p1_panel_overview.csv; shares and means weighted by firm-weeks."""
+    ov = csv('p1_panel_overview')
+    rows = []
+    for lab, (a, b) in {**PERIODS, 'All years': (ov['year'].min(), ov['year'].max())}.items():
+        p = ov[(ov['year'] >= a) & (ov['year'] <= b)]
+        fw = p['firm_weeks']
+        cells = [f'{int(fw.sum()):,}', f"{fw.sum() / p['weeks'].sum():.0f}",
+                 num(100 * (p['no_news_share'] * fw).sum() / fw.sum(), 1) + r'\%',
+                 num((p['headlines_mean'] * fw).sum() / fw.sum(), 1)]
+        rows.append(('\\midrule\n' if lab == 'All years' else '') + lab + ' & ' + ' & '.join(cells) + ' \\\\')
+    return '\n'.join(rows)
+
+
+def by_year_off_rows():
+    """Paper Table 4: by_year_rows, with 'off' where the tuning chose maximum shrinkage
+    (results/tuning_log.csv, max_shrinkage), so the rung equals R2 that year."""
+    m = csv('metrics', dtype={'period': str})
+    years = sorted(p for p in m['period'].unique() if p != 'pooled') + ['pooled']
+    tl = csv('tuning_log')
+    off = set(zip(tl.loc[tl['max_shrinkage'].astype(str) == 'True', 'rung'], tl.loc[tl['max_shrinkage'].astype(str) == 'True', 'test_year'].astype(str)))
+    oos = m[m['rung'] == 'R2'].set_index('period')['r2_oos']
+    rows = ['R2: R$^2_{OOS}$ & ' + ' & '.join(num(oos[y], 3) for y in years) + ' \\\\ \\midrule']
+    gain = m.set_index(['rung', 'period'])['gain_vs_r2']
+    for r, lab in LABELS.items():
+        if r != 'R2':
+            cells = ['off' if (r, y) in off else pct(gain[(r, y)], gain_digits(r)) for y in years]
+            rows.append(lab + ' & ' + ' & '.join(cells) + ' \\\\')
+    return '\n'.join(rows)
+
+
+def subsample_short_rows():
+    """Paper Table 5: subsample_rows without the all-text-but-LLM column: n, R4 gain and CW t, R6, R10b."""
+    sub = csv('p6_subsamples').set_index(['subsample', 'rung'])
+    rows = []
+    for name in dict.fromkeys(sub.index.get_level_values(0)):
+        r4 = sub.loc[(name, 'R4')]
+        t = '--' if pd.isna(r4['cw_t']) else num(r4['cw_t'], 2)
+        cells = [f"{int(r4['n']):,}", pct(r4['gain_vs_r2']), t] + [pct(sub.loc[(name, r), 'gain_vs_r2'], gain_digits(r))
+                                                                  for r in ['R6', 'R10b']]
+        rows.append(name + ' & ' + ' & '.join(cells) + ' \\\\')
+    return '\n'.join(rows)
+
+
+COVID_ROWS = [('R4', 'tf-idf (R4)', 'cw_vs_r2_t'), ('R6', 'Embeddings (R5)', 'cw_vs_r2_t'),
+              ('R7', 'LLM labels (R6)', 'cw_vs_r2_t'), ('R10b', 'Network, no text (R8)', 'dm_vs_r2_t'),
+              ('R10', 'Network + embeddings (R9)', 'dm_vs_r10b_t'),
+              ('R10llm', 'Network + embeddings + LLM (R10)', 'dm_vs_r10b_t')]
+
+
+def covid_macros(g, cw):
+    """Paper Section 5.2 (decisions.md Section C, 2026-12-02): macros and table rows from
+    results/p9_excluding_covid.csv (sets A = excluding 2020, B = excluding 2020 and 2021); the all-years
+    column from metrics.csv, significance.csv, p4_nn_tests.csv, p7_llm_tests.csv and weekly_losses.csv."""
+    x = csv('p9_excluding_covid').set_index(['set', 'rung'])
+    sets = {'A': 'excluding 2020', 'B': 'excluding 2020 and 2021'}
+    out = {}
+    for k, s in sets.items():
+        out[f'CovidRtwoOOSEx{k}'] = num(x.loc[(s, 'R2'), 'r2_oos'], 3)
+        out[f'CovidNEx{k}'] = f"{int(x.loc[(s, 'R2'), 'n']):,}"
+        for r, n in [('R4', 'Rfour'), ('R6', 'Rsix'), ('R7', 'Rseven'), ('R10b', 'RtenB'), ('R10', 'Rten'),
+                     ('R10llm', 'RtenLLM')]:
+            out[f'Covid{n}Ex{k}'] = pct(x.loc[(s, r), 'gain_vs_r2'], gain_digits(r))
+        out[f'CovidRfourTEx{k}'] = num(x.loc[(s, 'R4'), 'cw_vs_r2_t'], 2)
+        out[f'CovidRtenvsRtenBDMEx{k}'] = num(x.loc[(s, 'R10'), 'dm_vs_r10b_t'], 2)
+        out[f'CovidRtenLLMvsRtenBDMEx{k}'] = num(x.loc[(s, 'R10llm'), 'dm_vs_r10b_t'], 2)
+        out[f'CovidRtenvsRtenBPEx{k}'] = num(x.loc[(s, 'R10'), 'dm_vs_r10b_p'], 2)
+    sig = pd.concat([csv('significance'), csv('p4_nn_tests'), csv('p7_llm_tests')]).drop_duplicates(['test', 'rung'])
+    dm_b = sig[sig['test'] == 'DM vs R10b'].set_index('rung')['t']
+    full_t = {'R10b': float(paper_macros_rtenb_dm()), 'R10': dm_b['R10'], 'R10llm': dm_b['R10llm']}
+    rows = ["Benchmark R2: $R^2_{OOS}$ & " + num(g.loc['R2', 'r2_oos'], 3) + ' & ' +
+            ' & '.join(num(x.loc[(s, 'R2'), 'r2_oos'], 3) for s in sets.values()) + ' \\\\ \\midrule']
+    for r, lab, col in COVID_ROWS:
+        d = gain_digits(r)
+        t0 = cw[r] if col == 'cw_vs_r2_t' else full_t[r]
+        cells = [f"{pct(g.loc[r, 'gain_vs_r2'], d)} ({num(t0, 2)})"]
+        cells += [f"{pct(x.loc[(s, r), 'gain_vs_r2'], d)} ({num(x.loc[(s, r), col], 2)})" for s in sets.values()]
+        rows.append(lab + ' & ' + ' & '.join(cells) + ' \\\\')
+    rows.append('\\midrule\nFirm-weeks & ' + f"{int(g.loc['R2', 'n']):,} & " +
+                ' & '.join(f"{int(x.loc[(s, 'R2'), 'n']):,}" for s in sets.values()) + ' \\\\')
+    out['CovidRows'] = '\n'.join(rows)
+    return out
+
+
+def paper_macros_rtenb_dm():
+    """R10b's Diebold-Mariano t against R2 (weekly mean of e2_R2 - e2_R10b, Newey-West 4 lags), as in
+    paper_macros' RtenBVsRtwoDM, unformatted."""
+    wl = csv('weekly_losses').query("rung == 'R10b'").sort_values('week_start')['dm_diff_mean'].to_numpy(float)
+    T, L = len(wl), 4
+    u = wl - wl.mean()
+    lrv = u @ u / T + sum(2 * (1 - j / (L + 1)) * (u[j:] @ u[:-j]) / T for j in range(1, L + 1))
+    return wl.mean() / (lrv / T) ** 0.5
+
+
+def paper_v3_macros(g, cw):
+    """New macros for paper v3 (notes/paper_v3_instructions.md, 2026-12-02). Existing macros unchanged."""
+    out = {'SampleRows': sample_rows(), 'ByYearRowsOff': by_year_off_rows(), 'SubsampleRowsShort': subsample_short_rows(),
+           **covid_macros(g, cw)}
+    sh = csv('p6_shock_weeks').set_index(['subsample', 'rung'])
+    a = sh.index.get_level_values(0).unique()[0]                            # (a) ret_w bottom 5%
+    out['RsevenShockA'] = pct(sh.loc[(a, 'R7'), 'gain_vs_r2'], 3)
+    out['RsevenVsRfourShockDMA'] = num(sh.loc[(a, 'R7'), 'dm_t'], 2)
+    out['RtenShockA'] = pct(sh.loc[(a, 'R10'), 'gain_vs_r2'], 2)
+    out['RtenVsRtenBShockDMA'] = num(sh.loc[(a, 'R10'), 'dm_t'], 2)
+    wl = csv('weekly_losses').query("rung == 'R1'")
+    sse = wl.groupby(pd.to_datetime(wl['week_start']).dt.year)['sse_R2'].sum()
+    out['RtwoSSEShareTwenty'] = num(100 * sse[2020] / sse.sum(), 0) + r'\%'
+    out['RatioNNTfidf'] = f"{g.loc['R10b', 'gain_vs_r2'] / g.loc['R4', 'gain_vs_r2']:.0f}"
+    out['NDistinctFirms'] = f"{int(csv('p1_distinct_firms')['distinct_firms'].iloc[0]):,}"
+    et = csv('p1_earnings_timing', index_col=0)['value']
+    out['EarnEffMove'] = num(100 * et['share_effective_week_differs'], 2) + r'\%'
+    nov = csv('p1_novelty_options')
+    base, frozen = nov[nov['rule'].str.startswith('R0')], nov[nov['rule'].str.contains('frozen')]
+    out['NoveltyHeadShare'] = num(100 * frozen['headlines'].sum() / base['headlines'].sum(), 0) + r'\%'
+    out['NoveltyFWShare'] = num(100 * frozen['news_firm_weeks'].sum() / base['news_firm_weeks'].sum(), 1) + r'\%'
+    neg = csv('p6_negative_return_slope')
+    r2 = neg[neg['rung'] == 'R2'].set_index('test_year')['negative_return_slope']
+    out['NegEffectPre'] = num(-0.01 * r2.loc[r2.index < r2.index.max()].mean(), 3)   # 1% weekly loss, decimal returns
+    out['NegEffectPost'] = num(-0.01 * r2.iloc[-1], 3)
+    m = csv('metrics', dtype={'period': str}).set_index(['rung', 'period'])
+    out['RfourYrNineteen'] = pct(m.loc[('R4', '2019'), 'gain_vs_r2'], 3)
+    out['RtenBYrNineteen'] = pct(m.loc[('R10b', '2019'), 'gain_vs_r2'], 1)
+    out['RtenBYrTwenty'] = pct(m.loc[('R10b', '2020'), 'gain_vs_r2'], 1)
+    oos = m.xs('R2')['r2_oos']
+    out['RTwoOOSTwenty'] = num(oos['2020'], 3)
+    calm = oos[['2019', '2021', '2023']]
+    out['RTwoOOSCalmLo'], out['RTwoOOSCalmHi'] = num(calm.min(), 2), num(calm.max(), 2)
+    sub = csv('p6_subsamples').set_index(['subsample', 'rung'])['gain_vs_r2']
+    out['RtenBNoNews'] = pct(sub[('no-news weeks', 'R10b')], 2)
+    out['RfourEarnT'] = num(csv('p6_subsamples').set_index(['subsample', 'rung']).loc[('earnings weeks', 'R4'), 'cw_t'], 2)
+    tl = csv('tuning_log')
+    out['RthreeMaxShrink'] = str(int((tl.loc[tl['rung'] == 'R3', 'max_shrinkage'].astype(str) == 'True').sum()))
+    return out
+
+
+def add_abs(m):
+    """For every signed percent macro (+x\\% or $-$x\\%), an unsigned twin ending in Abs, for prose."""
+    for k, v in list(m.items()):
+        if v.endswith(r'\%') and (v.startswith('+') or v.startswith('$-$')):
+            m[k + 'Abs'] = v[1:] if v.startswith('+') else v[3:]
+    return m
+
+
 def ordinal(k):
     k = int(k)
     return f"{k}{'th' if 10 <= k % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(k % 10, 'th')}"
@@ -307,7 +456,7 @@ def add_ordinals(m):
 
 
 def main():
-    m = add_ordinals(macros())
+    m = add_abs(add_ordinals(macros()))
     lines = ['% Generated by slides/make_numbers.py from results/*.csv (aggregates only). Do not edit.']
     lines += [f'\\newcommand{{\\{k}}}{{{v}}}' for k, v in m.items()]
     with open(OUT, 'w') as f:
