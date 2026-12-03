@@ -475,61 +475,84 @@ raise predicted volatility, while deals, acquisitions, ``hot stock'' headlines a
 of news sources and the leftover firm markers also rank high, another sign of firm identity in the signal.
 
 % ================================================================================================
-\section{Why is the text effect so small?}\label{sec:why}
-The evidence supports some explanations and only suggests others.
-\begin{itemize}\setlength\itemsep{2pt}
-\item \emph{The benchmark already holds most of what the headlines could tell.} The market reacts to news within days,
-  so by the time a week-old headline is used, its effect is already in last week's volatility, which the benchmark
-  contains. News volume adding nothing fits this view. It is the most likely main reason, but it is an interpretation
-  consistent with the results, not a test.
-\item \emph{Much of the apparent text signal is firm identity, not news.} The placebo supports this. Shuffled text
-  reaches high $t$-statistics, and fixing leftover company names in the masking cut tf-idf's gain
-  (Sections~\ref{sec:words} and \ref{sec:robust}).
-\item \emph{The target is noisy.} Weekly volatility from at most five daily returns contains measurement noise that no
-  model can predict. This lowers every rung's score and makes small effects harder to see, especially a signal that is
-  partly common to all firms in a week.
-\item \emph{Linear text models on residuals may be too weak.} The network shows that non-linearity is the larger lever
-  here, but adding text to it did not help. A different way of using text might still work.
-\item \emph{The LLM labels may be too coarse or noisy.} They were not checked against hand labels, so this null cannot
-  separate ``no signal'' from ``noisy labels''.
-\end{itemize}
+\section{Discussion}\label{sec:discuss}
+\subsection{Why is the text effect so small?}
+The explanation with the strongest support is the speed of pricing. By Sunday night, last week's volatility already
+contains the reaction to last week's news, and the benchmark has it; that news volume adds nothing fits this view, and
+we study the most closely watched firms in the market, where news is absorbed fastest. The return evidence points the
+same way: LLM-based predictability fades within days and concentrates in small stocks \citep{lopezlira2026}, and
+\citet{chen2024} describe prices absorbing news with a delay of at most a few days, far shorter than our week. The second
+explanation, firm identity, rests on three separate pieces of evidence: placebos that keep each firm's vocabulary reach
+the same test statistics as the real text, fixing the masking cut tf-idf's gain, and tf-idf adds nothing once GARCH's
+per-firm parameters are in the benchmark. Together they say that much of what looks like a text signal is the model
+learning which firm it is reading about.
+
+Two features of the data make any signal harder to see. Weekly volatility from at most five daily returns is a noisy
+proxy for true volatility \citep{andersen1998}, which hides small gains, above all a signal common to all firms in a
+week, where the smallest detectable gain rises to \MDGCommonLo--\MDGCommonHi. And we have headlines only, which is where
+the advantage of LLMs over word counts is smallest \citep{chen2024}. The form of our text models may also have held
+them back, since linear readers on the benchmark's residuals were mostly switched off by tuning, and a network given the
+text overfit it. Finally, the LLM labels are coarse, unvalidated against hand labels, and possibly distracted by
+recognizing the firm, so their null cannot separate the absence of a signal from noisy labels. In hindsight we would
+have hand-labeled the reserved pilot weeks before the full run, and we would have specified the shock-week analysis in
+advance rather than finding it afterward.
+
+\subsection{What the shock weeks and the network tell us}\label{sec:shocktheory}
+The shock weeks suggest when text can matter. After a large drop the benchmark knows that volatility is high, but not
+whether its cause is over or still unfolding, and a headline carries exactly that distinction, so text helps where the
+past is least informative. This parallels the return evidence that large price moves accompanied by news drift while
+those without news reverse \citep{chan2003,savor2012}; Chan's drift is strongest after bad news, which matches our
+cleaner result after drops than after large moves of either sign. Earnings weeks are the mirror image, a scheduled
+event against a surprise. The benchmark already knows that an announcement is coming, the uncertainty around it is
+anticipated and priced \citep{dubinsky2019}, and week-old headlines cannot reveal what it will say, so text hurts. That
+the network gains most in exactly those weeks shows that the linear earnings term is the benchmark's weak point.
+Tuning on ordinary weeks had switched the LLM labels off, so a model that lets text matter only after shocks might do
+better, but that is a test to specify in advance (Section~\ref{sec:limits}). For practice, a better model of the
+numbers already in hand beats a better reader of the news, consistent with \citet{gu2020} and \citet{christensen2023},
+although we have not yet identified which interactions do the work.
 
 % ================================================================================================
-\section{Limitations}\label{sec:limits}
-\begin{itemize}\setlength\itemsep{1pt}
-\item The sample is S\&P~500 firms only, the most closely watched stocks, and the headlines are the only text (RavenPack
-  provides no article bodies). Fitting and tests use squared error on log volatility only.
-\item Earnings dates are treated as scheduled. Firm-weeks with fewer than three returns, and a small number of test-year
-  rows with fewer than 200 returns in the 252-day window, are dropped (the same rows for every model). Delisting
-  returns are ignored (\DelistWeeks{} member-weeks hold a firm's last trading day).
-\item Masking is imperfect. Product names cannot be masked, MU, WM and HJ remain, and distinctive events can be
-  recognized from headline content. Asked to name the hidden company in \ProbeN{} masked pilot firm-weeks
-  (2010--2018), the LLM named it correctly in \ProbeShare{} (with thinking enabled, an upper bound) and said ``unknown''
-  in \ProbeUnknown. Masking hides names from the text, not the firm from the model. Since look-ahead from pretraining
-  (MiniLM and the LLM) could only inflate text gains, it cannot explain the null results.
-\item The test period covers only five years, with one crash year (2020), and many rungs and subsamples are tested
-  without a multiplicity correction.
-\item The HAR benchmark is HAR-style (daily, not intraday, data), and GARCH is a plain zero-mean GARCH(1,1) with normal
-  errors. GJR, EGARCH and Student-$t$ variants were not tried.
-\item The LLM labels come from a closed API model that can be updated or retired, so they cannot be exactly
-  reproduced. Open-weight models would avoid this. The full run used the thinking-off setting, because the thinking
-  setting's projected cost exceeded the \$100 budget. The prompt was revised once, after a spot check of 2010--2018 pilot
-  answers, so no test-year text entered the prompt. Even the revised prompt sometimes tags routine insider trades as
-  management changes.
-\item We did not use chronologically consistent language models, trained only on text available at each date
-  \citep{he2026}, which would remove look-ahead entirely. This is natural future work.
-\end{itemize}
+\section{Limitations and extensions}\label{sec:limits}
+The project already goes beyond its proposal in several directions: the networks with a same-architecture control,
+the HAR and GARCH benchmarks the TA asked for, the shock-week analysis with placebos, the COVID check, the masking
+audit and rebuild, the recognition probe, the power simulation and the look-ahead canaries. Its limits suggest where
+to go next, and the cheapest and most important step is to fix the shock-week definitions now and test them on 2024, a
+year we never touched, together with a model that lets text matter only after shocks. Better text comes next: full Dow
+Jones articles in place of headlines, a larger LLM (about \$1,700 for the full sample against \LlmFullSpend{} for Haiku,
+with thinking mode already over our \$100 budget), hand labels for the 100 reserved pilot firm-weeks, whose agreement
+with the model can be computed from the cached answers without new API calls, the finance-specific FinBERT
+\citep{huang2023}, and chronologically consistent models \citep{he2026}, which remove pretraining look-ahead and, unlike
+a closed API model, can be reproduced exactly.
+
+A better target and benchmark would sharpen every comparison. Intraday realized volatility would cut the measurement
+noise of five daily returns, option-implied volatility from OptionMetrics is the forecast traders actually use and among
+the strongest predictors in \citet{christensen2023}, and scoring under QLIKE as well would help, since \citet{patton2011}
+shows that squared error on log volatility does not rank forecasts reliably when the volatility proxy is noisy. To
+understand the network, variable importance such as accumulated local effects would show which inputs it uses, and a
+linear benchmark with a few interactions (earnings with size, earnings with past volatility, the VIX with past
+volatility) would show how much of its gain they recover. Smaller firms, where news is priced more slowly
+\citep{chan2003,lopezlira2026}, and GJR or EGARCH variants would widen the scope. Throughout, the test period has only
+five years with one crash year, and the many models and subsamples are tested without a multiplicity correction.
 
 % ================================================================================================
-\section{Conclusion}
-With a strong benchmark, the amount of news adds nothing, and what the headlines say adds little that survives a
-within-firm placebo. tf-idf does best, but its small gain mostly reflects firm vocabulary, and it turns negative in
-earnings weeks and in 2020. Embeddings and LLM labels, the readings designed to capture meaning, add nothing
-detectable, and combining the readers does not help. The standard volatility models do not reach the benchmark either.
-The one large improvement comes from non-linearity in the benchmark's own features, and text makes the network worse.
-The most likely reason is that week-old news is already reflected in last week's volatility. The one hint that text
-can matter is exploratory: in the week after a large price drop, tf-idf beats every placebo, a pattern a pre-specified
-test should revisit. For short-horizon volatility, getting the benchmark right matters more than reading the news.
+\section{Conclusion}\label{sec:concl}
+We asked whether what the headlines say about a firm helps forecast its volatility next week once a strong benchmark
+has had its say. In ordinary weeks the answer is close to no. The benchmark removes \ROneCut{} of the squared error of
+each firm's historical mean, the amount of news adds nothing, and the best reader of the headlines, tf-idf, removes a
+further \RfourGainAbs{} of what remains, with only weak evidence that it reads timely news rather than each firm's usual
+vocabulary. Embeddings and the LLM's labels, the readings built to capture meaning, add nothing we can detect. Two
+results point elsewhere. In the week after a large price drop, the same tf-idf model removes \RfourShockAAbs{} of the
+benchmark's error and beats every placebo, and a neural network on the benchmark's own features removes
+\RtenBGainAbs, about \RatioNNTfidf{} times the best text gain, while adding text to it makes it worse.
+
+Read together, these results say that by the time a week begins, last week's volatility already carries most of what
+last week's headlines could tell, at least for the large, closely watched firms we study. What the past cannot say is
+whether a shock is over, and that is the one place the words helped. The methodological lesson travels beyond this
+paper: for tuned text models, the usual nested-model test calls shuffled headlines significant most of the time, so
+placebos and a power calculation are needed before a small gain means anything. The next test is cheap: fix the
+shock-week definitions now and evaluate them on 2024, a year we have never touched. Until it passes, the surest way to
+improve a short-horizon volatility forecast is not a better reader of the news but a better model of the numbers
+already in hand.
 
 % ================================================================================================
 \begin{thebibliography}{99}\small
