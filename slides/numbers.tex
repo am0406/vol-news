@@ -178,6 +178,87 @@ R4 on R2 + GARCH & 0.3849 & +0.35\% & 2.28$^\ddagger$ \\}
 \newcommand{\RsevenUGain}{not run}
 \newcommand{\RsevenUT}{not run}
 \newcommand{\RsevenUVsRsevenDM}{not run}
+\newcommand{\SampleRows}{2010--2013 & 103,772 & 497 & 4.4\% & 13.9 \\
+2014--2017 & 103,238 & 496 & 2.6\% & 11.9 \\
+2018--2021 & 103,634 & 496 & 14.8\% & 12.0 \\
+2022--2023 & 51,533 & 496 & 2.6\% & 15.5 \\
+\midrule
+All years & 362,177 & 496 & 6.6\% & 13.0 \\}
+\newcommand{\ByYearRowsOff}{R2: R$^2_{OOS}$ & 0.188 & 0.606 & 0.158 & 0.403 & 0.171 & 0.383 \\ \midrule
+R1 benchmark (OLS) & +0.475\% & $-$0.246\% & +0.244\% & $-$0.310\% & +0.033\% & +0.031\% \\
+R3 dictionary (LM) & $-$0.057\% & $-$0.348\% & off & off & off & $-$0.098\% \\
+R4 tf-idf, ridge & +0.126\% & $-$0.135\% & +0.024\% & +0.021\% & +0.205\% & +0.039\% \\
+R4-EN tf-idf, elastic net & +0.099\% & $-$0.116\% & +0.046\% & +0.007\% & +0.212\% & +0.042\% \\
+R5 MiniLM embeddings & off & off & off & off & +0.086\% & +0.017\% \\
+R6 LLM labels, names hidden & $-$0.001\% & off & off & off & +0.009\% & +0.002\% \\
+R7 (no LLM): R3 + R4 + R5 & +0.028\% & $-$0.170\% & +0.030\% & +0.021\% & +0.210\% & +0.013\% \\
+R7: R3 + R4 + R5 + R6 & +0.028\% & $-$0.182\% & +0.029\% & +0.021\% & +0.214\% & +0.011\% \\
+R8 network, no text & +4.03\% & +4.93\% & +2.74\% & +3.22\% & +2.24\% & +3.52\% \\
+R9 network + embeddings & +1.15\% & $-$0.26\% & $-$0.55\% & +3.02\% & +3.95\% & +1.35\% \\
+R10 network + embeddings + LLM & +1.98\% & $-$0.53\% & +0.60\% & +3.51\% & +3.59\% & +1.67\% \\}
+\newcommand{\SubsampleRowsShort}{earnings weeks & 9,871 & $-$0.431\% & 0.37 & +0.057\% & +12.51\% \\
+other weeks & 118,479 & +0.093\% & 4.61 & +0.012\% & +2.50\% \\
+news weeks & 115,808 & +0.044\% & 4.13 & +0.019\% & +3.39\% \\
+no-news weeks & 12,542 & 0.000\% & -- & 0.000\% & +4.69\% \\
+small third & 42,697 & +0.050\% & 3.76 & +0.073\% & +4.77\% \\
+middle third & 42,799 & +0.045\% & 3.11 & +0.001\% & +3.85\% \\
+large third & 42,854 & +0.023\% & 3.25 & $-$0.024\% & +1.92\% \\
+excluding 2020 & 102,684 & +0.097\% & 4.13 & +0.023\% & +3.05\% \\
+2020 & 25,666 & $-$0.135\% & 1.59 & 0.000\% & +4.93\% \\
+2022 & 25,656 & +0.021\% & 1.27 & 0.000\% & +3.22\% \\}
+\newcommand{\CovidRtwoOOSExA}{0.239}
+\newcommand{\CovidNExA}{102,684}
+\newcommand{\CovidRfourExA}{+0.097\%}
+\newcommand{\CovidRsixExA}{+0.023\%}
+\newcommand{\CovidRsevenExA}{+0.002\%}
+\newcommand{\CovidRtenBExA}{+3.05\%}
+\newcommand{\CovidRtenExA}{+1.88\%}
+\newcommand{\CovidRtenLLMExA}{+2.40\%}
+\newcommand{\CovidRfourTExA}{4.13}
+\newcommand{\CovidRtenvsRtenBDMExA}{$-$2.11}
+\newcommand{\CovidRtenLLMvsRtenBDMExA}{$-$1.48}
+\newcommand{\CovidRtenvsRtenBPExA}{0.03}
+\newcommand{\CovidRtwoOOSExB}{0.263}
+\newcommand{\CovidNExB}{76,980}
+\newcommand{\CovidRfourExB}{+0.122\%}
+\newcommand{\CovidRsixExB}{+0.030\%}
+\newcommand{\CovidRsevenExB}{+0.003\%}
+\newcommand{\CovidRtenBExB}{+3.15\%}
+\newcommand{\CovidRtenExB}{+2.71\%}
+\newcommand{\CovidRtenLLMExB}{+3.01\%}
+\newcommand{\CovidRfourTExB}{4.31}
+\newcommand{\CovidRtenvsRtenBDMExB}{$-$0.82}
+\newcommand{\CovidRtenLLMvsRtenBDMExB}{$-$0.32}
+\newcommand{\CovidRtenvsRtenBPExB}{0.41}
+\newcommand{\CovidRows}{Benchmark R2: $R^2_{OOS}$ & 0.383 & 0.239 & 0.263 \\ \midrule
+tf-idf (R4) & +0.039\% (4.20) & +0.097\% (4.13) & +0.122\% (4.31) \\
+Embeddings (R5) & +0.017\% (1.04) & +0.023\% (1.04) & +0.030\% (1.05) \\
+LLM labels (R6) & +0.002\% (0.58) & +0.002\% (0.58) & +0.003\% (0.58) \\
+Network, no text (R8) & +3.52\% (4.67) & +3.05\% (4.73) & +3.15\% (4.47) \\
+Network + embeddings (R9) & +1.35\% ($-$3.55) & +1.88\% ($-$2.11) & +2.71\% ($-$0.82) \\
+Network + embeddings + LLM (R10) & +1.67\% ($-$3.30) & +2.40\% ($-$1.48) & +3.01\% ($-$0.32) \\
+\midrule
+Firm-weeks & 128,350 & 102,684 & 76,980 \\}
+\newcommand{\RsevenShockA}{+0.021\%}
+\newcommand{\RsevenVsRfourShockDMA}{$-$2.37}
+\newcommand{\RtenShockA}{+2.59\%}
+\newcommand{\RtenVsRtenBShockDMA}{$-$1.62}
+\newcommand{\RtwoSSEShareTwenty}{25\%}
+\newcommand{\RatioNNTfidf}{90}
+\newcommand{\NDistinctFirms}{772}
+\newcommand{\EarnEffMove}{0.40\%}
+\newcommand{\NoveltyHeadShare}{79\%}
+\newcommand{\NoveltyFWShare}{99.5\%}
+\newcommand{\NegEffectPre}{0.009}
+\newcommand{\NegEffectPost}{0.015}
+\newcommand{\RfourYrNineteen}{+0.126\%}
+\newcommand{\RtenBYrNineteen}{+4.0\%}
+\newcommand{\RtenBYrTwenty}{+4.9\%}
+\newcommand{\RTwoOOSTwenty}{0.606}
+\newcommand{\RTwoOOSCalmLo}{0.16}
+\newcommand{\RTwoOOSCalmHi}{0.19}
+\newcommand{\RtenBNoNews}{+4.69\%}
+\newcommand{\RthreeMaxShrink}{3}
 \newcommand{\PlaceboRankGainOrd}{1st}
 \newcommand{\PlaceboRankTOrd}{3rd}
 \newcommand{\PlaceboRankGainPreOrd}{2nd}
@@ -188,3 +269,66 @@ R4 on R2 + GARCH & 0.3849 & +0.35\% & 2.28$^\ddagger$ \\}
 \newcommand{\PlaceboRankTPreOrd}{3rd}
 \newcommand{\RsevenPlaceboRankOrd}{15th}
 \newcommand{\RsevenPlaceboRankTOrd}{20th}
+\newcommand{\RTwoVsROneAbs}{0.03\%}
+\newcommand{\RthreeGainAbs}{0.098\%}
+\newcommand{\RfourGainAbs}{0.039\%}
+\newcommand{\RfourENGainAbs}{0.042\%}
+\newcommand{\RsixGainAbs}{0.017\%}
+\newcommand{\ReightNoLLMGainAbs}{0.013\%}
+\newcommand{\RtenGainAbs}{1.35\%}
+\newcommand{\RtenBGainAbs}{3.52\%}
+\newcommand{\PlaceboMeanAbs}{0.013\%}
+\newcommand{\PlaceboMaxAbs}{0.027\%}
+\newcommand{\RfourGainPreAbs}{0.051\%}
+\newcommand{\RfourEarnAbs}{0.431\%}
+\newcommand{\RfourTwentyTwentyAbs}{0.135\%}
+\newcommand{\RfourExTwentyAbs}{0.097\%}
+\newcommand{\RtenBEarnAbs}{12.5\%}
+\newcommand{\RtenBYearMinAbs}{2.2\%}
+\newcommand{\RtenBYearMaxAbs}{4.9\%}
+\newcommand{\RfourShockAAbs}{0.48\%}
+\newcommand{\RsixShockAAbs}{0.05\%}
+\newcommand{\RtenBShockAAbs}{4.7\%}
+\newcommand{\RfourShockBAbs}{0.51\%}
+\newcommand{\RsixShockBAbs}{0.03\%}
+\newcommand{\RtenBShockBAbs}{7.4\%}
+\newcommand{\HarGainAbs}{14.69\%}
+\newcommand{\GarchGainAbs}{37.25\%}
+\newcommand{\GarchCalGainAbs}{23.21\%}
+\newcommand{\RtwoGGainAbs}{0.38\%}
+\newcommand{\RfourGGainAbs}{0.35\%}
+\newcommand{\RfourGGainVsRtwoGAbs}{0.029\%}
+\newcommand{\RfourNewsAbs}{0.044\%}
+\newcommand{\RfourOtherAbs}{0.093\%}
+\newcommand{\RfourSmallAbs}{0.050\%}
+\newcommand{\RfourMidAbs}{0.045\%}
+\newcommand{\RfourLargeAbs}{0.023\%}
+\newcommand{\RtenBSubMinAbs}{1.9\%}
+\newcommand{\ShockPlaceboMaxAAbs}{0.23\%}
+\newcommand{\ShockPlaceboMeanAAbs}{0.45\%}
+\newcommand{\ShockPlaceboMaxBAbs}{0.46\%}
+\newcommand{\ShockPlaceboMeanBAbs}{0.16\%}
+\newcommand{\RfourENGainPreAbs}{0.045\%}
+\newcommand{\RtenGainPreAbs}{1.13\%}
+\newcommand{\RsixGainPreAbs}{0.020\%}
+\newcommand{\RsevenGainAbs}{0.002\%}
+\newcommand{\ReightGainAbs}{0.011\%}
+\newcommand{\RtenLLMGainAbs}{1.67\%}
+\newcommand{\CovidRfourExAAbs}{0.097\%}
+\newcommand{\CovidRsixExAAbs}{0.023\%}
+\newcommand{\CovidRsevenExAAbs}{0.002\%}
+\newcommand{\CovidRtenBExAAbs}{3.05\%}
+\newcommand{\CovidRtenExAAbs}{1.88\%}
+\newcommand{\CovidRtenLLMExAAbs}{2.40\%}
+\newcommand{\CovidRfourExBAbs}{0.122\%}
+\newcommand{\CovidRsixExBAbs}{0.030\%}
+\newcommand{\CovidRsevenExBAbs}{0.003\%}
+\newcommand{\CovidRtenBExBAbs}{3.15\%}
+\newcommand{\CovidRtenExBAbs}{2.71\%}
+\newcommand{\CovidRtenLLMExBAbs}{3.01\%}
+\newcommand{\RsevenShockAAbs}{0.021\%}
+\newcommand{\RtenShockAAbs}{2.59\%}
+\newcommand{\RfourYrNineteenAbs}{0.126\%}
+\newcommand{\RtenBYrNineteenAbs}{4.0\%}
+\newcommand{\RtenBYrTwentyAbs}{4.9\%}
+\newcommand{\RtenBNoNewsAbs}{4.69\%}
