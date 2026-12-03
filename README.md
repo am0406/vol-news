@@ -1,6 +1,6 @@
 # Can financial news improve short-horizon stock volatility forecasts?
 
-BUSN 35137 final project (Aabir Mukherjee, Alan Rodal, Jashith Sachdeva, Julien L'Her). Weekly panel of S&P 500 firms,
+BUSN 35137 final project (By Aabir Mukherjee). Weekly panel of S&P 500 firms,
 2010-2023: does the content of the week's news headlines predict next week's realized volatility beyond a linear benchmark
 and beyond news volume? Text representations range from word counts to LLM labels; a neural network on the benchmark's own
 features is the control. Rules: CLAUDE.md. Design decisions: notes/decisions.md. Licensed WRDS data is not in this
