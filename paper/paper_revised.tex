@@ -256,125 +256,151 @@ June 2020 and March 2022, none did.
 
 % ================================================================================================
 \section{Results}\label{sec:results}
-\subsection{Scorecard}
-Table~\ref{tab:score} gives the pooled test-period results, Table~\ref{tab:year} the gains by year, and
-Figure~\ref{fig:gains} the gains of every rung. The benchmark is strong. R1's $R^2_{OOS}$ is \ROneOOSFour, and adding
-news volume changes nothing (R2 vs R1: \RTwoVsROne). Every text rung is therefore judged against R2.
+\subsection{The benchmark sets a high bar}\label{sec:score}
+Using only what a careful analyst knows by Sunday night, the benchmark removes \ROneCut{} of the squared error of each
+firm's own historical average (Table~\ref{tab:score}). Knowing how much news a firm received adds nothing on top of
+that, since the benchmark with news volume is \RTwoVsROneAbs{} worse than the benchmark alone, which fits the old
+finding that counts of Dow Jones stories are only weakly related to market activity \citep{mitchell1994}. We therefore
+judge every reading of the news against R2, the benchmark plus news volume, so that any gain must come from what the
+headlines say. The pooled $R^2$ owes part of its size to 2020, when R2's $R^2_{OOS}$ reaches \RTwoOOSTwenty{} against
+\RTwoOOSCalmLo--\RTwoOOSCalmHi{} in 2019, 2021 and 2023 (Table~\ref{tab:year}), a point we return to in
+Section~\ref{sec:covid}.
 
 \begin{table}[htbp]\centering\small
-\caption{Test years 2019--2023, \NTest{} firm-weeks. Gain vs R2 is the share of R2's mean squared error removed. The
-test statistic is the one-sided Clark-West $t$ against R2 unless marked. For the networks R9 and R10 it is descriptive
-only, because a network is not nested in R2. --: no nested comparison (R8's Diebold-Mariano $t$ against R2 is
-\RtenBVsRtwoDM). Lower panel: $\dagger$ two-sided Diebold-Mariano $t$ against R1 (HAR is nested in R1, so its test is
-descriptive); $\ddagger$ Clark-West $t$ against R2 + GARCH. Against its own base, R2 + GARCH, R4's gain is
-\RfourGGainVsRtwoG.}\label{tab:score}
+\caption{Pooled results, test years 2019--2023 (\NTest{} firm-weeks). The gain is the share of R2's squared error a
+model removes. Test statistic: one-sided Clark--West $t$ against R2 unless marked; for the networks R9 and R10 it is
+descriptive only, since a network does not nest R2; --: no nested comparison (R8's two-sided Diebold--Mariano $t$
+against R2 is \RtenBVsRtwoDM). Lower panel: $\dagger$ two-sided Diebold--Mariano $t$ against R1 (HAR is nested in R1, so
+its test is descriptive); $\ddagger$ Clark--West $t$ against R2 + GARCH, on which base R4's gain is
+\RfourGGainVsRtwoG. The names-shown LLM run was not needed (Section~\ref{sec:meaning}).}\label{tab:score}
 \begin{tabular}{lccc}
 \toprule
-Rung & $R^2_{OOS}$ (vs R0) & Gain vs R2 & Test statistic \\
+Model & $R^2_{OOS}$ (vs R0) & Gain over R2 & Test statistic \\
 \midrule
 \ScorecardRows
-R6u LLM labels, names shown & \multicolumn{3}{c}{not run (no significant R6 gain)} \\
 \midrule
-\multicolumn{4}{l}{\emph{Established volatility benchmarks}} \\
+\multicolumn{4}{l}{\emph{Established volatility models}} \\
 \BenchRows
 \bottomrule
 \end{tabular}
 \end{table}
 
+\subsection{Established volatility models}\label{sec:bench}
+The benchmark also beats the standard volatility models, which we added at the TA's request after the main results.
+A HAR-style regression on the three past-volatility terms alone reaches an $R^2_{OOS}$ of \HarOOS, against \ROneOOS{}
+for the benchmark, so the inputs HAR lacks (earnings timing, the VIX, size, trading activity and the negative-return
+term) carry real information. A per-firm GARCH(1,1) \citep{bollerslev1986} does worse still, at \GarchOOS{} raw and
+\GarchCalOOS{} once calibrated by OLS on the training years. Three features of the setting work against it: it uses
+daily returns with parameters fixed for a year and normal errors; it forecasts the log of expected variance while our
+target is the log of realized volatility from at most five returns, a level gap from Jensen's inequality that
+calibration removes only on average; and a noisy volatility proxy makes every forecast look worse than it is
+\citep{andersen1998}, which depresses all of our $R^2$ values. GARCH is still useful as an input. Adding its forecast
+to R2 removes \RtwoGGainAbs{} of R2's error, about ten times tf-idf's gain, although with a Clark--West $t$ of only
+\RtwoGT, and on that base tf-idf loses \RfourGGainVsRtwoGAbs. GARCH's per-firm parameters capture each firm's typical
+volatility level and persistence, so tf-idf adding nothing once they are in is consistent with its small gain being
+largely firm identity.
+
+\subsection{Word-based readers}\label{sec:words}
+We expected the dictionary to help, because Loughran and McDonald's lists track the filing-period returns, volume and
+volatility of 10-K filings \citep{loughran2011}. It does not: the dictionary model loses \RthreeGainAbs{} of R2's error,
+received weight only in 2019 and 2020, lost in both years, and was switched off by the tuning step in the
+\RthreeMaxShrink{} years after that. The lists were built for annual reports, and a week of headlines holds few list
+words, so the shares are noisy; \citet{jegadeesh2013} show that letting the market weight words beats fixed lists,
+which is what tf-idf with a ridge does.
+
+tf-idf is the best reader. It removes \RfourGainAbs{} of R2's squared error (Clark--West $t$ = \RfourT), the elastic net
+gives the same answer (\RfourENGainAbs, $t$ = \RfourENT), and the tuning step kept it in every year. The gain is
+statistically significant but economically tiny, and the placebo shows how little the significance means
+(Figure~\ref{fig:placebo}, top row). No placebo gains as much as the real model, which ranks
+\PlaceboRankGainOrd{} of \PlaceboTotal{} on gain, but it ranks only \PlaceboRankTOrd{} on the $t$-statistic, and
+\PlaceboNAbove{} of the \PlaceboN{} placebos, whose text carries no timely information, pass the usual one-sided 5\%
+test, with an average $t$ of \PlaceboMeanT. The evidence for a timely-news component is therefore weak, and much of the
+signal reflects each firm's usual vocabulary. The methodological point is general: with \PlaceboN{} placebos, a rank of
+$k$ of \PlaceboTotal{} corresponds to $p \approx k/21$, so rank one is the best this design can show and the nominal
+Clark--West $p$-values are far too small for tuned text models. \citet{kogan2009} find that 10-K text improves
+volatility forecasts at a one-year horizon, but at a one-week horizon, after a strong benchmark, far less is left to
+explain.
+
+\begin{figure}[htbp]\centering
+\includegraphics[width=0.85\linewidth]{shock_placebo.png}
+\caption{tf-idf (diamonds) against its \PlaceboN{} within-firm placebos (dots), in the full test sample and in the two
+shock-week cuts of Section~\ref{sec:shock}. Left: Clark--West $t$ against R2. Right: gain, in percent of R2's squared
+error.}\label{fig:placebo}
+\end{figure}
+
+\subsection{Meaning-based readers}\label{sec:meaning}
+Embeddings and LLM labels are designed to capture meaning, so that ``shares plunge'' and ``stock tumbles'' look alike,
+and we expected them to do at least as well as tf-idf. They do not. The embeddings remove \RsixGainAbs{} of R2's error
+($t$ = \RsixT), all of it in 2023, because the tuning step switched them off in the other \RsixTopEdge{} years. The LLM
+labels remove \RsevenGainAbs{} ($t$ = \RsevenT), were switched off in \RsevenMaxShrink{} of \NTestYears{} years, and rank
+\RsevenPlaceboRankOrd{} of \PlaceboTotal{} against their own placebos on gain and \RsevenPlaceboRankTOrd{} on $t$.
+Against tf-idf, the third pre-specified comparison, the Diebold--Mariano $t$ is \RsevenVsRfourDM, so neither reading
+beats the other, and under the rule fixed before the run the names-shown version was not needed. These nulls sit well
+with the literature once the setting is taken into account. \citet{chen2024} find that LLM embeddings beat word-based
+models for return prediction, but their advantage comes mainly from full articles, while word-based models hold up on
+alerts and headlines, the only text we have. \citet{lopezlira2026} find that LLM readings of headlines predict next-day
+returns, mostly for small stocks and after negative news, with the predictability lasting about two days and shrinking
+as such tools spread. A weekly horizon on S\&P~500 firms is close to the opposite of where those effects live.
+
+\subsection{Combining the readers}\label{sec:combine}
+If the readers captured different things, stacking them should help. All text except the LLM labels removes
+\ReightNoLLMGainAbs{} of R2's error and all text together \ReightGainAbs, both less than tf-idf alone. The readers
+overlap, and because the stacked model uses one penalty for all blocks, each rescaled to the same size, the noise in
+the dense blocks pushes the validation step toward heavier shrinkage, which dilutes tf-idf.
+
+\subsection{Why the readers did not help}\label{sec:off}
+The tuning step gives the first clue. On each test year's two validation years, the forecast was better without most
+of the text (Table~\ref{tab:year}, where ``off'' marks the years in which the penalty reached its maximum and the model
+equals R2): the dictionary was off after 2020, the embeddings in four of five years and the LLM labels in three, and
+tf-idf, though always on, lost in 2020 and, as Section~\ref{sec:robust} shows, in earnings weeks. When text was on, its
+gains came mostly from 2019 and 2023. The validation years themselves, which the test years never
+influenced, found no reliable signal in most of the text to pass on. Section~\ref{sec:discuss} asks why.
+
 \begin{table}[htbp]\centering\small
-\caption{Gain vs R2 by test year (first row: R2's own $R^2_{OOS}$).}\label{tab:year}
+\caption{Gain over R2 by test year (first row: R2's own $R^2_{OOS}$). ``off'': the tuning step chose maximum shrinkage
+that year, so the model's forecast equals R2's.}\label{tab:year}
 \begin{tabular}{lcccccc}
 \toprule
  & 2019 & 2020 & 2021 & 2022 & 2023 & Pooled \\
 \midrule
-\ByYearRows
+\ByYearRowsOff
 \bottomrule
 \end{tabular}
 \end{table}
 
-\begin{figure}[htbp]\centering
-\includegraphics[width=0.49\linewidth]{gain_by_rung.png}\hfill
-\includegraphics[width=0.49\linewidth]{gain_nn.png}
-\caption{Pooled gain vs R2. Left: the benchmark and text rungs. Right: the networks, on their own scale, since their
-gains dwarf the text gains.}\label{fig:gains}
-\end{figure}
+\subsection{The neural network}\label{sec:nn}
+We ran the network for two reasons. It is a control, the same architecture with and without text, so that
+non-linearity is not credited to the news, and non-linearity is where machine learning has added most in finance:
+\citet{gu2020} trace their gains to interactions among predictors, and \citet{christensen2023} find that machine
+learning, neural networks included, beats the HAR family for realized variance, especially when given additional
+predictors. Without any text, the network (R8) removes \RtenBGainAbs{} of R2's error (Diebold--Mariano $t$ =
+\RtenBVsRtwoDM), gains in every test year (\RtenBYearMinAbs{} to \RtenBYearMaxAbs) and in every pre-specified
+subsample, and does best in earnings weeks (\RtenBEarnAbs) and well in weeks without news (\RtenBNoNewsAbs). The binding
+constraint is the benchmark's linear form, not missing information. Two channels are plausible, though we have not
+tested them. The linear benchmark adds the same earnings-week shift for every firm, while the uncertainty around an
+announcement is large, anticipated and varies across firms and over time \citep{dubinsky2019}. And the right weight on
+past volatility depends on how noisily it is measured, as in the HARQ model of \citet{bollerslev2016}, which matters
+when weekly volatility rests on five daily returns. Text makes the network worse: with the embeddings (R9) the gain
+falls to \RtenGainAbs{} and with the LLM labels as well (R10) to \RtenLLMGainAbs, both significantly below the network
+without text (Diebold--Mariano $t$ = \RtenDM{} and \RtenLLMVsRtenBDM), because hundreds of weak inputs swamp a couple of
+dozen strong ones.
 
-\subsection{Established volatility benchmarks}\label{sec:bench}
-To see how the benchmark compares with standard practice, we also fit the two standard volatility models. They were
-added after the main results and are not among the comparisons fixed in advance. The HAR-style model \citep{corsi2009} is OLS on the three realized-volatility terms only.
-GARCH(1,1) \citep{bollerslev1986} is fit per firm on daily returns, with zero mean and normal errors. Its parameters for
-each test year come from the firm's returns through the end of the previous year (at least 500 returns, otherwise the
-median of the previous year's panel firms). It forecasts half the log of the mean variance over $W$'s trading days. We
-report it raw and calibrated by OLS on the training years. We also add the GARCH forecast to R2 as an extra feature
-(R2 + GARCH) and fit tf-idf on that base.
-
-R1 already contains HAR-style terms plus other features, so beating HAR is not the question. The point is whether the
-standard models do better than R1, and neither does. HAR-style regression alone has an $R^2_{OOS}$ of \HarOOS, so the
-other benchmark features matter. GARCH does worse, at \GarchOOS{} raw and \GarchCalOOS{} once calibrated. Raw GARCH is
-handicapped because it forecasts the log of expected variance, while $y$ is the log of realized volatility from at most
-five returns, which is lower on average. The calibration corrects the average level only.
-
-Adding the GARCH forecast to R2 removes \RtwoGGain{} of R2's squared error, ten times tf-idf's gain, but the Clark-West
-$t$ is only \RtwoGT. On that stronger base, tf-idf no longer gains: its gain against R2 + GARCH is
-\RfourGGainVsRtwoG{}, with 2020 again the year it loses most.
-
-\subsection{Word-based readers: the dictionary and tf-idf}\label{sec:words}
-The dictionary (R3) does worse than R2 (\RthreeGain). It was given weight only in 2019 and 2020, lost both times, and
-was then shrunk to zero by the tuning step (Table~\ref{tab:year}).
-
-tf-idf (R4) is the best text rung. It removes \RfourGain{} of R2's squared error (Clark-West $t$ = \RfourT), and the
-elastic net gives the same answer (\RfourENGain, $t$ = \RfourENT). The tuning step kept it in every test year. But the gain is economically tiny, and the placebo changes how to read it (Figure~\ref{fig:placebo}).
-No placebo gains as much as the real block, which ranks \PlaceboRankGainOrd{} of \PlaceboTotal{} on gain (the best
-placebo gains \PlaceboMax, the average \PlaceboMean). On the $t$-statistic, however, the real block ranks
-\PlaceboRankTOrd, and the largest placebo $t$ is \PlaceboCWTMax. Text whose timing was shuffled, but which keeps each
-firm's vocabulary, produces significant ``gains'' too. Significance against R2 alone is therefore weak evidence of
-timely news.
-
-\paragraph{How to read the significance.} The 20 placebos contain no timely information, yet their pooled $t$ averages
-\PlaceboMeanT{} and \PlaceboNAbove{} of them exceed 1.645. The usual one-sided test would call most of them
-significant, so for tuned text models its $p$-values are not reliable, and the placebo rank is the better evidence.
-With 20 placebos, a rank of $k$ of 21 corresponds to $p \approx k/21$, so even rank 1 gives only $p \approx 0.05$, the
-best this design can show. tf-idf reaches that best rank on gain, which is borderline, but not on $t$. Neither statistic
-was pre-specified as primary, so we read the evidence for timely news in tf-idf as borderline at best. The same caution
-applies to every other $t$-statistic for a text rung. The decisions log lists 15 specifications, and together with the
-subsamples they should be read as one family, without a multiplicity correction.
-
-\begin{figure}[htbp]\centering
-\includegraphics[width=0.95\linewidth]{placebo_R4_two_panel.png}
-\caption{R4 against its \PlaceboN{} within-firm placebos. Left: pooled gain vs R2. Right: Clark-West $t$ against R2,
-with the nominal one-sided 5\% value (dashed).}\label{fig:placebo}
-\end{figure}
-
-\subsection{Meaning-based readers: embeddings and LLM labels}\label{sec:meaning}
-Sentence embeddings (R5) are designed to capture meaning, so that ``shares plunge'' and ``stock tumbles'' look alike.
-They add \RsixGain{} ($t$ = \RsixT, not significant). The tuning step chose maximum shrinkage in \RsixTopEdge{} of
-\NTestYears{} years, so R5 equals R2 in those years, and its whole gain comes from 2023.
-
-The LLM labels (R6) are the most human-like reading in the ladder. Claude Haiku labelled all \LlmFirmWeeks{} news
-firm-weeks with names hidden, for a total cost of \LlmFullSpend. The 18 features add \RsevenGain{} of R2's squared error
-(Clark-West $t$ = \RsevenT, $p$ = \RsevenP). The tuning step chose maximum shrinkage in \RsevenMaxShrink{} of
-\NTestYears{} years, so R6 equals R2 in those years, and the test has little to work with. Against its \PlaceboN{}
-within-firm placebos, R6 ranks \RsevenPlaceboRankOrd{} of \PlaceboTotal{} on gain and \RsevenPlaceboRankTOrd{} on $t$.
-Against tf-idf, the Diebold-Mariano $t$ is \RsevenVsRfourDM, so neither reading is better. Because R6 shows no gain, the
-names-shown run (R6u) was not needed, under the rule fixed before the run. Look-ahead from the LLM's pretraining could
-only have inflated a gain, and there is none.
-
-\subsection{Combining the readers}
-If each reader captured something different, stacking them should help. It does not. All text combined without the LLM
-(R7 no LLM) adds \ReightNoLLMGain{}, and with the LLM (R7) \ReightGain, both less than tf-idf alone. The readers seem to
-pick up overlapping information, or the extra features add more noise than signal.
-
-\subsection{What does help: a network on the benchmark's features}\label{sec:nn}
-A neural network on R2's own features, with no text (R8), removes \RtenBGain{} of R2's squared error (Diebold-Mariano
-$t$ against R2 = \RtenBVsRtwoDM, two-sided), about 90 times the tf-idf gain. It beats R2 in every test year
-(\RtenBYearMin{} to \RtenBYearMax) and in every pre-specified subsample (at least \RtenBSubMin, and \RtenBEarn{} in
-earnings weeks). The network can learn combinations a linear model cannot, for example that past volatility matters
-more when the VIX is high.
-
-Adding text makes the network worse. With the embeddings (R9), the gain falls to \RtenGain, significantly below R8
-(Diebold-Mariano $t$ = \RtenDM). Adding the LLM labels too (R10) gives \RtenLLMGain. That is not significantly different
-from R9 ($t$ = \RtenLLMVsRtenDM) and still significantly below R8 ($t$ = \RtenLLMVsRtenBDM). The likely reason is that the text adds hundreds
-of inputs with little signal, which gives the network more room to fit noise.
+\subsection{The weeks after a shock}\label{sec:shock}
+If the news matters anywhere, it should be right after a surprise. Past volatility tells the benchmark that a stock
+has become volatile, but not whether the trouble is over, and a headline can tell a settled probe from a newly opened
+one. We cut the test sample two ways using only what is known by Sunday night: (a) last week's return is in the bottom
+5\% of that week's cross-section, and (b) its absolute value is in the top 5\%. Both cuts reuse the saved forecasts
+with no refit and the same \PlaceboN{} placebos.\footnote{On how this analysis was chosen, see
+footnote~\ref{fn:shock}.} In cut (a), tf-idf removes \RfourShockAAbs{} of R2's error ($t$ = \RfourShockTA, \ShockNA{}
+firm-weeks) and ranks first of \PlaceboTotal{} on both gain and $t$, while every placebo loses to the benchmark, the best
+by \ShockPlaceboMaxAAbs{} (Figure~\ref{fig:placebo}, middle row). That gain is well above the \ShockMDGLoA--\ShockMDGHiA{}
+the power check can detect in these weeks. In cut (b), tf-idf gains \RfourShockBAbs{} ($t$ = \RfourShockTB), but the
+best placebo comes close (\ShockPlaceboMaxBAbs, $t$ = \ShockPlaceboMaxTB), so firm identity explains more of it. The
+other readers do not share the result: the LLM labels gain only \RsevenShockAAbs{} in cut (a) and do significantly worse
+than tf-idf (Diebold--Mariano $t$ = \RsevenVsRfourShockDMA), partly because tuning had switched them off in three of
+five years, and the embeddings gain nothing. The network without text gains far more in the same weeks
+(\RtenBShockAAbs{} and \RtenBShockBAbs), because these are the weeks the linear benchmark misses most.
+Section~\ref{sec:shocktheory} interprets the pattern.
 
 % ================================================================================================
 \section{Robustness and interpretation}\label{sec:robust}
