@@ -85,26 +85,62 @@ Section~\ref{sec:concl} concludes.
 
 % ================================================================================================
 \section{Data}\label{sec:data}
-\paragraph{Universe and prices.} The sample is point-in-time S\&P~500 members from \SampleFirst{} to \SampleLast. We keep
-one security (permno) per company (permco), so firms with several share classes are counted once. This gives
-\NFirmWeeks{} firm-weeks, about \FirmsPerWeek{} firms a week. Daily returns, shares and volume come from CRSP, earnings
-dates from IBES and Compustat, and the VIX from FRED.
+\subsection{Sample and prices}
+We study point-in-time S\&P~500 members because they are liquid and densely covered by the news, and because
+membership measured at each date, rather than today's index list, keeps the sample free of survivorship bias.
+Membership, daily returns, shares outstanding and volume come from CRSP through WRDS. We keep ordinary common stock
+together with foreign-incorporated firms and REITs, and one security per company (the share class with the largest
+market capitalization), so that firms with several share classes count once. Earnings dates come from IBES and
+Compustat, and the VIX from FRED. The sample runs from \SampleFirst{} to \SampleLast, which gives the first test year,
+2019, seven years of training data and two of validation, and puts both the 2020 crash and the 2022 inflation shock in
+the test window. It holds \NFirmWeeks{} firm-weeks of \NDistinctFirms{} distinct firms, about \FirmsPerWeek{} in a
+typical week (Table~\ref{tab:sample}).
 
-\paragraph{Target and timing.} A week $W$ starts on a Monday. The target is
-$y = \log\sqrt{\tfrac{1}{n}\sum_d r_d^2}$ over the trading days of $W$, with at least three returns. The row dated $W$
-holds only information known before Monday 00:00 New York time. Prices and the VIX come from trading days strictly
-before $W$, news is stamped in $[W-7\text{ days}, W)$, and earnings dates are treated as scheduled.
+\subsection{Target and timing}
+The target is the log of weekly realized volatility, $y = \log\sqrt{\tfrac{1}{n}\sum_{d \in W} r_d^2}$, computed from
+the uncentered daily returns of the $n$ trading days of week $W$ and required to rest on at least three returns.
+Volatility in levels is strongly right-skewed, so taking logs makes a forecast error mean roughly the same thing for a
+calm utility and a jumpy biotech firm, and with five returns a week the uncentered daily measure is the standard
+choice. The row dated $W$, a Monday, holds only what was known by Sunday night: prices and the VIX through the previous
+Friday, and news stamped in the seven days before Monday 00:00 New York time. Earnings dates are treated as scheduled
+and enter on their effective date, so that an announcement made after the close counts in the week in which the market
+can first react to it. This moves \EarnEffMove{} of the timed IBES announcements into a different week.
 
-\paragraph{News.} The news is RavenPack Dow Jones headlines on company entities with a relevance score of at least 90.
-A novelty rule drops same-day repeats of an event, and exact duplicate headlines within a firm-week are dropped. This
-leaves \NHeadlinesM{} million headlines in \NNewsFirmWeeks{} firm-weeks with news. Coverage shifts over time. The share
-of firm-weeks without news is \NoNewsLo--\NoNewsHi{} in 2018--2021 and at most \NoNewsLate{} in 2022--2023, so news
-volume is measured relative to the week's cross-section (Section~\ref{sec:ladder}).
+\subsection{News}
+The news is RavenPack's Dow Jones headlines on company entities with a relevance score of at least 90, a threshold that
+drops passing mentions of a firm in stories about something else. A novelty rule then removes same-day repeats of the
+same event, and exact duplicate headlines within a firm-week are dropped. Together these steps strip out syndicated
+copies while keeping \NoveltyHeadShare{} of the headlines and \NoveltyFWShare{} of the firm-weeks that have news, and
+they leave \NHeadlinesM{} million headlines in \NNewsFirmWeeks{} news firm-weeks. RavenPack provides headlines only,
+without article bodies, and its coverage shifts over time: the share of firm-weeks without news is
+\NoNewsLo--\NoNewsHi{} in 2018--2021 and at most \NoNewsLate{} in 2022--2023. A raw headline count would therefore
+mix the firm's news flow with RavenPack's coverage, so we measure news volume relative to the same week's
+cross-section (Section~\ref{sec:ladder}).
 
-\paragraph{Masking.} In every text a model sees, the focal firm's names and tickers are replaced by [FIRM], and years
-and dates by [YEAR] and [DATE]. An audit before any LLM run found company-name forms that the original rules missed,
-such as single name words (``Micron'') and fused forms (``ExxonMobil''). We added these forms and rebuilt every text
-block and rung. Own-firm headlines still holding a name fell from \LeftoverBefore{} to \LeftoverAfter.
+\begin{table}[htbp]\centering\small
+\caption{The sample by period. Firm-weeks are point-in-time S\&P~500 member-weeks. The share without news and the
+mean number of headlines per firm-week (weeks without news counted as zero) average the yearly values, weighted by
+firm-weeks.}\label{tab:sample}
+\begin{tabular}{lrrrr}
+\toprule
+Period & Firm-weeks & Firms per week & Share without news & Headlines per firm-week \\
+\midrule
+\SampleRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Masking}
+Before any model reads a headline, we hide the firm it is about. Without masking, tf-idf could learn which firm a
+headline concerns, and a pretrained language model could recall what happened to that firm next. Names and tickers
+become [FIRM], and years and dates become [YEAR] and [DATE], because a year tells a pretrained model which week it is
+reading. An illustrative headline such as ``Micron (MU) shares jump after FY2019 guidance beat, Nov.~23'' thus reaches
+every model as ``[FIRM] ([FIRM]) shares jump after [YEAR] guidance beat, [DATE]''. Tickers of one or two letters, and
+tickers that are ordinary words, are masked only in ticker form, as in ``\$MU'' or ``(MU)'', because masking every
+whole-word ``A'', ``IT'' or ``NOW'' would erase ordinary words, and ``price target'' would lose its second word. An
+audit before the LLM run found name forms that the original rules missed, such as single name words (``Micron'') and
+fused names (``ExxonMobil''). We added them and rebuilt every text model, which cut the own-firm headlines still
+holding a name from \LeftoverBefore{} to \LeftoverAfter.
 
 % ================================================================================================
 \section{Method}
