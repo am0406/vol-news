@@ -57,7 +57,10 @@ industry, the VIX and the earnings calendar, and a second version adds the amoun
 come from what the headlines say. On top of this benchmark we test four readers of the headlines side
 by side: a finance dictionary, tf-idf, sentence embeddings and labels from an LLM. Each is fit on its own, and a fifth model
 combines them. We also fit a neural network with and without text to capture gains through
-non-linearity \citep{gu2020}.
+non-linearity \citep{gu2020}. We then take a sample of only the weeks after a large price shock, to see whether the
+readers do better in such weeks.\footnote{\label{fn:shock}We added this analysis after the main results. We wrote both
+definitions into our decisions log before computing anything, tried no other thresholds and refit nothing, and we treat
+the result as a pattern to confirm on new data (Section~\ref{sec:limits}).}
 
 
 % ================================================================================================
@@ -101,7 +104,7 @@ every ``A'' or ``IT'' would erase ordinary words. An audit before the LLM run fo
 \section{Method}\label{sec:method}
 \subsection{The models}\label{sec:ladder}
 \begin{table}[htbp]\centering\footnotesize
-\caption{The models. Each text reader (R3 to R6) is a separate ridge regression on R2's errors
+\caption{The models. Each text reader (R3 to R6) is a separate ridge regression on R2's errors.}\label{tab:ladder}
 \begin{tabular}{@{}llp{9.6cm}@{}}
 \toprule
 & Model & Inputs \\
@@ -125,8 +128,8 @@ R10 & + Embeddings + LLM & R2's inputs, R5 and R6 \\
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:ladder} lists the models. Each of the four models is fit on top of R2, so all face the
-same baseline. \footnote{The code and the decisions log keep
+Table~\ref{tab:ladder} lists the models. Each of the four text readers is fit separately on top of R2, so
+all face the same baseline.\footnote{The code and the decisions log keep
 the pre-registered names, in which the embeddings are R6, the LLM labels R7, all text R8 and the networks R10b, R10 and
 R10 with LLM labels. Two planned models, a topic model and RavenPack's own sentiment scores, were not run.}
 
@@ -268,7 +271,7 @@ that year, so the model's forecast equals R2's.}\label{tab:year}
 \end{table}
 
 \subsection{The neural network}\label{sec:nn}
-The neural networks provide the best (or rather, least worse) results. Without any
+The neural network gives the largest gain in the paper. Without any
 text, the network (R8)
 removes \RtenBGainAbs{} of R2's error (Diebold--Mariano $t$ = \RtenBVsRtwoDM). It gains in every test year
 (\RtenBYearMinAbs{} to \RtenBYearMaxAbs) and every pre-specified subsample, most in earnings weeks
@@ -281,7 +284,7 @@ concentrated in 2020 and 2021 (Section~\ref{sec:covid}).
 \subsection{The weeks after a shock}\label{sec:shock}
 If the news matters anywhere, it should be right after a surprise (Section~\ref{sec:shocktheory}). We define two cuts using only what is known on Sunday night,
 (a) last week's return in the bottom 5\% of that week's cross-section and (b) its absolute value in the top 5\%, and we
-reuse the saved forecasts and the same \PlaceboN{} placebos.\footnote{On how this analysis was chosen, see
+reuse the saved forecasts and the same \PlaceboN{} placebos.\footnote{See
 footnote~\ref{fn:shock}.}
 
 In cut (a), tf-idf removes \RfourShockAAbs{} of R2's error ($t$ = \RfourShockTA, \ShockNA{} firm-weeks), well above the
