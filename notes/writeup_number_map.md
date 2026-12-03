@@ -32,55 +32,55 @@ goes through placeholders (vn.labels.relabel, slides/relabel_tex.py), so a label
 
 | Macro | Value | Source | Selection | Used in |
 |---|---|---|---|---|
-| `\NTest` | 128,350 | results/metrics.csv, period == 'pooled' | rung R2, n | paper, slides, final deck, presentation |
-| `\NFirmWeeks` | 362,177 | results/p1_panel_overview.csv | sum of firm_weeks over 2010-2023 | paper, slides, final deck, presentation |
-| `\FirmsPerWeek` | 496 | results/p1_panel_overview.csv | sum firm_weeks / sum weeks | paper, slides, final deck, presentation |
-| `\NHeadlinesM` | 4.79 | results/p1_news_funnel.csv | sum of headlines_after_dedup / 1e6 | paper, slides, final deck, presentation |
-| `\ROneOOS` | 0.383 | results/metrics.csv, period == 'pooled' | rung R1, r2_oos (3 decimals) | slides, final deck, presentation |
-| `\RTwoOOS` | 0.383 | results/metrics.csv, period == 'pooled' | rung R2, r2_oos | unused |
-| `\ROneCut` | 38% | results/metrics.csv, period == 'pooled' | rung R1, r2_oos x 100 (share of R0's squared error removed) | paper, slides, final deck, presentation |
+| `\NTest` | 128,350 | results/metrics.csv, period == 'pooled' | rung R2, n | paper, paper v3, slides, final deck, presentation |
+| `\NFirmWeeks` | 362,177 | results/p1_panel_overview.csv | sum of firm_weeks over 2010-2023 | paper, paper v3, slides, final deck, presentation |
+| `\FirmsPerWeek` | 496 | results/p1_panel_overview.csv | sum firm_weeks / sum weeks | paper, paper v3, slides, final deck, presentation |
+| `\NHeadlinesM` | 4.79 | results/p1_news_funnel.csv | sum of headlines_after_dedup / 1e6 | paper, paper v3, slides, final deck, presentation |
+| `\ROneOOS` | 0.383 | results/metrics.csv, period == 'pooled' | rung R1, r2_oos (3 decimals) | paper v3, slides, final deck, presentation |
+| `\RTwoOOS` | 0.383 | results/metrics.csv, period == 'pooled' | rung R2, r2_oos | paper v3 |
+| `\ROneCut` | 38% | results/metrics.csv, period == 'pooled' | rung R1, r2_oos x 100 (share of R0's squared error removed) | paper, paper v3, slides, final deck, presentation |
 | `\RTwoVsROne` | -0.03% | results/p3_metrics.csv | period pooled, gain_R2_vs_R1 | paper, slides, final deck, presentation |
 | `\RthreeGain` | -0.098% | results/metrics.csv, period == 'pooled' | rung R3, gain_vs_r2 | paper, slides |
 | `\RthreeT` | -1.64 | results/significance.csv, test == 'CW vs R2' | rung R3, t | unused |
 | `\RfourGain` | +0.039% | results/metrics.csv, period == 'pooled' | rung R4, gain_vs_r2 | paper, slides, final deck, presentation |
-| `\RfourT` | 4.20 | results/significance.csv, test == 'CW vs R2' | rung R4, t | paper, slides, presentation |
+| `\RfourT` | 4.20 | results/significance.csv, test == 'CW vs R2' | rung R4, t | paper, paper v3, slides, presentation |
 | `\RfourENGain` | +0.042% | results/metrics.csv, period == 'pooled' | rung R4en, gain_vs_r2 | paper |
-| `\RfourENT` | 4.51 | results/significance.csv, test == 'CW vs R2' | rung R4en, t | paper |
+| `\RfourENT` | 4.51 | results/significance.csv, test == 'CW vs R2' | rung R4en, t | paper, paper v3 |
 | `\RsixGain` | +0.017% | results/metrics.csv, period == 'pooled' | rung R6, gain_vs_r2 | paper, slides, final deck, presentation |
-| `\RsixT` | 1.04 | results/significance.csv, test == 'CW vs R2' | rung R6, t | paper, slides |
+| `\RsixT` | 1.04 | results/significance.csv, test == 'CW vs R2' | rung R6, t | paper, paper v3, slides |
 | `\ReightNoLLMGain` | +0.013% | results/metrics.csv, period == 'pooled' | rung R8noLLM, gain_vs_r2 | paper, slides |
 | `\ReightNoLLMT` | 2.90 | results/significance.csv, test == 'CW vs R2' | rung R8noLLM, t | paper, slides |
 | `\RtenGain` | +1.35% | results/metrics.csv, period == 'pooled' | rung R10, gain_vs_r2 | paper, slides, final deck, presentation |
 | `\RtenT` | 8.87 | results/significance.csv, test == 'CW vs R2' | rung R10, t | paper |
 | `\RtenBGain` | +3.52% | results/metrics.csv, period == 'pooled' | rung R10b, gain_vs_r2 | paper, slides, final deck, presentation |
-| `\RtenDM` | -3.55 | results/p4_nn_tests.csv | test 'DM vs R10b', t | paper, slides |
+| `\RtenDM` | -3.55 | results/p4_nn_tests.csv | test 'DM vs R10b', t | paper, paper v3, slides |
 | `\PlaceboRankGain` | 1 | results/p4_placebo_R4_rank.csv (column value) | rank_gain | slides |
 | `\PlaceboRankT` | 3 | results/p4_placebo_R4_rank.csv (column value) | rank_cw_t | slides |
-| `\PlaceboN` | 20 | results/p4_placebo_R4_rank.csv (column value) | n_placebos | paper, slides, final deck, presentation |
-| `\PlaceboTotal` | 21 | results/p4_placebo_R4_rank.csv (column value) | n_placebos + 1 | paper, slides, final deck, presentation |
+| `\PlaceboN` | 20 | results/p4_placebo_R4_rank.csv (column value) | n_placebos | paper, paper v3, slides, final deck, presentation |
+| `\PlaceboTotal` | 21 | results/p4_placebo_R4_rank.csv (column value) | n_placebos + 1 | paper, paper v3, slides, final deck, presentation |
 | `\PlaceboMean` | -0.013% | results/p4_placebo_R4_rank.csv (column value) | placebo_gain_mean | paper |
 | `\PlaceboMax` | +0.027% | results/p4_placebo_R4_rank.csv (column value) | placebo_gain_max | paper |
 | `\RfourGainPre` | +0.051% | results/p6_masking_fix_rungs.csv | rung R4, gain_vs_r2_before | paper, slides, final deck, presentation |
 | `\RfourTPre` | 4.38 | results/p6_masking_fix_rungs.csv | rung R4, cw_t_before | paper, slides |
 | `\PlaceboRankGainPre` | 2 | results/p6_masking_fix_rungs.csv | rung R4, placebo_rank_gain_before | slides |
-| `\LeftoverBefore` | 595,340 | results/p6_masking_fix_leftovers.csv | derived_rule all, before | paper, slides, final deck, presentation |
-| `\LeftoverAfter` | 1,557 | results/p6_masking_fix_leftovers.csv | derived_rule all, after | paper, slides, final deck, presentation |
+| `\LeftoverBefore` | 595,340 | results/p6_masking_fix_leftovers.csv | derived_rule all, before | paper, paper v3, slides, final deck, presentation |
+| `\LeftoverAfter` | 1,557 | results/p6_masking_fix_leftovers.csv | derived_rule all, after | paper, paper v3, slides, final deck, presentation |
 | `\RfourEarn` | -0.431% | results/p6_subsamples.csv | earnings weeks, R4, gain_vs_r2 | paper, slides, presentation |
 | `\RfourTwentyTwenty` | -0.135% | results/p6_subsamples.csv | 2020, R4, gain_vs_r2 | paper, slides, presentation |
 | `\RfourExTwenty` | +0.097% | results/p6_subsamples.csv | excluding 2020, R4, gain_vs_r2 | paper, slides, presentation |
 | `\RtenBEarn` | +12.5% | results/p6_subsamples.csv | earnings weeks, R10b, gain_vs_r2 | paper, slides, final deck, presentation |
 | `\RtenBYearMin` | +2.2% | results/metrics.csv | rung R10b, smallest gain_vs_r2 over the test years | final deck, presentation |
 | `\RtenBYearMax` | +4.9% | results/metrics.csv | rung R10b, largest gain_vs_r2 over the test years | final deck, presentation |
-| `\ShockNA` | 6,197 | results/p6_shock_weeks.csv | (a) ret_w bottom 5%, R4, n | paper, slides, final deck, presentation |
+| `\ShockNA` | 6,197 | results/p6_shock_weeks.csv | (a) ret_w bottom 5%, R4, n | paper, paper v3, slides, final deck, presentation |
 | `\RfourShockA` | +0.48% | results/p6_shock_weeks.csv | (a), R4, gain_vs_r2 | paper, slides, final deck, presentation |
-| `\RfourShockTA` | 4.06 | results/p6_shock_weeks.csv | (a), R4, cw_t | paper, slides |
+| `\RfourShockTA` | 4.06 | results/p6_shock_weeks.csv | (a), R4, cw_t | paper, paper v3, slides |
 | `\RsixShockA` | -0.05% | results/p6_shock_weeks.csv | (a), R6, gain_vs_r2 | paper |
 | `\RtenBShockA` | +4.7% | results/p6_shock_weeks.csv | (a), R10b, gain_vs_r2 | slides, final deck, presentation |
-| `\ShockMDGLoA` | 0.10% | results/p6_shock_weeks.csv | (a), R4, min of the min_gain_80 power columns | paper, final deck, presentation |
-| `\ShockMDGHiA` | 0.17% | results/p6_shock_weeks.csv | (a), R4, max of the min_gain_80 power columns | paper, final deck, presentation |
+| `\ShockMDGLoA` | 0.10% | results/p6_shock_weeks.csv | (a), R4, min of the min_gain_80 power columns | paper, paper v3, final deck, presentation |
+| `\ShockMDGHiA` | 0.17% | results/p6_shock_weeks.csv | (a), R4, max of the min_gain_80 power columns | paper, paper v3, final deck, presentation |
 | `\ShockNB` | 6,455 | results/p6_shock_weeks.csv | (b) abs(ret_w) top 5%, R4, n | paper, slides, final deck, presentation |
 | `\RfourShockB` | +0.51% | results/p6_shock_weeks.csv | (b), R4, gain_vs_r2 | paper, slides, final deck, presentation |
-| `\RfourShockTB` | 3.57 | results/p6_shock_weeks.csv | (b), R4, cw_t | paper, slides |
+| `\RfourShockTB` | 3.57 | results/p6_shock_weeks.csv | (b), R4, cw_t | paper, paper v3, slides |
 | `\RsixShockB` | -0.03% | results/p6_shock_weeks.csv | (b), R6, gain_vs_r2 | paper |
 | `\RtenBShockB` | +7.4% | results/p6_shock_weeks.csv | (b), R10b, gain_vs_r2 | slides, final deck, presentation |
 | `\ShockMDGLoB` | 0.09% | results/p6_shock_weeks.csv | (b), R4, min of the min_gain_80 power columns | unused |
@@ -89,103 +89,235 @@ goes through placeholders (vn.labels.relabel, slides/relabel_tex.py), so a label
 | `\ShockPlaceboRankTA` | 1 | results/p6_shock_weeks_placebo_rank.csv | (a), rank_cw_t | unused |
 | `\ShockPlaceboRankGainB` | 1 | results/p6_shock_weeks_placebo_rank.csv | (b), rank_gain | slides |
 | `\ShockPlaceboRankTB` | 1 | results/p6_shock_weeks_placebo_rank.csv | (b), rank_cw_t | unused |
-| `\MDGIndep` | 0.005% | results/p3_power_mdg.csv | max of min_gain_power_80 where rho_s == 0 and phi_s == 0 | paper, slides, final deck, presentation |
-| `\MDGCommonLo` | 0.06% | results/p3_power_mdg.csv | min of min_gain_power_80 where rho_s > 0 | paper, final deck, presentation |
-| `\MDGCommonHi` | 0.11% | results/p3_power_mdg.csv | max of min_gain_power_80 where rho_s > 0 | paper, slides, final deck, presentation |
-| `\NegSlopeEarly` | -0.93 | results/p6_negative_return_slope.csv | rung R2, mean of negative_return_slope over test years 2019-2022 | paper, slides, presentation |
-| `\NegSlopeLast` | -1.54 | results/p6_negative_return_slope.csv | rung R2, test year 2023 | paper, slides, presentation |
-| `\ScorecardRows` | table rows (see source) | results/metrics.csv + significance.csv | pooled r2_oos and gain_vs_r2 per rung; CW vs R2 t ('--' when not nested) | paper, final deck, presentation |
+| `\MDGIndep` | 0.005% | results/p3_power_mdg.csv | max of min_gain_power_80 where rho_s == 0 and phi_s == 0 | paper, paper v3, slides, final deck, presentation |
+| `\MDGCommonLo` | 0.06% | results/p3_power_mdg.csv | min of min_gain_power_80 where rho_s > 0 | paper, paper v3, final deck, presentation |
+| `\MDGCommonHi` | 0.11% | results/p3_power_mdg.csv | max of min_gain_power_80 where rho_s > 0 | paper, paper v3, slides, final deck, presentation |
+| `\NegSlopeEarly` | -0.93 | results/p6_negative_return_slope.csv | rung R2, mean of negative_return_slope over test years 2019-2022 | paper, paper v3, slides, presentation |
+| `\NegSlopeLast` | -1.54 | results/p6_negative_return_slope.csv | rung R2, test year 2023 | paper, paper v3, slides, presentation |
+| `\ScorecardRows` | table rows (see source) | results/metrics.csv + significance.csv | pooled r2_oos and gain_vs_r2 per rung; CW vs R2 t ('--' when not nested) | paper, paper v3, final deck, presentation |
 | `\ByYearRows` | table rows (see source) | results/metrics.csv | R2's r2_oos by period, then gain_vs_r2 by rung and period | paper |
 | `\SubsampleRows` | table rows (see source) | results/p6_subsamples.csv | n, R4 gain_vs_r2 and cw_t, R6 / R8noLLM / R10b gain_vs_r2, per subsample | paper, final deck, presentation |
-| `\BenchRows` | table rows (see source) | results/p8_benchmarks.csv | per rung HAR, GARCH, GARCHcal, R2g, R4g: r2_oos, gain_vs_r2, t (marked by test) | paper, final deck, presentation |
+| `\BenchRows` | table rows (see source) | results/p8_benchmarks.csv | per rung HAR, GARCH, GARCHcal, R2g, R4g: r2_oos, gain_vs_r2, t (marked by test) | paper, paper v3, final deck, presentation |
 | `\BenchN` | 128,350 | results/p8_benchmarks.csv | n (common evaluation sample) | paper |
-| `\HarOOS` | 0.292 | results/p8_benchmarks.csv | rung HAR, r2_oos | paper, slides, final deck, presentation |
+| `\HarOOS` | 0.292 | results/p8_benchmarks.csv | rung HAR, r2_oos | paper, paper v3, slides, final deck, presentation |
 | `\HarGain` | -14.69% | results/p8_benchmarks.csv | rung HAR, gain_vs_r2 | unused |
 | `\HarT` | -3.68 | results/p8_benchmarks.csv | rung HAR, t (DM vs R1, CW vs R2 or CW vs R2g: column test) | paper |
-| `\GarchOOS` | 0.153 | results/p8_benchmarks.csv | rung GARCH, r2_oos | paper, slides, final deck, presentation |
+| `\GarchOOS` | 0.153 | results/p8_benchmarks.csv | rung GARCH, r2_oos | paper, paper v3, slides, final deck, presentation |
 | `\GarchGain` | -37.25% | results/p8_benchmarks.csv | rung GARCH, gain_vs_r2 | unused |
 | `\GarchT` | -9.44 | results/p8_benchmarks.csv | rung GARCH, t (DM vs R1, CW vs R2 or CW vs R2g: column test) | paper |
-| `\GarchCalOOS` | 0.240 | results/p8_benchmarks.csv | rung GARCHcal, r2_oos | paper, slides, final deck, presentation |
+| `\GarchCalOOS` | 0.240 | results/p8_benchmarks.csv | rung GARCHcal, r2_oos | paper, paper v3, slides, final deck, presentation |
 | `\GarchCalGain` | -23.21% | results/p8_benchmarks.csv | rung GARCHcal, gain_vs_r2 | unused |
 | `\GarchCalT` | -4.51 | results/p8_benchmarks.csv | rung GARCHcal, t (DM vs R1, CW vs R2 or CW vs R2g: column test) | paper |
 | `\RtwoGOOS` | 0.385 | results/p8_benchmarks.csv | rung R2g, r2_oos | unused |
 | `\RtwoGGain` | +0.38% | results/p8_benchmarks.csv | rung R2g, gain_vs_r2 | paper, slides |
-| `\RtwoGT` | 1.36 | results/p8_benchmarks.csv | rung R2g, t (DM vs R1, CW vs R2 or CW vs R2g: column test) | paper, slides |
+| `\RtwoGT` | 1.36 | results/p8_benchmarks.csv | rung R2g, t (DM vs R1, CW vs R2 or CW vs R2g: column test) | paper, paper v3, slides |
 | `\RfourGOOS` | 0.385 | results/p8_benchmarks.csv | rung R4g, r2_oos | unused |
 | `\RfourGGain` | +0.35% | results/p8_benchmarks.csv | rung R4g, gain_vs_r2 | unused |
 | `\RfourGT` | 2.28 | results/p8_benchmarks.csv | rung R4g, t (DM vs R1, CW vs R2 or CW vs R2g: column test) | paper |
-| `\RfourGGainVsRtwoG` | -0.029% | results/p8_benchmarks.csv | rung R4g, gain_vs_r2g (from p8_vs_R2g_metrics.csv) | paper, slides |
+| `\RfourGGainVsRtwoG` | -0.029% | results/p8_benchmarks.csv | rung R4g, gain_vs_r2g (from p8_vs_R2g_metrics.csv) | paper, paper v3, slides |
 | `\GarchCalSlopeLo` | 0.86 | results/p8_garch_calibration.csv | min of the garch slope over test years | paper |
 | `\GarchCalSlopeHi` | 0.93 | results/p8_garch_calibration.csv | max of the garch slope over test years | paper |
 | `\GarchMedianShortMax` | 18 | results/p8_garch_params.csv | max over years of n_median_short | unused |
 | `\GarchPersistMed` | 0.980 | results/p8_garch_params.csv | median over years of median_alpha + median_beta | unused |
 | `\ROneOOSFour` | 0.3829 | results/metrics.csv, period == 'pooled' | rung R1, r2_oos (4 decimals) | paper |
-| `\NNewsFirmWeeks` | 342,958 | results/p7_llm_cost_estimate.csv | max of requests (one request per firm-week with news) | paper |
-| `\NoNewsLo` | 12% | results/p1_panel_overview.csv | min of no_news_share, 2018-2021 | paper, presentation |
-| `\NoNewsHi` | 16% | results/p1_panel_overview.csv | max of no_news_share, 2018-2021 | paper, presentation |
-| `\NoNewsLate` | 3% | results/p1_panel_overview.csv | max of no_news_share, 2022-2023 | paper |
-| `\SampleFirst` | 2010 | results/p1_panel_overview.csv | first year | paper, final deck, presentation |
-| `\SampleLast` | 2023 | results/p1_panel_overview.csv | last year | paper, final deck, presentation |
+| `\NNewsFirmWeeks` | 342,958 | results/p7_llm_cost_estimate.csv | max of requests (one request per firm-week with news) | paper, paper v3 |
+| `\NoNewsLo` | 12% | results/p1_panel_overview.csv | min of no_news_share, 2018-2021 | paper, paper v3, presentation |
+| `\NoNewsHi` | 16% | results/p1_panel_overview.csv | max of no_news_share, 2018-2021 | paper, paper v3, presentation |
+| `\NoNewsLate` | 3% | results/p1_panel_overview.csv | max of no_news_share, 2022-2023 | paper, paper v3 |
+| `\SampleFirst` | 2010 | results/p1_panel_overview.csv | first year | paper, paper v3, final deck, presentation |
+| `\SampleLast` | 2023 | results/p1_panel_overview.csv | last year | paper, paper v3, final deck, presentation |
 | `\RfourNews` | +0.044% | results/p6_subsamples.csv | news weeks, R4, gain_vs_r2 | paper |
 | `\RfourOther` | +0.093% | results/p6_subsamples.csv | other weeks, R4, gain_vs_r2 | paper |
 | `\RfourSmall` | +0.050% | results/p6_subsamples.csv | small third, R4 | unused |
 | `\RfourMid` | +0.045% | results/p6_subsamples.csv | middle third, R4 | unused |
 | `\RfourLarge` | +0.023% | results/p6_subsamples.csv | large third, R4 | unused |
 | `\RtenBSubMin` | +1.9% | results/p6_subsamples.csv | min over subsamples of R10b's gain_vs_r2 | paper |
-| `\NTestYears` | 5 | results/tuning_log.csv | distinct test_year of rung R4 | paper, slides, final deck, presentation |
+| `\NTestYears` | 5 | results/tuning_log.csv | distinct test_year of rung R4 | paper, paper v3, slides, final deck, presentation |
 | `\EnetEdges` | 0 | results/tuning_log.csv | rung R4en, rows with at_grid_edge != 'no' | paper |
-| `\RsixTopEdge` | 4 | results/tuning_log.csv | rung R6, rows with at_grid_edge == 'top' (maximum shrinkage) | paper |
+| `\RsixTopEdge` | 4 | results/tuning_log.csv | rung R6, rows with at_grid_edge == 'top' (maximum shrinkage) | paper, paper v3 |
 | `\PlaceboCWTMax` | 5.96 | results/p4_placebo_R4_rank.csv (column value) | placebo_cw_t_max | paper |
-| `\PlaceboMeanT` | 2.36 | results/p4_placebo_R4.csv | mean pooled cw_t over the 20 R4 placebos | final deck, presentation |
-| `\PlaceboNAbove` | 14 | results/p4_placebo_R4.csv | placebos with pooled cw_t > 1.645 | final deck, presentation |
-| `\RtenBVsRtwoDM` | +4.67 | results/weekly_losses.csv | rung R10b, dm_diff_mean (e2_R2 - e2_R10b), Newey-West 4 lags, two-sided | unused |
+| `\PlaceboMeanT` | 2.36 | results/p4_placebo_R4.csv | mean pooled cw_t over the 20 R4 placebos | paper v3, final deck, presentation |
+| `\PlaceboNAbove` | 14 | results/p4_placebo_R4.csv | placebos with pooled cw_t > 1.645 | paper v3, final deck, presentation |
+| `\RtenBVsRtwoDM` | +4.67 | results/weekly_losses.csv | rung R10b, dm_diff_mean (e2_R2 - e2_R10b), Newey-West 4 lags, two-sided | paper v3 |
 | `\ShockPlaceboMaxA` | -0.23% | results/p6_shock_weeks_placebo_rank.csv | (a), placebo_gain_max | paper |
 | `\ShockPlaceboMeanA` | -0.45% | results/p6_shock_weeks_placebo_rank.csv | (a), placebo_gain_mean | unused |
 | `\ShockPlaceboMaxB` | +0.46% | results/p6_shock_weeks_placebo_rank.csv | (b), placebo_gain_max | paper, slides, final deck, presentation |
 | `\ShockPlaceboMeanB` | +0.16% | results/p6_shock_weeks_placebo_rank.csv | (b), placebo_gain_mean | unused |
-| `\ShockPlaceboMaxTB` | 3.12 | results/p6_shock_weeks_placebo_rank.csv | (b), placebo_cw_t_max | paper, slides |
+| `\ShockPlaceboMaxTB` | 3.12 | results/p6_shock_weeks_placebo_rank.csv | (b), placebo_cw_t_max | paper, paper v3, slides |
 | `\DelistWeeks` | 140 | results/p1_price_checks.csv | sum of last_trading_week | paper |
-| `\MarkerMU` | 90% | results/p6_marker_shares.csv (jobs/marker_shares.py) | marker MU, own_share | paper, final deck, presentation |
-| `\MarkerWM` | 76% | results/p6_marker_shares.csv (jobs/marker_shares.py) | marker WM, own_share | paper, final deck, presentation |
-| `\MarkerHJ` | 92% | results/p6_marker_shares.csv (jobs/marker_shares.py) | marker HJ, own_share | paper, final deck, presentation |
+| `\MarkerMU` | 90% | results/p6_marker_shares.csv (jobs/marker_shares.py) | marker MU, own_share | paper, paper v3, final deck, presentation |
+| `\MarkerWM` | 76% | results/p6_marker_shares.csv (jobs/marker_shares.py) | marker WM, own_share | paper, paper v3, final deck, presentation |
+| `\MarkerHJ` | 92% | results/p6_marker_shares.csv (jobs/marker_shares.py) | marker HJ, own_share | paper, paper v3, final deck, presentation |
 | `\RfourENGainPre` | +0.045% | results/p6_masking_fix_rungs.csv | rung R4en, gain_vs_r2_before | paper |
 | `\RtenGainPre` | +1.13% | results/p6_masking_fix_rungs.csv | rung R10, gain_vs_r2_before | unused |
 | `\RsixGainPre` | +0.020% | results/p6_masking_fix_rungs.csv | rung R6, gain_vs_r2_before | paper |
 | `\PlaceboRankTPre` | 3 | results/p6_masking_fix_rungs.csv | rung R4, placebo_rank_cw_t_before | unused |
-| `\ProbeN` | 200 | results/p7_llm_pilot.csv (column value) | probe_n | paper, final deck, presentation |
-| `\ProbeShare` | 42.5% | results/p7_llm_pilot.csv (column value) | probe_share_correct | paper, slides, final deck, presentation |
-| `\ProbeUnknown` | 34.5% | results/p7_llm_pilot.csv (column value) | probe_share_unknown | paper |
+| `\ProbeN` | 200 | results/p7_llm_pilot.csv (column value) | probe_n | paper, paper v3, final deck, presentation |
+| `\ProbeShare` | 42.5% | results/p7_llm_pilot.csv (column value) | probe_share_correct | paper, paper v3, slides, final deck, presentation |
+| `\ProbeUnknown` | 34.5% | results/p7_llm_pilot.csv (column value) | probe_share_unknown | paper, paper v3 |
 | `\ProbeWrong` | 20.5% | results/p7_llm_pilot.csv (column value) | probe_share_wrong | unused |
 | `\RsevenGain` | +0.002% | results/metrics.csv, period == 'pooled' | rung R7, gain_vs_r2 | paper, slides, final deck, presentation |
-| `\RsevenT` | 0.58 | results/significance.csv, test == 'CW vs R2' | rung R7, t | paper, slides, final deck, presentation |
+| `\RsevenT` | 0.58 | results/significance.csv, test == 'CW vs R2' | rung R7, t | paper, paper v3, slides, final deck, presentation |
 | `\RsevenP` | 0.28 | results/significance.csv, test == 'CW vs R2' | rung R7, p | paper, presentation |
 | `\RsevenOOS` | 0.3828 | results/metrics.csv, period == 'pooled' | rung R7, r2_oos | unused |
-| `\RsevenVsRfourDM` | -0.45 | results/significance.csv, test == 'DM vs R4' | rung R7, t | paper, slides, presentation |
+| `\RsevenVsRfourDM` | -0.45 | results/significance.csv, test == 'DM vs R4' | rung R7, t | paper, paper v3, slides, presentation |
 | `\ReightGain` | +0.011% | results/metrics.csv, period == 'pooled' | rung R8, gain_vs_r2 | paper, slides, final deck, presentation |
 | `\ReightT` | 2.85 | results/significance.csv, test == 'CW vs R2' | rung R8, t | paper |
 | `\RtenLLMGain` | +1.67% | results/metrics.csv, period == 'pooled' | rung R10llm, gain_vs_r2 | paper, final deck, presentation |
-| `\RtenLLMVsRtenBDM` | -3.30 | results/p7_llm_tests.csv | test 'DM vs R10b', rung R10llm, t | paper |
+| `\RtenLLMVsRtenBDM` | -3.30 | results/p7_llm_tests.csv | test 'DM vs R10b', rung R10llm, t | paper, paper v3 |
 | `\RtenLLMVsRtenDM` | 0.90 | results/p7_llm_tests.csv | test 'DM vs R10', rung R10llm, t | paper |
 | `\RsevenPlaceboRank` | 15 | results/p7_placebo_R7_rank.csv (column value) | rank_gain | unused |
 | `\RsevenPlaceboRankT` | 20 | results/p7_placebo_R7_rank.csv (column value) | rank_cw_t | unused |
-| `\RsevenMaxShrink` | 3 | results/tuning_log.csv | rung R7, rows with max_shrinkage True | paper, slides, final deck, presentation |
-| `\LlmMissing` | 29 | results/p7_llm_missing_m.csv (jobs/llm_block.py) | sum of llm_missing | paper |
-| `\LlmFirmWeeks` | 342,958 | results/p7_llm_missing_m.csv (jobs/llm_block.py) | sum of firm_weeks | paper, slides, final deck, presentation |
+| `\RsevenMaxShrink` | 3 | results/tuning_log.csv | rung R7, rows with max_shrinkage True | paper, paper v3, slides, final deck, presentation |
+| `\LlmMissing` | 29 | results/p7_llm_missing_m.csv (jobs/llm_block.py) | sum of llm_missing | paper, paper v3 |
+| `\LlmFirmWeeks` | 342,958 | results/p7_llm_missing_m.csv (jobs/llm_block.py) | sum of firm_weeks | paper, paper v3, slides, final deck, presentation |
 | `\LlmSpend` | \$37.38 | results/logs/llm_cost.csv | sum of cost_usd (every batch) | unused |
-| `\LlmFullSpend` | \$37.02 | results/logs/llm_cost.csv | run m, version v2, sum of cost_usd | paper, slides, final deck, presentation |
+| `\LlmFullSpend` | \$37.02 | results/logs/llm_cost.csv | run m, version v2, sum of cost_usd | paper, paper v3, slides, final deck, presentation |
 | `\RsevenUGain` | not run | results/- | not run (2026-11-24 rule: R7 shows no gain) | unused |
 | `\RsevenUT` | not run | results/- | not run (2026-11-24 rule: R7 shows no gain) | unused |
 | `\RsevenUVsRsevenDM` | not run | results/- | not run (2026-11-24 rule: R7 shows no gain) | unused |
-| `\PlaceboRankGainOrd` | 1st | results/p4_placebo_R4_rank.csv (column value) | rank_gain (as an ordinal) | paper, slides |
-| `\PlaceboRankTOrd` | 3rd | results/p4_placebo_R4_rank.csv (column value) | rank_cw_t (as an ordinal) | paper, slides, final deck, presentation |
+| `\SampleRows` | table rows (see source) | results/p1_panel_overview.csv | by period: firm_weeks, firm_weeks / weeks, firm-week-weighted no_news_share and headlines_mean (Table 1, dropped from paper v3 for pages) | unused |
+| `\ByYearRowsOff` | R2: R$^2_{OOS}$ & 0.188 & 0.606 & 0.158 & 0.403 & 0.171 & 0.383 \\ \midrule
+R1 benchmark (OLS) & +0.475% & -0.246% & +0.244% & -0.310% & +0.033% & +0.031% \\
+R3 dictionary (LM) & -0.057% & -0.348% & off & off & off & -0.098% \\
+R4 tf-idf, ridge & +0.126% & -0.135% & +0.024% & +0.021% & +0.205% & +0.039% \\
+R4-EN tf-idf, elastic net & +0.099% & -0.116% & +0.046% & +0.007% & +0.212% & +0.042% \\
+R5 MiniLM embeddings & off & off & off & off & +0.086% & +0.017% \\
+R6 LLM labels, names hidden & -0.001% & off & off & off & +0.009% & +0.002% \\
+R7 (no LLM): R3 + R4 + R5 & +0.028% & -0.170% & +0.030% & +0.021% & +0.210% & +0.013% \\
+R7: R3 + R4 + R5 + R6 & +0.028% & -0.182% & +0.029% & +0.021% & +0.214% & +0.011% \\
+R8 network, no text & +4.03% & +4.93% & +2.74% & +3.22% & +2.24% & +3.52% \\
+R9 network + embeddings & +1.15% & -0.26% & -0.55% & +3.02% & +3.95% & +1.35% \\
+R10 network + embeddings + LLM & +1.98% & -0.53% & +0.60% & +3.51% & +3.59% & +1.67% \\ | results/metrics.csv + tuning_log.csv | ByYearRows, 'off' where max_shrinkage is True for that rung and test year | paper v3 |
+| `\SubsampleRowsShort` | earnings weeks & 9,871 & -0.431% & 0.37 & +0.057% & +12.51% \\
+other weeks & 118,479 & +0.093% & 4.61 & +0.012% & +2.50% \\
+news weeks & 115,808 & +0.044% & 4.13 & +0.019% & +3.39% \\
+no-news weeks & 12,542 & 0.000% & -- & 0.000% & +4.69% \\
+small third & 42,697 & +0.050% & 3.76 & +0.073% & +4.77% \\
+middle third & 42,799 & +0.045% & 3.11 & +0.001% & +3.85% \\
+large third & 42,854 & +0.023% & 3.25 & -0.024% & +1.92% \\
+excluding 2020 & 102,684 & +0.097% & 4.13 & +0.023% & +3.05% \\
+2020 & 25,666 & -0.135% & 1.59 & 0.000% & +4.93% \\
+2022 & 25,656 & +0.021% & 1.27 & 0.000% & +3.22% \\ | results/p6_subsamples.csv | n, R4 gain_vs_r2 and cw_t, R6 and R10b gain_vs_r2, per subsample | paper v3 |
+| `\CovidRtwoOOSExA` | 0.239 | results/p9_excluding_covid.csv | set 'excluding 2020', rung R2, r2_oos | paper v3 |
+| `\CovidNExA` | 102,684 | results/p9_excluding_covid.csv | set 'excluding 2020', rung R2, n | unused |
+| `\CovidRfourExA` | +0.097% | results/p9_excluding_covid.csv | set 'excluding 2020', rung R4, gain_vs_r2 | unused |
+| `\CovidRsixExA` | +0.023% | results/p9_excluding_covid.csv | set 'excluding 2020', rung R6, gain_vs_r2 | unused |
+| `\CovidRsevenExA` | +0.002% | results/p9_excluding_covid.csv | set 'excluding 2020', rung R7, gain_vs_r2 | unused |
+| `\CovidRtenBExA` | +3.05% | results/p9_excluding_covid.csv | set 'excluding 2020', rung R10b, gain_vs_r2 | unused |
+| `\CovidRtenExA` | +1.88% | results/p9_excluding_covid.csv | set 'excluding 2020', rung R10, gain_vs_r2 | unused |
+| `\CovidRtenLLMExA` | +2.40% | results/p9_excluding_covid.csv | set 'excluding 2020', rung R10llm, gain_vs_r2 | unused |
+| `\CovidRfourTExA` | 4.13 | results/p9_excluding_covid.csv | set 'excluding 2020', rung R4, cw_vs_r2_t | unused |
+| `\CovidRtenvsRtenBDMExA` | -2.11 | results/p9_excluding_covid.csv | set 'excluding 2020', rung R10, dm_vs_r10b_t | paper v3 |
+| `\CovidRtenLLMvsRtenBDMExA` | -1.48 | results/p9_excluding_covid.csv | set 'excluding 2020', rung R10llm, dm_vs_r10b_t | paper v3 |
+| `\CovidRtenvsRtenBPExA` | 0.03 | results/p9_excluding_covid.csv | set 'excluding 2020', rung R10, dm_vs_r10b_p | unused |
+| `\CovidRtwoOOSExB` | 0.263 | results/p9_excluding_covid.csv | set 'excluding 2020 and 2021', rung R2, r2_oos | paper v3 |
+| `\CovidNExB` | 76,980 | results/p9_excluding_covid.csv | set 'excluding 2020 and 2021', rung R2, n | unused |
+| `\CovidRfourExB` | +0.122% | results/p9_excluding_covid.csv | set 'excluding 2020 and 2021', rung R4, gain_vs_r2 | unused |
+| `\CovidRsixExB` | +0.030% | results/p9_excluding_covid.csv | set 'excluding 2020 and 2021', rung R6, gain_vs_r2 | unused |
+| `\CovidRsevenExB` | +0.003% | results/p9_excluding_covid.csv | set 'excluding 2020 and 2021', rung R7, gain_vs_r2 | unused |
+| `\CovidRtenBExB` | +3.15% | results/p9_excluding_covid.csv | set 'excluding 2020 and 2021', rung R10b, gain_vs_r2 | unused |
+| `\CovidRtenExB` | +2.71% | results/p9_excluding_covid.csv | set 'excluding 2020 and 2021', rung R10, gain_vs_r2 | unused |
+| `\CovidRtenLLMExB` | +3.01% | results/p9_excluding_covid.csv | set 'excluding 2020 and 2021', rung R10llm, gain_vs_r2 | unused |
+| `\CovidRfourTExB` | 4.31 | results/p9_excluding_covid.csv | set 'excluding 2020 and 2021', rung R4, cw_vs_r2_t | unused |
+| `\CovidRtenvsRtenBDMExB` | -0.82 | results/p9_excluding_covid.csv | set 'excluding 2020 and 2021', rung R10, dm_vs_r10b_t | paper v3 |
+| `\CovidRtenLLMvsRtenBDMExB` | -0.32 | results/p9_excluding_covid.csv | set 'excluding 2020 and 2021', rung R10llm, dm_vs_r10b_t | paper v3 |
+| `\CovidRtenvsRtenBPExB` | 0.41 | results/p9_excluding_covid.csv | set 'excluding 2020 and 2021', rung R10, dm_vs_r10b_p | unused |
+| `\CovidRows` | table rows (see source) | results/p9_excluding_covid.csv + metrics.csv + significance.csv + p4_nn_tests.csv + p7_llm_tests.csv | gain_vs_r2 (t) per rung and set; all-years t from the frozen tests | paper v3 |
+| `\RsevenShockA` | +0.021% | results/p6_shock_weeks.csv | (a), R7, gain_vs_r2 | unused |
+| `\RsevenVsRfourShockDMA` | -2.37 | results/p6_shock_weeks.csv | (a), R7, dm_t (vs R4) | paper v3 |
+| `\RtenShockA` | +2.59% | results/p6_shock_weeks.csv | (a), R10, gain_vs_r2 | unused |
+| `\RtenVsRtenBShockDMA` | -1.62 | results/p6_shock_weeks.csv | (a), R10, dm_t (vs R10b) | unused |
+| `\RtwoSSEShareTwenty` | 25% | results/weekly_losses.csv | rung R1 rows, sum of sse_R2 in 2020 / sum over the test years | paper v3 |
+| `\RatioNNTfidf` | 90 | results/metrics.csv, period == 'pooled' | gain_vs_r2 of R10b / gain_vs_r2 of R4 | paper v3 |
+| `\NDistinctFirms` | 772 | results/p1_distinct_firms.csv (slides/make_distinct_firms.py) | distinct_firms | paper v3 |
+| `\EarnEffMove` | 0.40% | results/p1_earnings_timing.csv | share_effective_week_differs x 100 | paper v3 |
+| `\NoveltyHeadShare` | 79% | results/p1_novelty_options.csv | headlines, frozen rule / rule R0 | paper v3 |
+| `\NoveltyFWShare` | 99.5% | results/p1_novelty_options.csv | news_firm_weeks, frozen rule / rule R0 | paper v3 |
+| `\NegEffectPre` | 0.009 | results/p6_negative_return_slope.csv | rung R2, -0.01 x mean slope over test years 2019-2022 | paper v3 |
+| `\NegEffectPost` | 0.015 | results/p6_negative_return_slope.csv | rung R2, -0.01 x slope in test year 2023 | paper v3 |
+| `\RfourYrNineteen` | +0.126% | results/metrics.csv | rung R4, period 2019, gain_vs_r2 | unused |
+| `\RtenBYrNineteen` | +4.0% | results/metrics.csv | rung R10b, period 2019, gain_vs_r2 | unused |
+| `\RtenBYrTwenty` | +4.9% | results/metrics.csv | rung R10b, period 2020, gain_vs_r2 | unused |
+| `\RTwoOOSTwenty` | 0.606 | results/metrics.csv | rung R2, period 2020, r2_oos | paper v3 |
+| `\RTwoOOSCalmLo` | 0.16 | results/metrics.csv | rung R2, min r2_oos over 2019, 2021, 2023 | paper v3 |
+| `\RTwoOOSCalmHi` | 0.19 | results/metrics.csv | rung R2, max r2_oos over 2019, 2021, 2023 | paper v3 |
+| `\RtenBNoNews` | +4.69% | results/p6_subsamples.csv | no-news weeks, R10b, gain_vs_r2 | unused |
+| `\RfourEarnT` | 0.37 | results/p6_subsamples.csv | earnings weeks, R4, cw_t | paper v3 |
+| `\RthreeMaxShrink` | 3 | results/tuning_log.csv | rung R3, rows with max_shrinkage True | unused |
+| `\PlaceboRankGainOrd` | 1st | results/p4_placebo_R4_rank.csv (column value) | rank_gain (as an ordinal) | paper, paper v3, slides |
+| `\PlaceboRankTOrd` | 3rd | results/p4_placebo_R4_rank.csv (column value) | rank_cw_t (as an ordinal) | paper, paper v3, slides, final deck, presentation |
 | `\PlaceboRankGainPreOrd` | 2nd | results/p6_masking_fix_rungs.csv | rung R4, placebo_rank_gain_before (as an ordinal) | paper |
 | `\ShockPlaceboRankGainAOrd` | 1st | results/p6_shock_weeks_placebo_rank.csv | (a), rank_gain (as an ordinal) | paper |
 | `\ShockPlaceboRankTAOrd` | 1st | results/p6_shock_weeks_placebo_rank.csv | (a), rank_cw_t (as an ordinal) | paper |
 | `\ShockPlaceboRankGainBOrd` | 1st | results/p6_shock_weeks_placebo_rank.csv | (b), rank_gain (as an ordinal) | paper |
 | `\ShockPlaceboRankTBOrd` | 1st | results/p6_shock_weeks_placebo_rank.csv | (b), rank_cw_t (as an ordinal) | paper |
 | `\PlaceboRankTPreOrd` | 3rd | results/p6_masking_fix_rungs.csv | rung R4, placebo_rank_cw_t_before (as an ordinal) | paper |
-| `\RsevenPlaceboRankOrd` | 15th | results/p7_placebo_R7_rank.csv (column value) | rank_gain (as an ordinal) | paper, slides, final deck, presentation |
-| `\RsevenPlaceboRankTOrd` | 20th | results/p7_placebo_R7_rank.csv (column value) | rank_cw_t (as an ordinal) | unused |
+| `\RsevenPlaceboRankOrd` | 15th | results/p7_placebo_R7_rank.csv (column value) | rank_gain (as an ordinal) | paper, paper v3, slides, final deck, presentation |
+| `\RsevenPlaceboRankTOrd` | 20th | results/p7_placebo_R7_rank.csv (column value) | rank_cw_t (as an ordinal) | paper v3 |
+| `\RTwoVsROneAbs` | 0.03% | results/p3_metrics.csv | period pooled, gain_R2_vs_R1 (unsigned, for prose) | unused |
+| `\RthreeGainAbs` | 0.098% | results/metrics.csv, period == 'pooled' | rung R3, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\RfourGainAbs` | 0.039% | results/metrics.csv, period == 'pooled' | rung R4, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\RfourENGainAbs` | 0.042% | results/metrics.csv, period == 'pooled' | rung R4en, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\RsixGainAbs` | 0.017% | results/metrics.csv, period == 'pooled' | rung R6, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\ReightNoLLMGainAbs` | 0.013% | results/metrics.csv, period == 'pooled' | rung R8noLLM, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\RtenGainAbs` | 1.35% | results/metrics.csv, period == 'pooled' | rung R10, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\RtenBGainAbs` | 3.52% | results/metrics.csv, period == 'pooled' | rung R10b, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\PlaceboMeanAbs` | 0.013% | results/p4_placebo_R4_rank.csv (column value) | placebo_gain_mean (unsigned, for prose) | unused |
+| `\PlaceboMaxAbs` | 0.027% | results/p4_placebo_R4_rank.csv (column value) | placebo_gain_max (unsigned, for prose) | unused |
+| `\RfourGainPreAbs` | 0.051% | results/p6_masking_fix_rungs.csv | rung R4, gain_vs_r2_before (unsigned, for prose) | paper v3 |
+| `\RfourEarnAbs` | 0.431% | results/p6_subsamples.csv | earnings weeks, R4, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\RfourTwentyTwentyAbs` | 0.135% | results/p6_subsamples.csv | 2020, R4, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\RfourExTwentyAbs` | 0.097% | results/p6_subsamples.csv | excluding 2020, R4, gain_vs_r2 (unsigned, for prose) | unused |
+| `\RtenBEarnAbs` | 12.5% | results/p6_subsamples.csv | earnings weeks, R10b, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\RtenBYearMinAbs` | 2.2% | results/metrics.csv | rung R10b, smallest gain_vs_r2 over the test years (unsigned, for prose) | paper v3 |
+| `\RtenBYearMaxAbs` | 4.9% | results/metrics.csv | rung R10b, largest gain_vs_r2 over the test years (unsigned, for prose) | paper v3 |
+| `\RfourShockAAbs` | 0.48% | results/p6_shock_weeks.csv | (a), R4, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\RsixShockAAbs` | 0.05% | results/p6_shock_weeks.csv | (a), R6, gain_vs_r2 (unsigned, for prose) | unused |
+| `\RtenBShockAAbs` | 4.7% | results/p6_shock_weeks.csv | (a), R10b, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\RfourShockBAbs` | 0.51% | results/p6_shock_weeks.csv | (b), R4, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\RsixShockBAbs` | 0.03% | results/p6_shock_weeks.csv | (b), R6, gain_vs_r2 (unsigned, for prose) | unused |
+| `\RtenBShockBAbs` | 7.4% | results/p6_shock_weeks.csv | (b), R10b, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\HarGainAbs` | 14.69% | results/p8_benchmarks.csv | rung HAR, gain_vs_r2 (unsigned, for prose) | unused |
+| `\GarchGainAbs` | 37.25% | results/p8_benchmarks.csv | rung GARCH, gain_vs_r2 (unsigned, for prose) | unused |
+| `\GarchCalGainAbs` | 23.21% | results/p8_benchmarks.csv | rung GARCHcal, gain_vs_r2 (unsigned, for prose) | unused |
+| `\RtwoGGainAbs` | 0.38% | results/p8_benchmarks.csv | rung R2g, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\RfourGGainAbs` | 0.35% | results/p8_benchmarks.csv | rung R4g, gain_vs_r2 (unsigned, for prose) | unused |
+| `\RfourGGainVsRtwoGAbs` | 0.029% | results/p8_benchmarks.csv | rung R4g, gain_vs_r2g (from p8_vs_R2g_metrics.csv) (unsigned, for prose) | paper v3 |
+| `\RfourNewsAbs` | 0.044% | results/p6_subsamples.csv | news weeks, R4, gain_vs_r2 (unsigned, for prose) | unused |
+| `\RfourOtherAbs` | 0.093% | results/p6_subsamples.csv | other weeks, R4, gain_vs_r2 (unsigned, for prose) | unused |
+| `\RfourSmallAbs` | 0.050% | results/p6_subsamples.csv | small third, R4 (unsigned, for prose) | unused |
+| `\RfourMidAbs` | 0.045% | results/p6_subsamples.csv | middle third, R4 (unsigned, for prose) | unused |
+| `\RfourLargeAbs` | 0.023% | results/p6_subsamples.csv | large third, R4 (unsigned, for prose) | unused |
+| `\RtenBSubMinAbs` | 1.9% | results/p6_subsamples.csv | min over subsamples of R10b's gain_vs_r2 (unsigned, for prose) | unused |
+| `\ShockPlaceboMaxAAbs` | 0.23% | results/p6_shock_weeks_placebo_rank.csv | (a), placebo_gain_max (unsigned, for prose) | paper v3 |
+| `\ShockPlaceboMeanAAbs` | 0.45% | results/p6_shock_weeks_placebo_rank.csv | (a), placebo_gain_mean (unsigned, for prose) | unused |
+| `\ShockPlaceboMaxBAbs` | 0.46% | results/p6_shock_weeks_placebo_rank.csv | (b), placebo_gain_max (unsigned, for prose) | paper v3 |
+| `\ShockPlaceboMeanBAbs` | 0.16% | results/p6_shock_weeks_placebo_rank.csv | (b), placebo_gain_mean (unsigned, for prose) | unused |
+| `\RfourENGainPreAbs` | 0.045% | results/p6_masking_fix_rungs.csv | rung R4en, gain_vs_r2_before (unsigned, for prose) | paper v3 |
+| `\RtenGainPreAbs` | 1.13% | results/p6_masking_fix_rungs.csv | rung R10, gain_vs_r2_before (unsigned, for prose) | unused |
+| `\RsixGainPreAbs` | 0.020% | results/p6_masking_fix_rungs.csv | rung R6, gain_vs_r2_before (unsigned, for prose) | paper v3 |
+| `\RsevenGainAbs` | 0.002% | results/metrics.csv, period == 'pooled' | rung R7, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\ReightGainAbs` | 0.011% | results/metrics.csv, period == 'pooled' | rung R8, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\RtenLLMGainAbs` | 1.67% | results/metrics.csv, period == 'pooled' | rung R10llm, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\CovidRfourExAAbs` | 0.097% | results/p9_excluding_covid.csv | set 'excluding 2020', rung R4, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\CovidRsixExAAbs` | 0.023% | results/p9_excluding_covid.csv | set 'excluding 2020', rung R6, gain_vs_r2 (unsigned, for prose) | unused |
+| `\CovidRsevenExAAbs` | 0.002% | results/p9_excluding_covid.csv | set 'excluding 2020', rung R7, gain_vs_r2 (unsigned, for prose) | unused |
+| `\CovidRtenBExAAbs` | 3.05% | results/p9_excluding_covid.csv | set 'excluding 2020', rung R10b, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\CovidRtenExAAbs` | 1.88% | results/p9_excluding_covid.csv | set 'excluding 2020', rung R10, gain_vs_r2 (unsigned, for prose) | unused |
+| `\CovidRtenLLMExAAbs` | 2.40% | results/p9_excluding_covid.csv | set 'excluding 2020', rung R10llm, gain_vs_r2 (unsigned, for prose) | unused |
+| `\CovidRfourExBAbs` | 0.122% | results/p9_excluding_covid.csv | set 'excluding 2020 and 2021', rung R4, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\CovidRsixExBAbs` | 0.030% | results/p9_excluding_covid.csv | set 'excluding 2020 and 2021', rung R6, gain_vs_r2 (unsigned, for prose) | unused |
+| `\CovidRsevenExBAbs` | 0.003% | results/p9_excluding_covid.csv | set 'excluding 2020 and 2021', rung R7, gain_vs_r2 (unsigned, for prose) | unused |
+| `\CovidRtenBExBAbs` | 3.15% | results/p9_excluding_covid.csv | set 'excluding 2020 and 2021', rung R10b, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\CovidRtenExBAbs` | 2.71% | results/p9_excluding_covid.csv | set 'excluding 2020 and 2021', rung R10, gain_vs_r2 (unsigned, for prose) | unused |
+| `\CovidRtenLLMExBAbs` | 3.01% | results/p9_excluding_covid.csv | set 'excluding 2020 and 2021', rung R10llm, gain_vs_r2 (unsigned, for prose) | unused |
+| `\RsevenShockAAbs` | 0.021% | results/p6_shock_weeks.csv | (a), R7, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\RtenShockAAbs` | 2.59% | results/p6_shock_weeks.csv | (a), R10, gain_vs_r2 (unsigned, for prose) | unused |
+| `\RfourYrNineteenAbs` | 0.126% | results/metrics.csv | rung R4, period 2019, gain_vs_r2 (unsigned, for prose) | unused |
+| `\RtenBYrNineteenAbs` | 4.0% | results/metrics.csv | rung R10b, period 2019, gain_vs_r2 (unsigned, for prose) | unused |
+| `\RtenBYrTwentyAbs` | 4.9% | results/metrics.csv | rung R10b, period 2020, gain_vs_r2 (unsigned, for prose) | paper v3 |
+| `\RtenBNoNewsAbs` | 4.69% | results/p6_subsamples.csv | no-news weeks, R10b, gain_vs_r2 (unsigned, for prose) | paper v3 |
 
 ## Design constants written as text (not results)
 
@@ -208,6 +340,8 @@ goes through placeholders (vn.labels.relabel, slides/relabel_tex.py), so a label
 | shock weeks: bottom 5% / top 5% of the week | decisions.md C 2026-11-24 (exploratory shock weeks); config.py SHOCK_WEEKS |
 | LLM: 13 event types, 200-firm-week probe, $100 cap, claude-haiku-5-5 | notes/llm_prompt_v1.md; notes/llm_probe_v1.md; decisions.md B "LLM design" |
 | 2019-2022 fits vs 2023 fit (MiniLM, leverage slope) | test years, config.py TEST_YEARS; MiniLM: p5_minilm_cutoff.csv |
+| paper v3: 1% weekly loss (illustration of the slope); 9.6cm (table column width); Haiku 5.5 (model version); 0.56 (figure width) | not results |
+| paper v3: 1,000 pilot firm-weeks, 100 reserved pilot firm-weeks, 40 headlines, 13 event types, scales 0-4, -2..+2, 0-2 | decisions.md B "LLM design"; notes/llm_prompt_v2.md |
 | slides: 20-minute talk, 11 slides (slides.tex); 23 + 5 appendix (final.tex, not used); 24 + 6 appendix (presentation.tex) | presentation format (not a result) |
 | final deck: 18 LLM features (13 event dummies, uncertainty, tone, abs(tone), material, pending) | notes/llm_prompt_v2.md "Features" |
 | final deck: LLM pilot on 1,000 firm-weeks from 2010-2018, two settings (H0, H1) | decisions.md B "LLM design"; p7_llm_pilot.csv h0_n, h1_n |
