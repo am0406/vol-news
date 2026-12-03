@@ -26,51 +26,62 @@ decisions log and every aggregate result: github.com/am0406/vol-news.}}
 \maketitle
 
 \begin{abstract}
-\noindent Does what the news says about a company help predict its stock volatility next week? For point-in-time
-S\&P~500 members from \SampleFirst{} to \SampleLast, we forecast next week's log realized volatility with a ladder of
-models. Each rung adds one thing to a strong benchmark: the amount of news, a finance dictionary, tf-idf, sentence
-embeddings, labels from a large language model (LLM), all text combined, and a neural network. Every rung shares one
-walk-forward scheme and one set of tests, including within-firm placebos that shuffle each firm's headlines across
-its own weeks. The benchmark removes \ROneCut{} of the squared error of each firm's historical mean, and the amount of
-news adds nothing. The best text model, tf-idf, removes a further \RfourGain{} of the remaining squared error. That
-gain is nominally significant, but shuffled text does almost as well, so it mostly reflects each firm's usual
-vocabulary rather than timely news. Embeddings and LLM labels add nothing detectable. A neural network on the
-benchmark's own features removes \RtenBGain, far more than any reading of the news.
+\noindent Does what the news says about a company help predict its stock volatility next week? We forecast next
+week's log realized volatility for point-in-time S\&P~500 members from \SampleFirst{} to \SampleLast{} with a ladder of
+models, each adding one ingredient to a strong benchmark: the amount of news, a finance dictionary, tf-idf, sentence
+embeddings, labels from a large language model (LLM), all text combined, and a neural network. Every model faces the
+same walk-forward design and the same tests, including placebos that shuffle each firm's headlines across its own
+weeks. In ordinary weeks the news adds almost nothing. The benchmark removes \ROneCut{} of the squared error of each
+firm's historical mean, and tf-idf, the best reader, removes a further \RfourGainAbs{} of what remains, but
+\PlaceboNAbove{} of \PlaceboN{} timing-free placebos also pass the usual significance test, so the evidence that it
+reads timely news is weak. Embeddings and LLM labels add nothing detectable. The news does help in one place: in the
+week after a large price drop, tf-idf removes \RfourShockAAbs{} of the benchmark's error and beats all \PlaceboN{}
+placebos, a pattern that now needs a fresh test. The largest gain comes from elsewhere. A neural network on the
+benchmark's own features removes \RtenBGainAbs, about \RatioNNTfidf{} times the best text gain, and adding text makes
+it worse.
 \end{abstract}
 
 % ================================================================================================
 \section{Introduction}
-Volatility is persistent. A stock that was volatile last week is likely to be volatile next week, so past
-volatility, the VIX and the earnings calendar already explain much of what comes next. News about lawsuits,
-regulation, management changes or products might signal rising uncertainty before it shows up in prices. Earlier
-work links text to risk. \citet{kogan2009} predict volatility from 10-K reports, and \citet{manela2017} build a
-news-implied volatility index from front-page \emph{Wall Street Journal} text. Machine learning has made such signals
-easier to extract \citep{gu2020}, and large language models read financial text well enough to predict returns
-\citep{lopezlira2024,chen2024}.
+Anyone who prices an option, sets a risk limit or sizes a position needs a view on how volatile a stock will be next
+week. The standard forecast leans on the past, because volatility clusters \citep{corsi2009}, so last week's
+volatility, the VIX and the earnings calendar already explain much of what comes next. News should be able to add to
+that. A lawsuit, a regulatory probe or a management change can signal rising uncertainty before it shows up in prices,
+and text has predicted risk before, from 10-K filings at a one-year horizon \citep{kogan2009} to front-page
+\emph{Wall Street Journal} coverage \citep{manela2017}. Large language models now read financial text well enough to
+predict returns \citep{lopezlira2026,chen2024}, so it is natural to ask whether they can also read risk.
 
-We ask whether what the headlines say about a firm adds to a strong benchmark and to how much news there is. To
-answer it, we build a ladder of models on one benchmark. The benchmark uses past volatility, returns, size, turnover,
-industry, the VIX and the earnings calendar. The next rung adds the amount of news, so that any later gain comes from
-what the headlines say rather than how many there are. On top of that, we read the headlines in four increasingly
-sophisticated ways: a finance dictionary, tf-idf, sentence embeddings and labels from an LLM. We then combine them.
-Finally, a neural network on the benchmark's features, with and without text, checks whether non-linearity rather
-than text explains any gain. Three comparisons were fixed before any model was fit (tf-idf against the benchmark with
-news volume, LLM labels against the same benchmark, and LLM labels against tf-idf). We report them alongside the other
-rungs, which turned out to be just as informative.
+We ask whether what the headlines say about a firm improves a forecast that already uses what a careful analyst knows
+by Sunday night, and we answer with a ladder of models. The first rung is an OLS benchmark on past volatility, last
+week's return, size, trading activity, industry, the VIX and the earnings calendar. The second adds the amount of news,
+so that any later gain has to come from what the headlines say rather than from how many there are. The next rungs
+read the headlines in increasingly rich ways, from a finance dictionary and tf-idf to sentence embeddings and labels
+written by an LLM, and then combine them. Because the gains from machine learning in finance often come from
+non-linearity rather than from new data \citep{gu2020}, the top of the ladder is a neural network fit with and
+without text, and the version without text is the control that keeps non-linearity from being credited to the news.
+Three comparisons were fixed before any model was fit: tf-idf against the benchmark with news volume, the LLM labels
+against the same benchmark, and the LLM labels against tf-idf.
 
-No reading of the headlines improves the forecast by much. tf-idf does best. Its gain is nominally significant, but a
-within-firm placebo shows that most of it reflects each firm's usual vocabulary rather than this week's news, and it
-turns negative in earnings weeks and in 2020. The dictionary makes the forecast worse. The embeddings and the LLM
-labels add nothing detectable, and in most test years the tuning step gives them no weight at all. Combining all the
-text does no better than tf-idf alone. The largest gain by far comes from letting the benchmark's own features
-interact in a neural network, and adding text to that network makes it worse.
+The headlines add little to this benchmark. The best reader, tf-idf, removes \RfourGainAbs{} of the benchmark's
+squared error, a statistically significant but economically tiny gain, and placebos that keep each firm's vocabulary
+but shuffle its timing reach similar test statistics, so much of the signal reflects how each firm is usually written
+about. The embeddings and the LLM labels add nothing we can detect, and in most test years the tuning step switches
+them off. The exception is the week after a large price drop, in which the same tf-idf model removes
+\RfourShockAAbs{} of the benchmark's error and beats every placebo.\footnote{\label{fn:shock}We chose to study shock
+weeks after seeing the main results, in particular that text helped least in earnings weeks and in 2020. Both
+definitions were written into our decisions log before anything was computed, no other thresholds were tried, and
+nothing was refit, but the analysis was not specified before the main results, so we treat it as a pattern to confirm
+on new data (Section~\ref{sec:limits}).} The largest gain in the paper comes from outside the news: a network on the
+benchmark's own features removes \RtenBGainAbs, about \RatioNNTfidf{} times the best text gain, while adding text to
+it makes it worse.
 
-The contribution is a careful test rather than a new signal. Every rung is fit on top of the same benchmark, with the
-same walk-forward, the same nested-model test, a within-firm placebo, a power check and a mechanical look-ahead test.
-A methodological finding comes with it. For tuned text models, the usual significance test is too generous, so
-placebo ranks and a power calculation are needed to say what could have been detected. The rungs are named R0 to R10
-and defined in Section~\ref{sec:ladder}. Throughout, ``gain vs R2'' means the share of R2's mean squared forecast error
-that a rung removes.
+Our contribution is a careful test rather than a new signal. Every comparison comes with a within-firm placebo, a
+power calculation and a mechanical look-ahead test, and the placebos teach a lesson that travels beyond this paper:
+for tuned text models, the usual nested-model test calls shuffled headlines significant most of the time, so a small
+gain means little until it beats its placebos. Section~\ref{sec:data} describes the data, Section~\ref{sec:method} the
+models and their evaluation, Section~\ref{sec:results} the results and Section~\ref{sec:robust} their robustness,
+Section~\ref{sec:discuss} interprets them, Section~\ref{sec:limits} sets out limitations and extensions, and
+Section~\ref{sec:concl} concludes.
 
 % ================================================================================================
 \section{Data}\label{sec:data}
@@ -440,9 +451,9 @@ regression. In \emph{Proceedings of NAACL-HLT 2009}, 272--280.
 Loughran, T. and B.~McDonald (2011). When is a liability not a liability? Textual analysis, dictionaries, and 10-Ks.
 \emph{Journal of Finance} 66(1), 35--65.
 
-\bibitem[Lopez-Lira and Tang(2024)]{lopezlira2024}
-Lopez-Lira, A. and Y.~Tang (2024). Can ChatGPT forecast stock price movements? Return predictability and large
-language models. Working paper.
+\bibitem[Lopez-Lira and Tang(2026)]{lopezlira2026}
+Lopez-Lira, A. and Y.~Tang (2026). Can ChatGPT forecast stock price movements? Return predictability and large
+language models. \emph{Journal of Financial Economics} 184, 104335.
 
 \bibitem[Manela and Moreira(2017)]{manela2017}
 Manela, A. and A.~Moreira (2017). News implied volatility and disaster concerns. \emph{Journal of Financial
